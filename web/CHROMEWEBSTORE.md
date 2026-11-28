@@ -19,6 +19,7 @@ widgets.
 | `unlimitedStorage`   | Stores wallpapers the user uploads and cached images, which can exceed the default quota.                                                                                                                                 |
 | `tabs`               | Lists open tabs in the tab sidebar and in search, switches to the chosen tab, runs the search overlay's tab commands, opens or switches to the Spotify web player from the player, and closes a duplicate WindoM new tab. |
 | `identity`           | Runs the sign-in and account-connection windows for Google, Google Calendar and Spotify.                                                                                                                                  |
+| `offscreen`          | Keeps Spotify music playing after the new tab is closed: a hidden document, created only when a user who turned on playback inside WindoM presses play (reason `AUDIO_PLAYBACK`). Chrome closes it after silence.         |
 | `history` (optional) | Shows recently visited sites and history matches in search. Requested only when the user turns the History app on, and given back when it is turned off.                                                                  |
 
 ## Content script (`http://*/*`, `https://*/*`)
@@ -55,6 +56,20 @@ send page content.
   player (an `open.spotify.com` frame). Spotify then receives the requests that
   frame makes, under its own privacy policy. No Spotify code runs in extension
   pages, and nothing loads before a link is saved. No permission is needed.
+- A user may sign in to their own Spotify app on the device. The tokens and the
+  place playback reached are stored in the browser only, are sent to Spotify
+  only, and are removed on sign-out or settings reset.
+- Playback inside WindoM is off until the user turns it on. Spotify's player
+  needs the account-type and email permissions; WindoM does not request, read or
+  store the email.
+
+## Remote code
+
+None runs in the extension. Spotify's Web Playback SDK runs on a web page,
+`player.windom.app` (source in [`player/`](../player)), which the hidden
+document frames from another origin. It has no access to extension APIs. The two
+exchange messages only (`postMessage`, origin and window checked): the page asks
+for a short-lived Spotify token and reports the player's state.
 
 The privacy policy is the full statement: <https://windom.app/privacy>.
 

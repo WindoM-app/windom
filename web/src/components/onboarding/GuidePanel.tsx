@@ -41,6 +41,28 @@ const SECTIONS: GuideSection[] = [
     ],
   },
   {
+    id: 'spotify-player',
+    title: 'Play Spotify inside WindoM',
+    summary: 'Spotify Premium and your own free Spotify app. No WindoM account.',
+    blocks: [
+      {
+        type: 'steps',
+        content: [
+          'Create a free app at developer.spotify.com/dashboard, with "Web API" and "Web Playback SDK".',
+          'In WindoM Settings → Apps → Spotify, copy the Redirect URI under "Controls and player on this device" and add it to your Spotify app.',
+          'Paste the Client ID of your Spotify app and click "Sign in on this device".',
+          'Turn on "Play music inside WindoM" and allow it in the Spotify window.',
+          'Press play in the Spotify dock. The speaker button moves music from another device into WindoM.',
+        ],
+      },
+      {
+        type: 'tip',
+        content:
+          'Music keeps playing after you close the tab. After a pause, press play again: WindoM returns to where you were.',
+      },
+    ],
+  },
+  {
     id: 'spotify',
     title: 'Connect Spotify',
     summary: 'Needs a free Spotify Developer app (BYOA) - takes ~2 min.',

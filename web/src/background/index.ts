@@ -6,6 +6,7 @@ import {
   parseTabCommand,
   type OverlayRequest,
 } from '../lib/runtime-messages';
+import { onPlayerDocumentMessage } from '../lib/spotify-player-worker';
 import { fetchSearchTerms, matchTabs } from '../lib/web-search';
 
 /** The tab list earlier versions mirrored into storage on every tab event. */
@@ -117,3 +118,6 @@ chrome.runtime.onMessage.addListener((payload: unknown, sender, sendResponse) =>
     .catch(() => sendResponse({ ok: false }));
   return true; // keep channel open for async response
 });
+
+// Tokens and the resume point for the hidden Spotify player document.
+chrome.runtime.onMessage.addListener(onPlayerDocumentMessage);

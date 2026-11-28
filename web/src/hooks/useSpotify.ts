@@ -1,6 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { apiGet } from '../lib/api';
-import { useSettingsSection } from '../contexts/SettingsContext';
 import {
   SPOTIFY_TICKER_INTERVAL_MS,
   SPOTIFY_POLL_INTERVAL_MS,
@@ -12,10 +10,11 @@ import {
   SPOTIFY_COMMAND_ERROR_MS,
 } from '../lib/timing-constants';
 import { startVisibleInterval } from '../lib/visible-interval';
+import { playHere, playOrPlayHere } from '../lib/spotify-player';
+import { deviceSpotify, spotifyFor } from '../lib/spotify-source';
+import { useSpotifyAccess } from './useSpotifyAccess';
 import {
-  fetchNowPlaying,
   openSpotifyWebPlayer,
-  sendPlaybackCommand,
   type NowPlaying,
   type PlaybackAction,
   type SpotifyFailure,
@@ -52,8 +51,9 @@ function problemAfterPoll(problem: SpotifyProblem | null, data: NowPlaying): Spo
 }
 
 export function useSpotify() {
-  const integrations = useSettingsSection('integrations');
-  const spotifyConnected = integrations.spotify.connected;
+  const { source, player } = useSpotifyAccess();
+  const spotifyConnected = source !== null;
+  const api = spotifyFor(source ?? 'server');
   const [state, setState] = useState<NowPlaying>(NOTHING);
   const [problem, setProblem] = useState<SpotifyProblem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,7 +84,7 @@ export function useSpotify() {
     if (pollingRef.current || settlingRef.current || Date.now() < blockedUntilRef.current) return;
     pollingRef.current = true;
     const epoch = epochRef.current;
-    const result = await fetchNowPlaying();
+    const result = await api.fetchNowPlaying();
     pollingRef.current = false;
     if (epoch !== epochRef.current) return;
     polledAtRef.current = Date.now();
@@ -98,7 +98,7 @@ export function useSpotify() {
     // Keep the last track on screen, but stop claiming it is advancing.
     setState((prev) => ({ ...prev, isPlaying: false }));
     setProblem({ kind: result.failure, source: 'poll' });
-  }, [apply]);
+  }, [api, apply]);
 
   /** For when the user is about to look at, or click, the player. */
   const refreshIfStale = useCallback(() => {
@@ -140,29 +140,32 @@ export function useSpotify() {
   }, [state.isPlaying, state.track?.url, durationMs, refresh]);
 
   /** Opens the web player and retries until it shows up as a device. */
-  const playOnWebPlayer = useCallback(async (epoch: number): Promise<SpotifyResult<null>> => {
-    setProblem({ kind: 'starting' });
-    let result: SpotifyResult<null> = { ok: false, failure: 'NO_DEVICE' };
-    try {
-      await openSpotifyWebPlayer({ focus: false });
-    } catch {
+  const playOnWebPlayer = useCallback(
+    async (epoch: number): Promise<SpotifyResult<null>> => {
+      setProblem({ kind: 'starting' });
+      let result: SpotifyResult<null> = { ok: false, failure: 'NO_DEVICE' };
+      try {
+        await openSpotifyWebPlayer({ focus: false });
+      } catch {
+        return result;
+      }
+      for (let attempt = 0; attempt < SPOTIFY_DEVICE_ATTEMPTS; attempt += 1) {
+        await sleep(SPOTIFY_DEVICE_RETRY_MS);
+        if (epoch !== epochRef.current) break;
+        result = await api.sendPlaybackCommand('play');
+        if (result.ok || result.failure !== 'NO_DEVICE') break;
+      }
       return result;
-    }
-    for (let attempt = 0; attempt < SPOTIFY_DEVICE_ATTEMPTS; attempt += 1) {
-      await sleep(SPOTIFY_DEVICE_RETRY_MS);
-      if (epoch !== epochRef.current) break;
-      result = await sendPlaybackCommand('play');
-      if (result.ok || result.failure !== 'NO_DEVICE') break;
-    }
-    return result;
-  }, []);
+    },
+    [api],
+  );
 
   const confirm = useCallback(
     async (epoch: number, action: PlaybackAction, before: NowPlaying) => {
       for (const [i, delay] of SPOTIFY_CONFIRM_DELAYS_MS.entries()) {
         await sleep(delay);
         if (epoch !== epochRef.current) return;
-        const result = await fetchNowPlaying();
+        const result = await api.fetchNowPlaying();
         if (epoch !== epochRef.current) return;
         const last = i === SPOTIFY_CONFIRM_DELAYS_MS.length - 1;
         if (!result.ok) continue;
@@ -176,11 +179,12 @@ export function useSpotify() {
       }
       settlingRef.current = false;
     },
-    [apply],
+    [api, apply],
   );
 
+  /** `here` moves playback into WindoM's own player. */
   const control = useCallback(
-    async (action: PlaybackAction) => {
+    async (action: PlaybackAction, { here = false } = {}) => {
       // One command at a time: a second click must not race the first.
       if (busyRef.current) return;
       busyRef.current = true;
@@ -192,9 +196,15 @@ export function useSpotify() {
       // Show the effect of play and pause at once.
       if (action === 'play' || action === 'pause') apply({ ...before, isPlaying: action === 'play' });
 
-      let result = await sendPlaybackCommand(action);
-      if (epoch === epochRef.current && !result.ok && result.failure === 'NO_DEVICE' && action === 'play') {
-        result = await playOnWebPlayer(epoch);
+      let result: SpotifyResult<null>;
+      if (player && action === 'play') {
+        setProblem({ kind: 'starting' });
+        result = await (here ? playHere : playOrPlayHere)(deviceSpotify);
+      } else {
+        result = await api.sendPlaybackCommand(action);
+        if (epoch === epochRef.current && !result.ok && result.failure === 'NO_DEVICE' && action === 'play') {
+          result = await playOnWebPlayer(epoch);
+        }
       }
       if (epoch !== epochRef.current) return;
       busyRef.current = false;
@@ -211,33 +221,31 @@ export function useSpotify() {
       setProblem(null);
       await confirm(epoch, action, before);
     },
-    [apply, confirm, playOnWebPlayer, refresh],
+    [api, player, apply, confirm, playOnWebPlayer, refresh],
   );
 
   const openSpotify = useCallback(() => void openSpotifyWebPlayer({ focus: true }), []);
 
-  return { ...state, spotifyConnected, problem, busy, control, openSpotify, refreshIfStale };
+  return { ...state, spotifyConnected, player, problem, busy, control, openSpotify, refreshIfStale };
 }
 
 export function useSpotifyTopTracks() {
-  const integrations = useSettingsSection('integrations');
-  const spotifyConnected = integrations.spotify.connected;
+  const { source } = useSpotifyAccess();
   const [tracks, setTracks] = useState<SpotifyTrack[]>([]);
 
   useEffect(() => {
-    if (!spotifyConnected) {
-      setTracks([]);
-      return;
-    }
-    void (async () => {
-      try {
-        const data = await apiGet<{ tracks: SpotifyTrack[] }>('/spotify/top-tracks?limit=10&time_range=short_term');
-        setTracks(data.tracks);
-      } catch {
-        setTracks([]);
-      }
-    })();
-  }, [spotifyConnected]);
+    setTracks([]);
+    if (!source) return;
+    let live = true;
+    void spotifyFor(source)
+      .fetchTopTracks(10)
+      .then((result) => {
+        if (live && result.ok) setTracks(result.data);
+      });
+    return () => {
+      live = false;
+    };
+  }, [source]);
 
   return { tracks };
 }

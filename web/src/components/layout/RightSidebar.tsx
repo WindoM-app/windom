@@ -5,6 +5,7 @@ import { useSettings } from '../../contexts/SettingsContext';
 import { TodoSection } from '../sidebar/TodoSection';
 import { CalendarSection } from '../sidebar/CalendarSection';
 import { SpotifyTopTracks } from '../spotify/SpotifyTopTracks';
+import { useSpotifyAccess } from '../../hooks/useSpotifyAccess';
 import { HistorySection } from '../sidebar/HistorySection';
 import { GmailWidget } from '../gmail/GmailWidget';
 import { GitHubWidget } from '../github/GitHubWidget';
@@ -14,6 +15,7 @@ import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 export function RightSidebar() {
   const { isOpen, toggle, close } = useSidebar();
   const { settings } = useSettings();
+  const spotify = useSpotifyAccess();
   const containerRef = useRef<HTMLDivElement>(null);
   useLiquidGlass<HTMLDivElement>('panel', containerRef);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -90,7 +92,7 @@ export function RightSidebar() {
           <ErrorBoundary name="Calendar">
             <CalendarSection />
           </ErrorBoundary>
-          {settings.integrations.spotify.connected && settings.integrations.spotify.showTopTracks && (
+          {spotify.source !== null && settings.integrations.spotify.showTopTracks && (
             <ErrorBoundary name="Top tracks">
               <SpotifyTopTracks />
             </ErrorBoundary>

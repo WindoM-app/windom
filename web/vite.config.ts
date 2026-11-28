@@ -55,11 +55,16 @@ export default defineConfig(({ mode }) => {
   // process.env takes priority (set by CI via GitHub secret); loadEnv reads .env.production for local builds
   const BACKEND_URL = process.env.VITE_BACKEND_URL ?? env.VITE_BACKEND_URL ?? 'http://localhost:8080';
 
+  // For testing builds only: the store listing's public key gives an unpacked
+  // build the store's extension ID, which the hosted player page requires.
+  // Never set it for a release; the store assigns the key.
+  const key = process.env.WINDOM_EXTENSION_KEY;
+
   return {
   plugins: [
     bundledImagesPlugin(),
     react(),
-    crx({ manifest }),
+    crx({ manifest: key ? { ...manifest, key } : manifest }),
   ],
   define: {
     __BACKEND_URL__: JSON.stringify(BACKEND_URL),
@@ -67,6 +72,8 @@ export default defineConfig(({ mode }) => {
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // Opened by chrome.offscreen, so no manifest entry leads the build to it.
+    rollupOptions: { input: { spotifyPlayer: 'src/offscreen/spotify.html' } },
   },
   };
 });

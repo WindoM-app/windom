@@ -52,7 +52,7 @@ These need a free WindoM account:
 | Feature | What it does |
 |---|---|
 | Google Calendar | Today and what's coming, read-only |
-| Spotify | Embedded player from any link (no account); connected: now playing, playback controls, and your top tracks |
+| Spotify | Embedded player from any link (no account); with your own Spotify app: now playing, controls and top tracks; with Premium: music plays inside WindoM |
 | GitHub | Notifications, review requests and assigned issues |
 | Settings sync | Your setup follows you to any browser you sign in to |
 

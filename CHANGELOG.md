@@ -7,6 +7,19 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+Adds the `offscreen` permission (no install warning). No server or schema
+changes.
+
+### Added
+
+- Sign in to Spotify on the device, with your own Spotify app and no WindoM
+  account: now playing, playback controls and top tracks. (#575)
+- Play music inside WindoM (Spotify Premium): turn it on in Settings → Apps →
+  Spotify. Music keeps playing after the tab is closed, and playing again after
+  a long pause returns to the same place. (#576)
+
 ## [1.9.0] - 2026-11-28
 
 A new extension feature. No permission or schema changes; the server code is
