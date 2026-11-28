@@ -7,8 +7,18 @@ import { SpotifyLogo } from './SpotifyLogo';
 
 export function SpotifyPlayer() {
   const glassRef = useLiquidGlass<HTMLDivElement>('dock');
-  const { isPlaying, progressMs, track, spotifyConnected, problem, busy, control, openSpotify, refreshIfStale } =
-    useSpotify();
+  const {
+    isPlaying,
+    progressMs,
+    track,
+    spotifyConnected,
+    player,
+    problem,
+    busy,
+    control,
+    openSpotify,
+    refreshIfStale,
+  } = useSpotify();
   const [hovered, setHovered] = useState(false);
 
   if (!spotifyConnected) return null;
@@ -82,12 +92,29 @@ export function SpotifyPlayer() {
           >
             <NextIcon />
           </button>
+          {player && (
+            <button
+              type="button"
+              className="spotify-dock-ctrl"
+              onClick={() => void control('play', { here: true })}
+              title="Play in WindoM"
+              aria-label="Play in WindoM"
+              aria-disabled={busy}
+            >
+              <HereIcon />
+            </button>
+          )}
           {/* Cover art stays as Spotify supplies it: square, still and uncovered. */}
           {track?.albumArt && <img src={track.albumArt} alt="" className="spotify-dock-art" />}
           <div className="spotify-dock-info">
             <div role="status">
               {problem ? (
-                <ProblemLine problem={problem} onOpenSpotify={openSpotify} />
+                <ProblemLine
+                  problem={problem}
+                  player={player}
+                  onOpenSpotify={openSpotify}
+                  onPlayHere={() => void control('play', { here: true })}
+                />
               ) : track?.url ? (
                 <a
                   className="spotify-dock-track-name"
@@ -115,13 +142,27 @@ export function SpotifyPlayer() {
   );
 }
 
-function ProblemLine({ problem, onOpenSpotify }: { problem: SpotifyProblem; onOpenSpotify: () => void }) {
-  if (problem.kind === 'starting') return <div className="spotify-dock-track-name">Opening Spotify…</div>;
+function ProblemLine({
+  problem,
+  player,
+  onOpenSpotify,
+  onPlayHere,
+}: {
+  problem: SpotifyProblem;
+  player: boolean;
+  onOpenSpotify: () => void;
+  onPlayHere: () => void;
+}) {
+  if (problem.kind === 'starting') {
+    return <div className="spotify-dock-track-name">{player ? 'Starting…' : 'Opening Spotify…'}</div>;
+  }
 
   const { short, long } = SPOTIFY_FAILURES[problem.kind];
   const action =
     problem.kind === 'NO_DEVICE'
-      ? { label: 'Open Spotify', run: onOpenSpotify }
+      ? player
+        ? { label: 'Play here', run: onPlayHere }
+        : { label: 'Open Spotify', run: onOpenSpotify }
       : problem.kind === 'RECONNECT_REQUIRED' || problem.kind === 'NOT_CONNECTED'
         ? { label: 'Reconnect', run: () => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_SPOTIFY)) }
         : null;
@@ -155,6 +196,25 @@ function PauseIcon() {
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <rect x="6" y="4" width="4" height="16" rx="1" />
       <rect x="14" y="4" width="4" height="16" rx="1" />
+    </svg>
+  );
+}
+
+function HereIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
     </svg>
   );
 }

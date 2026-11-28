@@ -32,6 +32,21 @@ const chromeMock = {
 // @ts-expect-error - chrome is not defined in jsdom
 globalThis.chrome = chromeMock;
 
+// jsdom has no Web Locks; every browser WindoM runs in does.
+if (typeof navigator !== 'undefined' && !navigator.locks) {
+  let tail: Promise<unknown> = Promise.resolve();
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_name: string, work: () => unknown) => {
+        const next = tail.then(work);
+        tail = next.catch(() => undefined);
+        return next;
+      },
+    },
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   // Restore default implementations after clearAllMocks resets call history

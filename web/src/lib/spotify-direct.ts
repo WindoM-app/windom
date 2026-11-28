@@ -33,11 +33,13 @@ interface Device {
   is_active?: boolean;
   /** Spotify accepts no Web API commands for a restricted device. */
   is_restricted?: boolean;
+  name?: string;
 }
 
 interface PlayerState {
   is_playing?: boolean;
   device?: Device;
+  item?: { uri?: string } | null;
 }
 
 const COMMANDS: Record<PlaybackAction, { method: 'PUT' | 'POST'; path: string }> = {
@@ -148,7 +150,26 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
     return fail(/restriction/i.test(detail) ? 'RESTRICTED' : 'FORBIDDEN');
   }
 
+  /** For commands whose only answer is whether they were taken. */
+  async function command(path: string, body: unknown): Promise<SpotifyResult<null>> {
+    const result = await call(path, { method: 'PUT', body: JSON.stringify(body) });
+    if (!result.ok) return result;
+    const res = result.data;
+    if (res.ok) return { ok: true, data: null };
+    if (res.status === 403) return explainForbidden('play', res);
+    return fail(res.status === 404 ? 'NO_DEVICE' : failureForStatus(res.status));
+  }
+
   return {
+    playerState,
+
+    /** Start the given music on one device. */
+    startOn: (deviceId: string, what: Record<string, unknown>) =>
+      command(`/me/player/play?device_id=${encodeURIComponent(deviceId)}`, what),
+
+    /** Move whatever Spotify is playing to one device, and play it. */
+    transferTo: (deviceId: string) => command('/me/player', { device_ids: [deviceId], play: true }),
+
     async fetchNowPlaying(): Promise<SpotifyResult<NowPlaying>> {
       const result = await call('/me/player/currently-playing?additional_types=episode');
       if (!result.ok) return result;
@@ -196,3 +217,5 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
     },
   };
 }
+
+export type SpotifyClient = ReturnType<typeof createSpotifyClient>;

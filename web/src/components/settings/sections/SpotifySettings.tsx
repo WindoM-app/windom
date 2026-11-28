@@ -6,6 +6,8 @@ import { COPY_CONFIRM_DURATION_MS } from '../../../lib/timing-constants';
 import { getAuthRedirectUrl } from '../../../lib/oauth-connection';
 import { SpotifyLogo } from '../../spotify/SpotifyLogo';
 import { SpotifyEmbedSettings } from './SpotifyEmbedSettings';
+import { SpotifyDeviceSettings } from './SpotifyDeviceSettings';
+import { useSpotifyAccess, useSpotifyDeviceState } from '../../../hooks/useSpotifyAccess';
 
 // ── State 1: No client ID saved ─────────────────────────────────────────────
 
@@ -33,9 +35,9 @@ function NoClientIdState({ onSaved }: { onSaved: () => void }) {
   return (
     <div>
       <div className="settings-group">
-        <label className="settings-label">Connect Spotify</label>
+        <label className="settings-label">Connect through your WindoM account</label>
         <p className="settings-hint" style={{ marginBottom: '16px', lineHeight: '1.6' }}>
-          Connect your own free Spotify Developer app - no shared quota, works for everyone.
+          Keeps the connection on the WindoM server, using your own Spotify Developer app.
         </p>
         {alreadyLinked && (
           <p className="settings-hint" style={{ marginBottom: '16px', lineHeight: '1.6' }}>
@@ -173,9 +175,7 @@ function SavedNotConnectedState({
 // ── State 3: Connected ──────────────────────────────────────────────────────
 
 function ConnectedState({ clientId, onDisconnected }: { clientId: string; onDisconnected: () => void }) {
-  const { settings, update } = useSettings();
   const { busy, error, connect, disconnect } = useSpotifyConnection({ afterDisconnect: onDisconnected });
-  const showTopTracks = settings.integrations.spotify.showTopTracks;
 
   return (
     <div className="settings-group">
@@ -213,27 +213,6 @@ function ConnectedState({ clientId, onDisconnected }: { clientId: string; onDisc
       <p className="settings-hint" style={{ marginTop: '4px' }}>
         Spotify ends access after six months. Reconnect when the player says you are signed out.
       </p>
-
-      <div className="settings-group" style={{ marginTop: '16px' }}>
-        <label className="settings-label">Sidebar</label>
-        <label className="visibility-row" style={{ cursor: 'pointer' }}>
-          <span className="visibility-row-label">Show top tracks in sidebar</span>
-          <label className="toggle-switch">
-            <input
-              type="checkbox"
-              checked={showTopTracks}
-              onChange={(e) =>
-                void update('integrations', {
-                  spotify: { ...settings.integrations.spotify, showTopTracks: e.target.checked },
-                })
-              }
-            />
-            <span className="toggle-track">
-              <span className="toggle-knob" />
-            </span>
-          </label>
-        </label>
-      </div>
     </div>
   );
 }
@@ -241,11 +220,42 @@ function ConnectedState({ clientId, onDisconnected }: { clientId: string; onDisc
 // ── Root component ──────────────────────────────────────────────────────────
 
 export function SpotifySettings() {
+  const { user } = useAuth();
+  const linked = useSettings().settings.integrations.spotify.connected;
+  const device = useSpotifyDeviceState();
+  const { source } = useSpotifyAccess();
+
   return (
     <>
       <SpotifyEmbedSettings />
-      <SpotifyAccountSettings />
+      <SpotifyDeviceSettings />
+      {/* The account link: for those who have one, or an account and no device sign-in. */}
+      {device && (linked || (user && !device.connected)) && <SpotifyAccountSettings />}
+      {source && <TopTracksSetting />}
     </>
+  );
+}
+
+function TopTracksSetting() {
+  const { settings, update } = useSettings();
+  const spotify = settings.integrations.spotify;
+  return (
+    <div className="settings-group">
+      <span className="settings-label">Sidebar</span>
+      <label className="visibility-row" style={{ cursor: 'pointer' }}>
+        <span className="visibility-row-label">Show top tracks in sidebar</span>
+        <span className="toggle-switch">
+          <input
+            type="checkbox"
+            checked={spotify.showTopTracks}
+            onChange={(e) => void update('integrations', { spotify: { ...spotify, showTopTracks: e.target.checked } })}
+          />
+          <span className="toggle-track">
+            <span className="toggle-knob" />
+          </span>
+        </span>
+      </label>
+    </div>
   );
 }
 

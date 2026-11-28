@@ -1,4 +1,5 @@
 import { useSettings } from '../../../contexts/SettingsContext';
+import { useSpotifyAccess } from '../../../hooks/useSpotifyAccess';
 import { useGmailAvailable } from '../../../hooks/useServerFeatures';
 import { SpotifyLogo } from '../../spotify/SpotifyLogo';
 
@@ -158,6 +159,8 @@ interface AppHubProps {
 export function AppHub({ onOpenApp }: AppHubProps) {
   const { settings } = useSettings();
   const gmailAvailable = useGmailAvailable();
+  // Spotify can also be signed in on this device, which settings do not record.
+  const spotifySignedIn = useSpotifyAccess().source !== null;
 
   // A server with Gmail off cannot grant the scope, so the card would open a
   // panel whose only action is one that never completes.
@@ -170,7 +173,7 @@ export function AppHub({ onOpenApp }: AppHubProps) {
       </p>
       <div className="app-hub-grid">
         {apps.map((app) => {
-          const isConnected = app.connected(settings);
+          const isConnected = app.id === 'spotify' ? spotifySignedIn : app.connected(settings);
           return (
             <button
               key={app.id}

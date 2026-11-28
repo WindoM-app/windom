@@ -3,7 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { defaultSettings, type Settings } from '../../../../types/settings';
 
 vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('../../../../contexts/SettingsContext', () => ({ useSettings: vi.fn() }));
+vi.mock('../../../../contexts/SettingsContext', () => ({
+  useSettings: vi.fn(),
+  useSettingsSection: vi.fn(() => ({ spotify: { connected: false } })),
+}));
 vi.mock('../../../../lib/api', () => ({ apiPost: vi.fn(), apiFetch: vi.fn() }));
 
 import { useAuth } from '../../../../contexts/AuthContext';
@@ -35,14 +38,14 @@ beforeEach(() => {
 });
 
 function enterClientIdAndConnect(id: string) {
-  fireEvent.change(screen.getByPlaceholderText('Spotify Client ID'), { target: { value: `  ${id} ` } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Spotify Client ID' }), { target: { value: `  ${id} ` } });
   fireEvent.click(screen.getByRole('button', { name: 'Save & Connect' }));
 }
 
 describe('SpotifySettings', () => {
   it('saves the trimmed client ID only after the account is linked', async () => {
     render(<SpotifySettings />);
-    await screen.findByPlaceholderText('Spotify Client ID');
+    await screen.findByRole('textbox', { name: 'Spotify Client ID' });
 
     enterClientIdAndConnect('my-client');
 
@@ -61,7 +64,7 @@ describe('SpotifySettings', () => {
       lastError: { message: 'The user did not approve access.' },
     };
     render(<SpotifySettings />);
-    await screen.findByPlaceholderText('Spotify Client ID');
+    await screen.findByRole('textbox', { name: 'Spotify Client ID' });
 
     enterClientIdAndConnect('my-client');
 
@@ -79,5 +82,28 @@ describe('SpotifySettings', () => {
 
     await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2));
     expect(vi.mocked(apiPost).mock.calls[0][1]).toMatchObject({ clientId: 'saved-client' });
+  });
+});
+
+describe('SpotifySettings without an account', () => {
+  beforeEach(() => {
+    vi.mocked(useAuth).mockReturnValue({ user: null } as unknown as ReturnType<typeof useAuth>);
+  });
+
+  it('offers the sign-in on this device and no account form', async () => {
+    render(<SpotifySettings />);
+    expect(await screen.findByRole('button', { name: 'Sign in on this device' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save & Connect' })).toBeNull();
+    expect(screen.queryByText('Show top tracks in sidebar')).toBeNull();
+  });
+
+  it('shows the playback switch and top tracks once signed in on the device', async () => {
+    vi.mocked(chrome.storage.local.get).mockResolvedValue({
+      windom_spotify: { v: 1, clientId: 'app', refreshToken: 'r', scopes: '' },
+    } as never);
+    render(<SpotifySettings />);
+    expect(await screen.findByRole('checkbox', { name: /Play music inside WindoM/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Show top tracks/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in on this device' })).toBeNull();
   });
 });

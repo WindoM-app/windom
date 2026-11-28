@@ -13,7 +13,7 @@ vi.mock('../oauth-connection', () => ({
   launchWebAuth,
 }));
 
-import { SPOTIFY_DEVICE_KEY, deviceTokenSource, signInOnDevice } from '../spotify-device';
+import { SPOTIFY_DEVICE_KEY, deviceTokenSource, setDevicePlayer, signInOnDevice } from '../spotify-device';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const fetchMock = vi.fn();
@@ -149,5 +149,31 @@ describe('deviceTokenSource', () => {
     fetchMock.mockResolvedValue(json(200, { access_token: 'new', expires_in: 3600 }));
     await Promise.all([deviceTokenSource.getAccessToken(), deviceTokenSource.disconnect()]);
     expect(store.has(SPOTIFY_DEVICE_KEY)).toBe(false);
+  });
+});
+
+describe('playback inside WindoM', () => {
+  const scopesAsked = () => new URL(launchWebAuth.mock.calls[0][0] as string).searchParams.get('scope')!.split(' ');
+
+  it('asks for the player permissions only when it is turned on', async () => {
+    consent((state) => `code=abc&state=${state}`);
+    fetchMock.mockResolvedValue(json(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600 }));
+    await signInOnDevice('app');
+    expect(scopesAsked()).not.toContain('streaming');
+
+    launchWebAuth.mockClear();
+    fetchMock.mockResolvedValue(json(200, { access_token: 'b', refresh_token: 'r2', expires_in: 3600 }));
+    await setDevicePlayer(true);
+    expect(scopesAsked()).toContain('streaming');
+    expect(store.get(SPOTIFY_DEVICE_KEY)).toMatchObject({ player: true, accessToken: 'b' });
+  });
+
+  it('turns off and on again without another sign-in', async () => {
+    store.set(SPOTIFY_DEVICE_KEY, connection({ scopes: 'streaming', player: true }));
+    await setDevicePlayer(false);
+    expect(store.get(SPOTIFY_DEVICE_KEY)).toMatchObject({ player: false });
+    await setDevicePlayer(true);
+    expect(store.get(SPOTIFY_DEVICE_KEY)).toMatchObject({ player: true });
+    expect(launchWebAuth).not.toHaveBeenCalled();
   });
 });

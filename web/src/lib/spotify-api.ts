@@ -40,7 +40,8 @@ export const SPOTIFY_FAILURES = {
   RESTRICTED: { short: 'Not allowed now', long: 'Spotify does not allow that on this device right now.' },
   RATE_LIMITED: { short: 'Spotify is busy', long: 'Too many requests. Try again in a minute.' },
   SESSION: { short: 'Signed out', long: 'Sign in again in Settings, under Account.' },
-  NETWORK: { short: 'Offline', long: 'Could not reach the server. Check your connection.' },
+  NETWORK: { short: 'Offline', long: 'Could not connect. Check your connection.' },
+  PLAYER_UNAVAILABLE: { short: 'Player did not start', long: 'WindoM could not start its Spotify player. Try again.' },
   API_ERROR: { short: 'Spotify error', long: 'Spotify did not answer. Try again.' },
 } as const;
 
@@ -90,6 +91,16 @@ export async function fetchNowPlaying(): Promise<SpotifyResult<NowPlaying>> {
 export async function sendPlaybackCommand(action: PlaybackAction): Promise<SpotifyResult<null>> {
   const result = await request(`/spotify/${action}`, { method: 'POST' });
   return result.ok ? { ok: true, data: null } : result;
+}
+
+export async function fetchTopTracks(limit = 10): Promise<SpotifyResult<SpotifyTrack[]>> {
+  const result = await request(`/spotify/top-tracks?limit=${limit}&time_range=short_term`);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: ((await result.data.json()) as { tracks: SpotifyTrack[] }).tracks };
+  } catch {
+    return { ok: false, failure: 'API_ERROR' };
+  }
 }
 
 /** Spotify's web player registers the browser as a device once it has loaded. */

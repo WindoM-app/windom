@@ -6,6 +6,7 @@ import { localStore } from './chrome-storage';
 import { getAuthRedirectUrl, launchWebAuth } from './oauth-connection';
 import { generateCodeChallenge, generateCodeVerifier } from './pkce';
 import type { SpotifyResult } from './spotify-api';
+import { SPOTIFY_RESUME_KEY } from './spotify-player-protocol';
 import type { SpotifyTokenSource } from './spotify-token';
 
 export const SPOTIFY_DEVICE_KEY = 'windom_spotify';
@@ -15,6 +16,11 @@ export const SPOTIFY_DEVICE_SCOPES = [
   'user-modify-playback-state',
   'user-top-read',
 ].join(' ');
+/**
+ * Asked for only when the user turns on playback inside WindoM. Spotify's player
+ * requires the two account scopes; WindoM never reads or stores the email.
+ */
+export const SPOTIFY_PLAYER_SCOPES = 'streaming user-read-email user-read-private';
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -30,6 +36,8 @@ export interface SpotifyDeviceConnection {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
+  /** Playback inside WindoM is turned on. */
+  player?: boolean;
 }
 
 interface TokenResponse {
@@ -67,8 +75,12 @@ async function save(connection: SpotifyDeviceConnection): Promise<void> {
   }
 }
 
-/** Open Spotify's consent window for the user's app and keep the resulting tokens. */
-export async function signInOnDevice(clientId: string): Promise<void> {
+/**
+ * Open Spotify's consent window for the user's app and keep the resulting tokens.
+ * `player` also asks for what playing inside WindoM needs.
+ */
+export async function signInOnDevice(clientId: string, { player = false } = {}): Promise<void> {
+  const scopes = player ? `${SPOTIFY_DEVICE_SCOPES} ${SPOTIFY_PLAYER_SCOPES}` : SPOTIFY_DEVICE_SCOPES;
   const redirectUri = getAuthRedirectUrl();
   const verifier = generateCodeVerifier();
   const state = generateCodeVerifier();
@@ -76,7 +88,7 @@ export async function signInOnDevice(clientId: string): Promise<void> {
     client_id: clientId,
     response_type: 'code',
     redirect_uri: redirectUri,
-    scope: SPOTIFY_DEVICE_SCOPES,
+    scope: scopes,
     state,
     code_challenge_method: 'S256',
     code_challenge: await generateCodeChallenge(verifier),
@@ -106,7 +118,8 @@ export async function signInOnDevice(clientId: string): Promise<void> {
     save({
       v: 1,
       clientId,
-      scopes: body.scope ?? SPOTIFY_DEVICE_SCOPES,
+      scopes: body.scope ?? scopes,
+      player,
       accessToken: access_token,
       refreshToken: refresh_token,
       expiresAt: Date.now() + expires_in * 1000,
@@ -129,6 +142,7 @@ async function renew(connection: SpotifyDeviceConnection): Promise<SpotifyResult
   // Only a refused grant ends the connection; anything else may pass.
   if (body.error === 'invalid_grant') {
     await localStore.remove(SPOTIFY_DEVICE_KEY);
+    await localStore.remove(SPOTIFY_RESUME_KEY);
     return { ok: false, failure: 'RECONNECT_REQUIRED' };
   }
   if (status === 429) return { ok: false, failure: 'RATE_LIMITED' };
@@ -143,6 +157,23 @@ async function renew(connection: SpotifyDeviceConnection): Promise<SpotifyResult
   return { ok: true, data: body.access_token };
 }
 
+/**
+ * Turn playback inside WindoM on or off. Turning it on signs in again when the
+ * saved permissions do not cover it.
+ */
+export async function setDevicePlayer(enabled: boolean): Promise<void> {
+  const connection = await loadDeviceConnection();
+  if (!connection) throw new Error('Not signed in to Spotify on this device.');
+  if (enabled && !connection.scopes.split(' ').includes('streaming')) {
+    await signInOnDevice(connection.clientId, { player: true });
+    return;
+  }
+  await exclusively(async () => {
+    const latest = await loadDeviceConnection();
+    if (latest) await save({ ...latest, player: enabled });
+  });
+}
+
 export const deviceTokenSource: SpotifyTokenSource = {
   getAccessToken({ refused } = {}) {
     return exclusively(async () => {
@@ -155,6 +186,9 @@ export const deviceTokenSource: SpotifyTokenSource = {
   },
 
   async disconnect() {
-    await exclusively(() => localStore.remove(SPOTIFY_DEVICE_KEY));
+    await exclusively(async () => {
+      await localStore.remove(SPOTIFY_DEVICE_KEY);
+      await localStore.remove(SPOTIFY_RESUME_KEY);
+    });
   },
 };
