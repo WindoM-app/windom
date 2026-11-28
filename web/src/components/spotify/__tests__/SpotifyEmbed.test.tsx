@@ -89,7 +89,8 @@ describe('SpotifyEmbed', () => {
     expect(frames()).toHaveLength(0);
   });
 
-  it('shows a link saved in settings, and removes it again', async () => {
+  it('shows the saved item, and settings remove it again', async () => {
+    store.set(KEY, `spotify:playlist:${ID}`);
     render(
       <>
         <SpotifyEmbed />
@@ -97,28 +98,22 @@ describe('SpotifyEmbed', () => {
       </>,
     );
     await flush();
-    fireEvent.change(screen.getByLabelText('Play a Spotify link'), {
-      target: { value: `https://open.spotify.com/playlist/${ID}?si=1` },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Show player' }));
-    await flush();
     expect(frames()[0].src).toBe(`https://open.spotify.com/embed/playlist/${ID}`);
-    expect(store.get(KEY)).toBe(`spotify:playlist:${ID}`);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the corner player' }));
     await flush();
     expect(frames()).toHaveLength(0);
     expect(store.has(KEY)).toBe(false);
   });
 
-  it('says so when the link is not from Spotify, and saves nothing', async () => {
+  it('opens the music library from settings', async () => {
+    const asked = vi.fn();
+    document.addEventListener('open-spotify-library', asked);
     render(<SpotifyEmbedSettings />);
     await flush();
-    fireEvent.change(screen.getByLabelText('Play a Spotify link'), { target: { value: 'https://example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show player' }));
-    await flush();
-    expect(screen.getByRole('alert').textContent).toContain('not a Spotify link');
-    expect(store.has(KEY)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Browse music' }));
+    expect(asked).toHaveBeenCalled();
+    document.removeEventListener('open-spotify-library', asked);
   });
 
   it('pauses the tab that was playing when another one starts', async () => {

@@ -6,3 +6,10 @@ export const SETTINGS_EVENT = {
   OPEN_WEATHER: 'open-settings-weather',
   OPEN_SPOTIFY: 'open-settings-spotify',
 } as const;
+
+/** Between the Spotify dock, the music library and settings. */
+export const SPOTIFY_EVENT = {
+  OPEN_LIBRARY: 'open-spotify-library',
+  /** Something started playing elsewhere in the page; the dock should look again. */
+  CHANGED: 'spotify-changed',
+} as const;

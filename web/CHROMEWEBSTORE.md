@@ -52,10 +52,14 @@ send page content.
 - Open tabs and history are read in the browser to show them to the user and are
   not sent to the WindoM server.
 - Text typed into the search box is sent to DuckDuckGo for suggestions.
-- If the user saves a Spotify link, the new tab shows Spotify's own embedded
-  player (an `open.spotify.com` frame). Spotify then receives the requests that
-  frame makes, under its own privacy policy. No Spotify code runs in extension
-  pages, and nothing loads before a link is saved. No permission is needed.
+- The music library holds playlist IDs only. While it is open, the browser asks
+  `open.spotify.com` (without cookies) for the name of each playlist shown and
+  loads its cover from Spotify's image servers.
+- If the user picks a playlist without playback inside WindoM, the new tab shows
+  Spotify's own embedded player (an `open.spotify.com` frame). Spotify then
+  receives the requests that frame makes, under its own privacy policy. No
+  Spotify code runs in extension pages, and nothing goes to Spotify before the
+  user opens the library or connects. No permission is needed.
 - A user may sign in to their own Spotify app on the device. The tokens and the
   place playback reached are stored in the browser only, are sent to Spotify
   only, and are removed on sign-out or settings reset.

@@ -11,20 +11,30 @@ export function SpotifyDeviceSettings() {
   const actions = useSpotifyDevice();
 
   if (!device) return null;
-  return device.connected ? <SignedIn player={device.player} actions={actions} /> : <SignInForm actions={actions} />;
+  return device.connected ? <SignedIn player={device.player} actions={actions} /> : <SetUp actions={actions} />;
 }
 
 type Actions = ReturnType<typeof useSpotifyDevice>;
 
-function SignInForm({ actions }: { actions: Actions }) {
+const CLIENT_ID = /^[0-9a-f]{32}$/i;
+const STEPS = ['Create your Spotify app', 'Add the Redirect URI', 'Connect'];
+
+/** Premium setup, one step at a time. Spotify requires each user to use their own app. */
+function SetUp({ actions }: { actions: Actions }) {
   const { busy, error, clearError, loadClientId, signIn } = actions;
+  const [step, setStep] = useState<number | null>(null);
   const [clientId, setClientId] = useState('');
+  const [savedId, setSavedId] = useState('');
+  const [badId, setBadId] = useState(false);
   const [copied, setCopied] = useState(false);
   const redirectUri = getAuthRedirectUrl();
 
   // An ID saved earlier saves the user a second trip to Spotify's dashboard.
   useEffect(() => {
-    void loadClientId().then((saved) => setClientId((typed) => typed || saved));
+    void loadClientId().then((saved) => {
+      setSavedId(saved);
+      setClientId((typed) => typed || saved);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
   }, []);
 
@@ -36,75 +46,124 @@ function SignInForm({ actions }: { actions: Actions }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (clientId.trim()) void signIn(clientId.trim());
+    const id = clientId.trim();
+    if (!CLIENT_ID.test(id)) return setBadId(true);
+    void signIn(id);
+  }
+
+  if (step === null) {
+    return (
+      <div className="settings-group">
+        <span className="settings-label">Have Spotify Premium?</span>
+        <p className="settings-hint" style={{ marginBottom: '12px', lineHeight: '1.6' }}>
+          Play full music inside WindoM with controls in the top bar. A one-time setup of about two minutes; no WindoM
+          account needed.
+        </p>
+        <button
+          type="button"
+          className="integration-connect-btn"
+          style={{ width: '100%' }}
+          onClick={() => setStep(savedId ? 2 : 0)}
+        >
+          Set up Premium playback
+        </button>
+      </div>
+    );
   }
 
   return (
     <form className="settings-group" onSubmit={submit} noValidate>
-      <span className="settings-label">Controls and player on this device</span>
-      <p className="settings-hint" style={{ marginBottom: '12px', lineHeight: '1.6' }}>
-        No WindoM account needed: the sign-in stays in this browser. Playing music needs Spotify Premium and your own
-        free Spotify app.
-      </p>
-      <ol className="settings-hint" style={{ paddingLeft: '18px', margin: '0 0 12px', lineHeight: '1.7' }}>
-        <li>
-          Create an app at{' '}
+      <span className="settings-label">
+        Step {step + 1} of {STEPS.length}: {STEPS[step]}
+      </span>
+
+      {step === 0 && (
+        <>
+          <p className="settings-hint" style={{ marginBottom: '12px', lineHeight: '1.6' }}>
+            Open the dashboard, choose <b>Create app</b>, give it any name, and tick <b>Web API</b> and{' '}
+            <b>Web Playback SDK</b>.
+          </p>
           <a
+            className="integration-connect-btn spotify-setup-link"
             href="https://developer.spotify.com/dashboard"
             target="_blank"
             rel="noreferrer"
-            style={{ color: 'var(--brand-spotify)' }}
           >
-            developer.spotify.com/dashboard
+            Open Spotify dashboard
           </a>
-          .
-        </li>
-        <li>Add this Redirect URI to the app, then copy its Client ID here.</li>
-      </ol>
-      <div className="settings-row-with-btn spotify-embed-row" style={{ marginBottom: '8px' }}>
-        <input
-          type="text"
-          readOnly
-          spellCheck={false}
-          autoComplete="off"
-          aria-label="Redirect URI for this device"
-          value={redirectUri}
-          className="settings-input"
-          dir="ltr"
-          onFocus={(e) => e.currentTarget.select()}
-        />
-        <button type="button" className="settings-save-btn" onClick={() => void copy()}>
-          {copied ? 'Copied!' : 'Copy'}
-        </button>
-      </div>
-      <input
-        type="text"
-        placeholder="Spotify Client ID"
-        spellCheck={false}
-        autoComplete="off"
-        aria-label="Spotify Client ID for this device"
-        value={clientId}
-        className="settings-input"
-        style={{ marginBottom: '8px' }}
-        dir="ltr"
-        onChange={(e) => {
-          setClientId(e.target.value);
-          clearError();
-        }}
-      />
-      {error && (
-        <p className="integration-error" role="alert">
-          {error}
-        </p>
+        </>
       )}
-      <button
-        type="submit"
-        className="integration-connect-btn"
-        disabled={busy || !clientId.trim()}
-        style={{ width: '100%' }}
-      >
-        {busy ? 'Signing in…' : 'Sign in on this device'}
-      </button>
+
+      {step === 1 && (
+        <>
+          <p className="settings-hint" style={{ marginBottom: '8px', lineHeight: '1.6' }}>
+            Copy this into your app&apos;s <b>Redirect URIs</b> box, press <b>Add</b>, then <b>Save</b>.
+          </p>
+          <div className="settings-row-with-btn spotify-embed-row">
+            <input
+              type="text"
+              readOnly
+              spellCheck={false}
+              autoComplete="off"
+              aria-label="Redirect URI for this device"
+              value={redirectUri}
+              className="settings-input"
+              dir="ltr"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button type="button" className="settings-save-btn" onClick={() => void copy()}>
+              {copied ? 'Copied!' : 'Copy'}
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <p className="settings-hint" style={{ marginBottom: '8px', lineHeight: '1.6' }}>
+            Paste your app&apos;s <b>Client ID</b>. Spotify will ask you to approve once. It requires access to your
+            account type and email for playback; WindoM does not read or keep your email.
+          </p>
+          <input
+            type="text"
+            placeholder="Client ID"
+            spellCheck={false}
+            autoComplete="off"
+            aria-label="Spotify Client ID for this device"
+            aria-invalid={badId}
+            value={clientId}
+            className="settings-input"
+            style={{ marginBottom: '8px' }}
+            dir="ltr"
+            onChange={(e) => {
+              setClientId(e.target.value);
+              setBadId(false);
+              clearError();
+            }}
+          />
+          {(badId || error) && (
+            <p className="integration-error" role="alert">
+              {badId ? 'A Client ID is 32 letters and digits. Copy it from your app, not the Client secret.' : error}
+            </p>
+          )}
+        </>
+      )}
+
+      <div className="spotify-setup-nav">
+        <button type="button" className="auth-required-link" onClick={() => setStep(step ? step - 1 : null)}>
+          Back
+        </button>
+        {step < 2 ? (
+          // Keyed apart from the submit button, so a press cannot submit as the step changes.
+          <button key="next" type="button" className="integration-connect-btn" onClick={() => setStep(step + 1)}>
+            Next
+          </button>
+        ) : (
+          <button key="connect" type="submit" className="integration-connect-btn" disabled={busy || !clientId.trim()}>
+            {busy ? 'Connecting…' : 'Connect and play'}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSpotify, type SpotifyProblem } from '../../hooks/useSpotify';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { SPOTIFY_FAILURES } from '../../lib/spotify-api';
-import { SETTINGS_EVENT } from '../../lib/settings-events';
+import { SETTINGS_EVENT, SPOTIFY_EVENT } from '../../lib/settings-events';
 import { SpotifyLogo } from './SpotifyLogo';
 
 export function SpotifyPlayer() {
@@ -21,7 +21,17 @@ export function SpotifyPlayer() {
   } = useSpotify();
   const [hovered, setHovered] = useState(false);
 
-  if (!spotifyConnected) return null;
+  // Without a sign-in the dock is the way into the music library.
+  if (!spotifyConnected) {
+    return (
+      <div ref={glassRef} className="spotify-dock glass-dock" role="group" aria-label="Spotify player">
+        <span className="spotify-dock-logo">
+          <SpotifyLogo />
+        </span>
+        <LibraryButton />
+      </div>
+    );
+  }
 
   const pct = track && track.durationMs > 0 ? Math.min(100, (progressMs / track.durationMs) * 100) : 0;
   const nowPlaying = track
@@ -92,6 +102,7 @@ export function SpotifyPlayer() {
           >
             <NextIcon />
           </button>
+          <LibraryButton />
           {player && (
             <button
               type="button"
@@ -197,6 +208,34 @@ function PauseIcon() {
       <rect x="6" y="4" width="4" height="16" rx="1" />
       <rect x="14" y="4" width="4" height="16" rx="1" />
     </svg>
+  );
+}
+
+function LibraryButton() {
+  return (
+    <button
+      type="button"
+      className="spotify-dock-ctrl spotify-dock-library"
+      onClick={() => document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY))}
+      title="Browse music"
+      aria-label="Browse music"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M9 18V5l12-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="16" r="3" />
+      </svg>
+    </button>
   );
 }
 

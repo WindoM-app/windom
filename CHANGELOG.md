@@ -14,6 +14,10 @@ changes.
 
 ### Added
 
+- A music library: ready-made Spotify playlists by kind of music, behind the
+  music note in the Spotify dock. No account needed. It replaces pasting a
+  Spotify link. (#577)
+- A step-by-step setup for Premium, ending in one "Connect and play" approval.
 - Sign in to Spotify on the device, with your own Spotify app and no WindoM
   account: now playing, playback controls and top tracks. (#575)
 - Play music inside WindoM (Spotify Premium): turn it on in Settings → Apps →

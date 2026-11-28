@@ -612,6 +612,187 @@ body:has(.spotify-embed) .bottom-section {
   flex: none;
   white-space: nowrap;
 }
+.spotify-embed-remove {
+  display: block;
+  margin-top: var(--space-3);
+}
+.spotify-setup-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+.spotify-setup-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+/* ============================================================
+   Music library
+   ============================================================ */
+.music-library {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1040px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - 48px));
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-card);
+  background: rgba(16, 16, 20, 0.96);
+  color: var(--ink-primary);
+  overflow: hidden;
+}
+.music-library::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.music-library-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-4) var(--space-5);
+  text-align: start;
+}
+.music-library-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.music-library-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.music-library-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.music-library-hint {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--ink-tertiary);
+  font-size: var(--text-sm);
+}
+.music-library-columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: var(--space-4);
+}
+.music-library-categories {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 170px;
+  gap: 2px;
+  overflow-y: auto;
+}
+.music-library-categories button {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-inner);
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.music-library-categories button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.music-library-categories button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+.music-library-results {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.music-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+}
+.music-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.music-card:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.music-card img,
+.music-card-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--r-art);
+  background: rgba(255, 255, 255, 0.07);
+}
+.music-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-sm);
+}
+.music-card-note {
+  color: var(--brand-spotify);
+  font-size: var(--text-xs);
+}
+.music-card-problem {
+  padding: 0 var(--space-2);
+  color: var(--error-ink);
+  font-size: var(--text-xs);
+}
+.music-library-more {
+  display: block;
+  margin: var(--space-4) auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .music-library-columns {
+    flex-direction: column;
+  }
+  .music-library-categories {
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
 
 /* ============================================================
    Layout: Bottom Section
@@ -4167,7 +4348,7 @@ body.focus-exiting .sidebar-container {
 
 .spotify-dock--open,
 .spotify-dock:focus-within {
-  width: 316px;
+  width: 376px;
   border-radius: var(--r-pill);
 }
 

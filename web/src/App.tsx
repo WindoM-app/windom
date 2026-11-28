@@ -14,6 +14,7 @@ import { BottomSection } from './components/layout/BottomSection';
 import { RightSidebar } from './components/layout/RightSidebar';
 import { SpotifyPlayer } from './components/spotify/SpotifyPlayer';
 import { SpotifyEmbed } from './components/spotify/SpotifyEmbed';
+import { SpotifyLibrary } from './components/spotify/SpotifyLibrary';
 import { GlassFilters } from './components/GlassFilters';
 import { AppLoader } from './components/AppLoader';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -70,6 +71,9 @@ function Dashboard(): React.ReactElement {
       </ErrorBoundary>
       <ErrorBoundary name="Spotify embed" silent>
         <SpotifyEmbed />
+      </ErrorBoundary>
+      <ErrorBoundary name="Music library" silent>
+        <SpotifyLibrary />
       </ErrorBoundary>
       <ErrorBoundary name="Sidebar" silent>
         <RightSidebar />
