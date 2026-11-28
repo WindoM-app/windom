@@ -1,13 +1,13 @@
 import { Music, X } from 'lucide-react';
-import { SETTINGS_EVENT } from '../../lib/settings-events';
+import { SPOTIFY_EVENT } from '../../lib/settings-events';
 
 interface Props {
   onDismiss: () => Promise<void>;
 }
 
 export function SpotifyNotice({ onDismiss }: Props): React.ReactElement {
-  function openAccount(): void {
-    document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_ACCOUNT));
+  function browse(): void {
+    document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY));
     void onDismiss();
   }
 
@@ -17,13 +17,11 @@ export function SpotifyNotice({ onDismiss }: Props): React.ReactElement {
         <Music size={18} />
       </div>
       <div className="spotify-notice-content">
-        <span className="spotify-notice-title">Spotify is now available</span>
-        <span className="spotify-notice-sub">
-          Takes 2 min - needs a free Spotify Developer app. See the ? guide for steps.
-        </span>
+        <span className="spotify-notice-title">Music is here</span>
+        <span className="spotify-notice-sub">Ready-made Spotify playlists, no account needed.</span>
       </div>
-      <button className="spotify-notice-connect" onClick={openAccount}>
-        Connect
+      <button className="spotify-notice-connect" onClick={browse}>
+        Browse
       </button>
       <button className="spotify-notice-dismiss" onClick={() => void onDismiss()} aria-label="Dismiss">
         <X size={14} />

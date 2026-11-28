@@ -92,9 +92,36 @@ describe('SpotifySettings without an account', () => {
 
   it('offers the sign-in on this device and no account form', async () => {
     render(<SpotifySettings />);
-    expect(await screen.findByRole('button', { name: 'Sign in on this device' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Set up Premium playback' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save & Connect' })).toBeNull();
     expect(screen.queryByText('Show top tracks in sidebar')).toBeNull();
+  });
+
+  it('walks through the setup and connects with one approval, playback on', async () => {
+    const flow = vi.fn((_o: unknown, cb: (u?: string) => void) => cb(undefined));
+    (globalThis as unknown as { chrome: { identity: unknown } }).chrome.identity = {
+      getRedirectURL: () => REDIRECT,
+      launchWebAuthFlow: flow,
+    };
+    render(<SpotifySettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up Premium playback' }));
+    expect(screen.getByRole('link', { name: 'Open Spotify dashboard' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByDisplayValue(REDIRECT)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    const id = screen.getByRole('textbox', { name: 'Spotify Client ID for this device' });
+    fireEvent.change(id, { target: { value: 'too-short' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect and play' }));
+    expect(screen.getByRole('alert').textContent).toContain('32 letters and digits');
+    expect(flow).not.toHaveBeenCalled();
+
+    fireEvent.change(id, { target: { value: 'a1'.repeat(16) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect and play' }));
+    await waitFor(() => expect(flow).toHaveBeenCalledTimes(1));
+    const url = new URL((flow.mock.calls[0][0] as { url: string }).url);
+    expect(url.searchParams.get('scope')).toContain('streaming');
+    expect((await screen.findByRole('alert')).textContent).toContain('Sign-in did not finish');
   });
 
   it('shows the playback switch and top tracks once signed in on the device', async () => {
@@ -104,6 +131,6 @@ describe('SpotifySettings without an account', () => {
     render(<SpotifySettings />);
     expect(await screen.findByRole('checkbox', { name: /Play music inside WindoM/ })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Show top tracks/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Sign in on this device' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set up Premium playback' })).toBeNull();
   });
 });

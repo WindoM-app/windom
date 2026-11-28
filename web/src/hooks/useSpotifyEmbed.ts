@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  loadEmbedItem,
-  onEmbedItemChange,
-  readEmbedPlaying,
-  removeEmbedItem,
-  saveEmbedItem,
-  toggleEmbed,
-} from '../lib/spotify-embed';
-import { parseSpotifyLink, type SpotifyItem } from '../lib/spotify-uri';
+import { loadEmbedItem, onEmbedItemChange, readEmbedPlaying, removeEmbedItem, toggleEmbed } from '../lib/spotify-embed';
+import type { SpotifyItem } from '../lib/spotify-uri';
 
 const CHANNEL = 'windom-spotify-embed';
 
-/** The link saved for the embedded player, shared by every WindoM tab. */
+/** What the embedded player is showing, shared by every WindoM tab. */
 export function useSpotifyEmbedItem() {
   const [item, setItem] = useState<SpotifyItem | null>(null);
 
@@ -30,21 +23,12 @@ export function useSpotifyEmbedItem() {
     };
   }, []);
 
-  /** Save a pasted link. `false` means it is not a Spotify link. */
-  const save = useCallback(async (link: string) => {
-    const parsed = parseSpotifyLink(link);
-    if (!parsed) return false;
-    await saveEmbedItem(parsed);
-    setItem(parsed);
-    return true;
-  }, []);
-
   const remove = useCallback(async () => {
     await removeEmbedItem();
     setItem(null);
   }, []);
 
-  return { item, save, remove };
+  return { item, remove };
 }
 
 /** One WindoM tab plays at a time: when another starts, this one pauses. */

@@ -1,59 +1,30 @@
-import { useState, type FormEvent } from 'react';
 import { useSpotifyEmbedItem } from '../../../hooks/useSpotifyEmbed';
+import { SETTINGS_EVENT, SPOTIFY_EVENT } from '../../../lib/settings-events';
 
-/** The player that works without any account: paste a link, get Spotify's embed. */
+/** Music that works for everyone: the built-in library, in Spotify's own player. */
 export function SpotifyEmbedSettings() {
-  const { item, save, remove } = useSpotifyEmbedItem();
-  const [link, setLink] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const { item, remove } = useSpotifyEmbedItem();
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const saved = await save(link);
-    setInvalid(!saved);
-    if (saved) setLink('');
+  function browse() {
+    document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.CLOSE));
+    document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY));
   }
 
   return (
-    <form className="settings-group" onSubmit={(e) => void handleSubmit(e)} noValidate>
-      <label className="settings-label" htmlFor="spotify-embed-link">
-        Play a Spotify link
-      </label>
-      <p id="spotify-embed-hint" className="settings-hint" style={{ marginBottom: '8px', lineHeight: '1.6' }}>
-        No account needed. Paste a song, album, playlist or podcast link and a Spotify player appears in the bottom
-        corner of this device. Spotify may play only previews if you are not signed in to Spotify in this browser.
+    <div className="settings-group">
+      <span className="settings-label">Music</span>
+      <p className="settings-hint" style={{ marginBottom: '8px', lineHeight: '1.6' }}>
+        Ready-made playlists, no account or setup. Without Premium, Spotify decides what plays and may offer only
+        previews if you are not signed in to Spotify in this browser.
       </p>
-      <div className="settings-row-with-btn spotify-embed-row">
-        <input
-          id="spotify-embed-link"
-          type="url"
-          className="settings-input"
-          placeholder="https://open.spotify.com/playlist/…"
-          value={link}
-          onChange={(e) => {
-            setLink(e.target.value);
-            setInvalid(false);
-          }}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? 'spotify-embed-error' : 'spotify-embed-hint'}
-          autoComplete="off"
-          spellCheck={false}
-          dir="ltr"
-        />
-        <button type="submit" className="settings-save-btn" disabled={!link.trim()}>
-          Show player
-        </button>
-      </div>
-      {invalid && (
-        <p id="spotify-embed-error" className="integration-error" role="alert">
-          That is not a Spotify link. In Spotify choose Share, then Copy link.
-        </p>
-      )}
+      <button type="button" className="integration-connect-btn" onClick={browse} style={{ width: '100%' }}>
+        Browse music
+      </button>
       {item && (
-        <button type="button" className="auth-required-link" onClick={() => void remove()}>
-          Remove player
+        <button type="button" className="auth-required-link spotify-embed-remove" onClick={() => void remove()}>
+          Remove the corner player
         </button>
       )}
-    </form>
+    </div>
   );
 }

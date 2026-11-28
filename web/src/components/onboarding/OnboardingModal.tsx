@@ -32,9 +32,9 @@ const STEPS: Step[] = [
   },
   {
     icon: <Music size={36} />,
-    title: 'Connect Spotify',
+    title: 'Music',
     description:
-      'WindoM uses your own free Spotify Developer app - no shared limits. Create one at developer.spotify.com, add your redirect URI from Settings → Spotify, paste your Client ID, and hit connect. Full steps are in the ? guide.',
+      'Ready-made playlists are behind the music note at the top, no account needed. With Spotify Premium, a two-minute setup in Settings → Apps → Spotify plays them inside WindoM.',
   },
   {
     icon: <Calendar size={36} />,

@@ -14,7 +14,13 @@ export function useSpotifyDevice() {
     try {
       await work();
     } catch (err) {
-      setError(mapSpotifyConnectError(err, true));
+      const cancelled = err instanceof Error && /cancel|did not approve/i.test(err.message);
+      // Spotify shows a wrong ID or Redirect URI in its own window; closing it looks like a cancel.
+      setError(
+        cancelled
+          ? 'Sign-in did not finish. If Spotify showed an error, check the Redirect URI and the Client ID.'
+          : mapSpotifyConnectError(err, true),
+      );
     } finally {
       setBusy(false);
     }
@@ -27,7 +33,8 @@ export function useSpotifyDevice() {
     loadClientId: loadSpotifyClientId,
     signIn: (clientId: string) =>
       run(async () => {
-        await signInOnDevice(clientId);
+        // One approval for both the controls and playing inside WindoM.
+        await signInOnDevice(clientId, { player: true });
         // Saved only after a successful sign-in, so a mistyped ID is never kept.
         await saveSpotifyClientId(clientId);
       }),

@@ -10,6 +10,7 @@ import {
   SPOTIFY_COMMAND_ERROR_MS,
 } from '../lib/timing-constants';
 import { startVisibleInterval } from '../lib/visible-interval';
+import { SPOTIFY_EVENT } from '../lib/settings-events';
 import { playHere, playOrPlayHere } from '../lib/spotify-player';
 import { deviceSpotify, spotifyFor } from '../lib/spotify-source';
 import { useSpotifyAccess } from './useSpotifyAccess';
@@ -125,6 +126,20 @@ export function useSpotify() {
       setBusy(false);
     };
   }, [spotifyConnected, refresh, refreshIfStale, apply]);
+
+  // The library started something: show it without waiting for the next poll.
+  useEffect(() => {
+    if (!spotifyConnected) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      timer = setTimeout(() => void refresh(), SPOTIFY_CONFIRM_DELAYS_MS[0]);
+    };
+    document.addEventListener(SPOTIFY_EVENT.CHANGED, look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener(SPOTIFY_EVENT.CHANGED, look);
+    };
+  }, [spotifyConnected, refresh]);
 
   const durationMs = state.track?.durationMs ?? 0;
   useEffect(() => {

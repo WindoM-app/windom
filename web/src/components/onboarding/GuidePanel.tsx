@@ -22,16 +22,16 @@ interface GuideSection {
 
 const SECTIONS: GuideSection[] = [
   {
-    id: 'spotify-link',
-    title: 'Play a Spotify link',
-    summary: 'No account or setup - paste a link.',
+    id: 'music',
+    title: 'Play music',
+    summary: 'Ready-made playlists - no account or setup.',
     blocks: [
       {
         type: 'steps',
         content: [
-          'In Spotify, choose Share → Copy link on a song, album, playlist or podcast.',
-          'Open WindoM Settings → Apps → Spotify and paste it under "Play a Spotify link".',
-          "Press Show player. Spotify's player appears in the bottom corner of the new tab.",
+          'Press the music note beside the Spotify logo at the top of the new tab.',
+          'Choose a kind of music, then a playlist.',
+          "Spotify's player appears in the bottom corner: press play. With Premium set up, it plays inside WindoM instead.",
         ],
       },
       {
@@ -48,17 +48,17 @@ const SECTIONS: GuideSection[] = [
       {
         type: 'steps',
         content: [
-          'Create a free app at developer.spotify.com/dashboard, with "Web API" and "Web Playback SDK".',
-          'In WindoM Settings → Apps → Spotify, copy the Redirect URI under "Controls and player on this device" and add it to your Spotify app.',
-          'Paste the Client ID of your Spotify app and click "Sign in on this device".',
-          'Turn on "Play music inside WindoM" and allow it in the Spotify window.',
-          'Press play in the Spotify dock. The speaker button moves music from another device into WindoM.',
+          'Open WindoM Settings → Apps → Spotify and press "Set up Premium playback".',
+          'Open the Spotify dashboard and create an app with "Web API" and "Web Playback SDK".',
+          "Copy the Redirect URI WindoM shows into your app's Redirect URIs, then save.",
+          'Paste your app\'s Client ID, press "Connect and play" and approve once.',
+          'Press play in the Spotify dock, or pick a playlist from the music note.',
         ],
       },
       {
         type: 'tip',
         content:
-          'Music keeps playing after you close the tab. After a pause, press play again: WindoM returns to where you were.',
+          'Music keeps playing after you close the tab. After a pause, press play again: WindoM returns to where you were. The speaker button moves music from another device into WindoM.',
       },
     ],
   },

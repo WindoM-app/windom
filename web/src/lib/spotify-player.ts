@@ -129,6 +129,13 @@ function uriFromUrl(url: string): string | null {
   return match ? `spotify:track:${match[1]}` : null;
 }
 
+/** Start a playlist, album or other collection inside WindoM. */
+export async function playInWindom(client: SpotifyClient, contextUri: string): Promise<SpotifyResult<null>> {
+  const player = await ensurePlayer();
+  if (!player.ok) return player;
+  return whileDeviceAppears(() => client.startOn(player.data, { context_uri: contextUri }));
+}
+
 /**
  * Play, with the player enabled: resume on the device that is in use, and
  * otherwise play inside WindoM.

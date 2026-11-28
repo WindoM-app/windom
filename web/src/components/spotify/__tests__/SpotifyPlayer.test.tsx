@@ -103,12 +103,17 @@ describe('what is playing', () => {
     expect(screen.getByText('Two · The Artist')).toBeTruthy();
   });
 
-  it('renders nothing and asks nothing when Spotify is not connected', async () => {
+  it('offers only the music library, and asks nothing, when Spotify is not connected', async () => {
     integrations.spotify.connected = false;
-    const { container } = await mount();
+    const asked = vi.fn();
+    document.addEventListener('open-spotify-library', asked);
+    await mount();
 
-    expect(container.innerHTML).toBe('');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Browse music' }));
+    expect(asked).toHaveBeenCalled();
     expect(apiFetch).not.toHaveBeenCalled();
+    document.removeEventListener('open-spotify-library', asked);
   });
 
   it('refreshes stale state when the pointer reaches the player', async () => {
