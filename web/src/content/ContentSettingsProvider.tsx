@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, type ReactNode, useMemo } from 'react';
 import { syncStorage } from '../lib/chrome-storage';
 import { type Settings, defaultSettings } from '../types/settings';
 import { migrateFlatToSectioned, isLegacySettings } from '../lib/migrateSettings';
@@ -74,9 +74,11 @@ export function ContentSettingsProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(async () => {}, []);
 
-  return (
-    <SettingsContext.Provider value={{ settings, loaded, get, update, updateMultiple, reset }}>
-      {children}
-    </SettingsContext.Provider>
+  // Memoised: a new object every render re-rendered every consumer on every provider render.
+  const value = useMemo(
+    () => ({ settings, loaded, get, update, updateMultiple, reset }),
+    [settings, loaded, get, update, updateMultiple, reset],
   );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

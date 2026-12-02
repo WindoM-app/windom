@@ -260,25 +260,35 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     if (settings.background.source !== 'local') loadUnsplash();
   }, [settings.background.source, loadUnsplash]);
 
-  return (
-    <BackgroundContext.Provider
-      value={{
-        backgroundReady,
-        photographer,
-        currentPhotoId,
-        currentPhotoSource,
-        unsplashError,
-        refresh,
-        setFromPhoto,
-        setFromLocalPhoto,
-        setUploadedBackground,
-        addLocalPhoto: photoHistory.addLocalPhoto,
-        photoHistory,
-      }}
-    >
-      {children}
-    </BackgroundContext.Provider>
+  const value = useMemo(
+    () => ({
+      backgroundReady,
+      photographer,
+      currentPhotoId,
+      currentPhotoSource,
+      unsplashError,
+      refresh,
+      setFromPhoto,
+      setFromLocalPhoto,
+      setUploadedBackground,
+      addLocalPhoto: photoHistory.addLocalPhoto,
+      photoHistory,
+    }),
+    [
+      backgroundReady,
+      photographer,
+      currentPhotoId,
+      currentPhotoSource,
+      unsplashError,
+      refresh,
+      setFromPhoto,
+      setFromLocalPhoto,
+      setUploadedBackground,
+      photoHistory,
+    ],
   );
+
+  return <BackgroundContext.Provider value={value}>{children}</BackgroundContext.Provider>;
 }
 
 export function useBackgroundContext() {

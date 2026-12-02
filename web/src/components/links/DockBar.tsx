@@ -1,25 +1,20 @@
-import { useState, useEffect, useRef, useCallback, useId } from 'react';
-import { Plus, X } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Plus } from 'lucide-react';
 import { useLinks } from '../../hooks/useLinks';
 import { useDockReorder } from '../../hooks/useDockReorder';
 import { useSettings } from '../../contexts/SettingsContext';
 import { DockIcon, DockItem } from './DockItem';
 import { LinkMenu, type MenuAction } from './LinkMenu';
-import { isValidUrl } from '../../utils/url';
+import { DockLinkForm, type DockFormMode } from './DockLinkForm';
+import { useDockPaging } from '../../hooks/useDockPaging';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { DOCK_ITEMS_PER_ROW, describePosition } from '../../lib/quick-links';
 import type { QuickLink } from '../../types/settings';
 import '../ui/feedback.css';
 
-const ROW_HEIGHT = 44;
 const MAX_ROWS = 3;
 const MAX_LINKS = MAX_ROWS * DOCK_ITEMS_PER_ROW;
 const UNDO_MS = 8000;
-
-// Smooth scrolling is motion: honour prefers-reduced-motion (WCAG 2.3.3).
-function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-}
 
 type ShowPopover = (options?: { source?: HTMLElement }) => void;
 
@@ -34,20 +29,14 @@ export function DockBar() {
   const { settings } = useSettings();
   const { links, addLink, removeLink, updateLink, moveLink, insertLink } = useLinks();
   /** The add/edit form: 'add', the index of the link being edited, or closed. */
-  const [form, setForm] = useState<'add' | number | null>(null);
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [urlError, setUrlError] = useState('');
+  const [form, setForm] = useState<DockFormMode>(null);
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState<{ index: number; keyboard: boolean } | null>(null);
   const [removed, setRemoved] = useState<{ link: QuickLink; index: number } | null>(null);
   const [message, setMessage] = useState('');
   const [focusSlot, setFocusSlot] = useState<number | null>(null);
-  const [activeRow, setActiveRow] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
@@ -58,9 +47,6 @@ export function DockBar() {
   useEffect(() => {
     editingRef.current = editing;
   }, [editing]);
-  const nameId = useId();
-  const urlId = useId();
-  const urlErrorId = useId();
 
   const slotAt = useCallback((x: number, y: number) => {
     for (const el of rowsRef.current?.querySelectorAll<HTMLElement>('[data-dock-slot]') ?? []) {
@@ -109,38 +95,7 @@ export function DockBar() {
   const rows: (typeof shown)[] = [];
   for (let i = 0; i < shown.length; i += DOCK_ITEMS_PER_ROW) rows.push(shown.slice(i, i + DOCK_ITEMS_PER_ROW));
 
-  const scrollToRow = useCallback((index: number) => {
-    rowsRef.current?.scrollTo?.({ top: index * ROW_HEIGHT, behavior: scrollBehavior() });
-  }, []);
-
-  // Track which row is visible based on scroll position
-  useEffect(() => {
-    const el = rowsRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      setActiveRow(Math.round(el.scrollTop / ROW_HEIGHT));
-    };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // Intercept wheel events to move exactly one row at a time (not in edit mode: every row is shown).
-  useEffect(() => {
-    const el = rowsRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (editingRef.current) return;
-      e.preventDefault();
-      const direction = e.deltaY > 0 ? 1 : -1;
-      setActiveRow((prev) => {
-        const next = Math.max(0, Math.min(rows.length - 1, prev + direction));
-        rowsRef.current?.scrollTo({ top: next * ROW_HEIGHT, behavior: scrollBehavior() });
-        return next;
-      });
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [rows.length]);
+  const { activeRow, scrollToRow } = useDockPaging(rowsRef, rows.length, editingRef);
 
   // Edit mode: every row in view; leave on a press outside the dock or Escape.
   useEffect(() => {
@@ -153,7 +108,7 @@ export function DockBar() {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || menuRef.current?.matches?.(':popover-open')) return;
-      if (formRef.current?.contains(document.activeElement)) return;
+      if (document.activeElement?.closest('.dock-form-panel')) return;
       event.stopPropagation();
       leaveEditing();
     };
@@ -187,36 +142,11 @@ export function DockBar() {
     return () => clearTimeout(timer);
   }, [removed]);
 
-  const closeForm = useCallback(() => {
-    setName('');
-    setUrl('');
-    setUrlError('');
-    setForm(null);
-  }, []);
+  const closeForm = useCallback(() => setForm(null), []);
 
-  const openForm = (which: 'add' | number) => {
-    const link = typeof which === 'number' ? links[which] : undefined;
-    setName(link?.name ?? '');
-    setUrl(link?.url ?? '');
-    setUrlError('');
-    setForm(which);
-  };
+  const openForm = (which: 'add' | number) => setForm(which);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedUrl = url.trim();
-    const trimmedName = name.trim();
-    if (!trimmedUrl) return;
-    const destination = /^[a-z][a-z0-9+.-]*:/i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`;
-    if (!isValidUrl(destination)) {
-      setUrlError('Enter a valid HTTP or HTTPS URL.');
-      return;
-    }
-    const link = {
-      name: trimmedName || new URL(destination).hostname.replace(/^www\./, ''),
-      url: destination,
-      icon: '',
-    };
+  const saveLink = (link: Pick<QuickLink, 'name' | 'url' | 'icon'>) => {
     if (typeof form === 'number') {
       updateLink(form, { ...links[form]!, ...link });
       setMessage(`${link.name} saved`);
@@ -227,31 +157,27 @@ export function DockBar() {
     closeForm();
   };
 
+  const onFormClose = useCallback(
+    (how: 'escape' | 'other') => {
+      const editedSlot = typeof form === 'number' ? form : null;
+      closeForm();
+      if (how !== 'escape') return;
+      if (editedSlot === null) addButtonRef.current?.focus();
+      else setFocusSlot(editedSlot);
+    },
+    [form, closeForm],
+  );
+
   const formOpen = form !== null;
   const formWasOpen = useRef(false);
   useEffect(() => {
-    if (formOpen) {
-      setTimeout(() => nameInputRef.current?.focus(), 50);
-    } else if (formWasOpen.current) {
-      // Closing (Add, Cancel, Escape) must not strand keyboard focus on <body>.
+    // Closing (Add, Cancel, Escape, a click outside) must not strand keyboard focus on <body>.
+    if (!formOpen && formWasOpen.current) {
       const active = document.activeElement;
       if (!active || active === document.body) addButtonRef.current?.focus();
     }
     formWasOpen.current = formOpen;
   }, [formOpen]);
-
-  useEffect(() => {
-    if (!formOpen) return;
-    function handleClick(e: MouseEvent) {
-      if (formRef.current && !formRef.current.contains(e.target as Node)) closeForm();
-    }
-    // Added after the click that opened the form has finished bubbling.
-    const timer = setTimeout(() => document.addEventListener('click', handleClick));
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('click', handleClick);
-    };
-  }, [formOpen, closeForm]);
 
   const openMenu = (index: number, trigger: HTMLButtonElement, keyboard: boolean) => {
     // A click on the trigger of the menu that light-dismiss just closed means "close", not "reopen".
@@ -417,71 +343,12 @@ export function DockBar() {
         </p>
       )}
 
-      <form
-        ref={formRef}
-        className={`dock-form-panel glass-panel${formOpen ? ' open' : ''}`}
-        inert={!formOpen}
-        aria-label={typeof form === 'number' ? 'Edit link' : 'Add a link'}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={handleSubmit}
-        onKeyDown={(e) => {
-          if (formOpen && e.key === 'Escape') {
-            e.stopPropagation();
-            const editedSlot = typeof form === 'number' ? form : null;
-            closeForm();
-            if (editedSlot === null) addButtonRef.current?.focus();
-            else setFocusSlot(editedSlot);
-          }
-        }}
-      >
-        <button
-          type="button"
-          className="dock-form-close"
-          onClick={closeForm}
-          aria-label={typeof form === 'number' ? 'Cancel editing the link' : 'Cancel adding a link'}
-        >
-          <X size={16} />
-        </button>
-        <label htmlFor={nameId} className="sr-only">
-          Link name
-        </label>
-        <input
-          ref={nameInputRef}
-          id={nameId}
-          className="dock-form-input glass-input"
-          type="text"
-          placeholder="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <label htmlFor={urlId} className="sr-only">
-          Link URL
-        </label>
-        <input
-          id={urlId}
-          className="dock-form-input glass-input"
-          type="text"
-          inputMode="url"
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder="https://..."
-          aria-invalid={!!urlError}
-          aria-describedby={urlError ? urlErrorId : undefined}
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            setUrlError('');
-          }}
-        />
-        {urlError && (
-          <p id={urlErrorId} role="alert" className="auth-field-error">
-            {urlError}
-          </p>
-        )}
-        <button type="submit" className="dock-form-submit">
-          {typeof form === 'number' ? 'Save' : 'Add'}
-        </button>
-      </form>
+      <DockLinkForm
+        mode={form}
+        initial={typeof form === 'number' ? links[form] : undefined}
+        onSubmit={saveLink}
+        onClose={onFormClose}
+      />
 
       <LinkMenu
         ref={menuRef}

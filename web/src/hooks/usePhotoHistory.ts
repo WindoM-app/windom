@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { localStore as ls } from '../lib/chrome-storage';
 import type { PhotoRecord } from '../types/photos';
 
@@ -114,5 +114,9 @@ export function usePhotoHistory() {
     return results.every(Boolean);
   }, []);
 
-  return { unsplashHistory, localHistory, liked, addPhoto, addLocalPhoto, toggleLike, deleteLocalPhoto };
+  // One object per change, not per render: BackgroundContext passes it to every consumer.
+  return useMemo(
+    () => ({ unsplashHistory, localHistory, liked, addPhoto, addLocalPhoto, toggleLike, deleteLocalPhoto }),
+    [unsplashHistory, localHistory, liked, addPhoto, addLocalPhoto, toggleLike, deleteLocalPhoto],
+  );
 }

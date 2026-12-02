@@ -1,153 +1,15 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react';
-import {
-  Search,
-  Globe,
-  Clock,
-  LayoutGrid,
-  ChevronDown,
-  Terminal,
-  Plus,
-  X,
-  RotateCcw,
-  Copy,
-  Pin,
-  ExternalLink,
-  type LucideIcon,
-} from 'lucide-react';
+import { Search, Globe, Terminal } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
-import {
-  OVERLAY_OPEN_FOCUS_DELAY_MS,
-  OVERLAY_CLOSE_RESET_DELAY_MS,
-  SUGGESTIONS_DEBOUNCE_MS,
-} from '../../lib/timing-constants';
-import { hasHistoryApi, hasHistoryPermission, searchHistory } from '../../lib/history-permission';
+import { OVERLAY_OPEN_FOCUS_DELAY_MS, OVERLAY_CLOSE_RESET_DELAY_MS } from '../../lib/timing-constants';
 import { hasChromeApi } from '../../lib/chrome-runtime';
-import { searchTerms } from '../../lib/search-suggest';
 import { isValidUrl } from '../../utils/url';
-import {
-  closeActiveTab,
-  duplicateActiveTab,
-  focusTab,
-  openNewTab,
-  openUrlInNewTab,
-  searchOpenTabs,
-  togglePinActiveTab,
-} from '../../lib/chrome-tabs';
-import { ENGINES, ENGINE_LABELS, ENGINE_LIST, resolveAsUrl } from '../../lib/search-engines';
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-type SuggestionKind = 'tab' | 'history' | 'search' | 'command';
-
-interface Suggestion {
-  kind: SuggestionKind;
-  text: string;
-  subtext?: string;
-  url?: string;
-  tabId?: number;
-  windowId?: number;
-  favicon?: string;
-  /** For command suggestions - called instead of navigation */
-  action?: () => void | Promise<void>;
-  /** Icon component to render in the suggestion row */
-  Icon?: LucideIcon;
-}
-
-// ── Command definitions ────────────────────────────────────────────────────────
-
-interface CommandDef {
-  label: string;
-  description: string;
-  keywords: string[];
-  Icon: LucideIcon;
-  makeAction: (setOpen: (v: boolean) => void) => () => void | Promise<void>;
-}
-
-const COMMAND_DEFS: CommandDef[] = [
-  {
-    label: 'New Tab',
-    description: 'Open a new browser tab',
-    keywords: ['new', 'n', 'tab', 'newtab', 'open'],
-    Icon: Plus,
-    makeAction: (setOpen) => () => {
-      openNewTab();
-      setOpen(false);
-    },
-  },
-  {
-    label: 'Close Tab',
-    description: 'Close the current tab',
-    keywords: ['close', 'c', 'x', 'exit', 'quit'],
-    Icon: X,
-    makeAction: (setOpen) => async () => {
-      await closeActiveTab();
-      setOpen(false);
-    },
-  },
-  {
-    label: 'Reload Page',
-    description: 'Reload the current page',
-    keywords: ['reload', 'r', 'refresh'],
-    Icon: RotateCcw,
-    makeAction: (setOpen) => () => {
-      window.location.reload();
-      setOpen(false);
-    },
-  },
-  {
-    label: 'Duplicate Tab',
-    description: 'Open a copy of the current tab',
-    keywords: ['dup', 'duplicate', 'd', 'clone', 'copy'],
-    Icon: Copy,
-    makeAction: (setOpen) => async () => {
-      await duplicateActiveTab();
-      setOpen(false);
-    },
-  },
-  {
-    label: 'Pin / Unpin Tab',
-    description: 'Toggle the pinned state of the current tab',
-    keywords: ['pin', 'p', 'unpin'],
-    Icon: Pin,
-    makeAction: (setOpen) => async () => {
-      await togglePinActiveTab();
-      setOpen(false);
-    },
-  },
-];
-
-// ── Suggestion fetchers ────────────────────────────────────────────────────────
-
-async function getTabSuggestions(q: string): Promise<Suggestion[]> {
-  const tabs = await searchOpenTabs(q);
-  return tabs.map(({ title, ...tab }) => ({ kind: 'tab' as const, text: title, subtext: tab.url, ...tab }));
-}
-
-async function getHistorySuggestions(q: string, tabUrls: Set<string>, enabled: boolean): Promise<Suggestion[]> {
-  try {
-    // `history` is an optional permission (#256): only the History app's
-    // toggle grants it, and it can be revoked at any time. Check it per query
-    // rather than trusting the synced setting or the presence of chrome.history.
-    if (!enabled || !hasChromeApi || !(await hasHistoryPermission()) || !hasHistoryApi()) return [];
-    const items = await searchHistory({ text: q, maxResults: 10 });
-    return items
-      .filter((item) => item.url && !tabUrls.has(item.url))
-      .slice(0, 4)
-      .map((item) => ({
-        kind: 'history' as const,
-        text: item.title || item.url || '',
-        subtext: item.url,
-        url: item.url,
-      }));
-  } catch {
-    return [];
-  }
-}
-
-async function getSearchSuggestions(q: string): Promise<Suggestion[]> {
-  const terms = await searchTerms(q);
-  return terms.map((term) => ({ kind: 'search' as const, text: term }));
-}
+import { focusTab, openUrlInNewTab } from '../../lib/chrome-tabs';
+import { destinationFor, resolveAsUrl } from '../../lib/search-engines';
+import { useSearchSuggestions } from '../../hooks/useSearchSuggestions';
+import { commandSuggestions, type Suggestion } from './suggestions';
+import { SuggestionIcon } from './SuggestionIcon';
+import { EnginePicker } from './EnginePicker';
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
@@ -157,7 +19,6 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
   const historyEnabled = settings.general.showHistory;
   const [open, setOpen] = useState(defaultOpen);
   const [value, setValue] = useState('');
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [enginePickerOpen, setEnginePickerOpen] = useState(false);
@@ -165,47 +26,19 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
   const openerRef = useRef<HTMLElement | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Command mode: any value that starts with '>'
   const isCommandMode = value.startsWith('>');
   const commandQuery = isCommandMode ? value.slice(1).trimStart() : '';
 
-  // Build command suggestions from the query - includes fallback "open in new tab"
-  const commandSuggestions = useMemo<Suggestion[]>(() => {
-    if (!isCommandMode) return [];
-    const q = commandQuery.toLowerCase();
-    const matched = COMMAND_DEFS.filter(
-      (cmd) => !q || cmd.keywords.some((kw) => kw.startsWith(q)) || cmd.label.toLowerCase().includes(q),
-    ).map((cmd) => ({
-      kind: 'command' as const,
-      text: cmd.label,
-      subtext: cmd.description,
-      Icon: cmd.Icon,
-      action: cmd.makeAction(setOpen),
-    }));
-
-    // No built-in match and there's text → offer "open in new tab"
-    if (commandQuery && matched.length === 0) {
-      const isUrl = !!resolveAsUrl(commandQuery);
-      matched.push({
-        kind: 'command' as const,
-        text: commandQuery,
-        subtext: isUrl
-          ? 'Open URL in new tab'
-          : `Search in new tab · ${ENGINE_LABELS[settings.general.searchEngine] ?? 'Google'}`,
-        Icon: ExternalLink,
-        action: () => {
-          const url =
-            resolveAsUrl(commandQuery) || ENGINES[settings.general.searchEngine] + encodeURIComponent(commandQuery);
-          openUrlInNewTab(url);
-          setOpen(false);
-        },
-      });
-    }
-
-    return matched;
-  }, [isCommandMode, commandQuery, settings.general.searchEngine]);
+  const engine = settings.general.searchEngine;
+  const commands = useMemo(
+    () => (isCommandMode ? commandSuggestions(commandQuery, engine, setOpen) : []),
+    [isCommandMode, commandQuery, engine],
+  );
+  const suggestions = useSearchSuggestions(isCommandMode || !value.trim() ? null : value, historyEnabled);
+  // A new list (or none) starts with nothing highlighted.
+  useEffect(() => setActiveIdx(-1), [suggestions]);
 
   // Global shortcut: Ctrl+Super+H (Ctrl+Meta+H)
   useEffect(() => {
@@ -233,8 +66,7 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
       if (openerRef.current?.isConnected && (!active || active === document.body)) openerRef.current.focus();
       openerRef.current = null;
       const timer = setTimeout(() => {
-        setValue('');
-        setSuggestions([]);
+        setValue(''); // which also empties the suggestions
         setActiveIdx(-1);
         setDropdownOpen(false);
         setEnginePickerOpen(false);
@@ -242,29 +74,6 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
       return () => clearTimeout(timer);
     }
   }, [open]);
-
-  // Regular suggestions - skipped entirely in command mode
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (isCommandMode || !value.trim()) {
-      setSuggestions([]);
-      setActiveIdx(-1);
-      return;
-    }
-    debounceRef.current = setTimeout(async () => {
-      const tabs = await getTabSuggestions(value);
-      const tabUrls = new Set(tabs.map((t) => t.url ?? '').filter(Boolean));
-      const [history, searches] = await Promise.all([
-        getHistorySuggestions(value, tabUrls, historyEnabled),
-        getSearchSuggestions(value),
-      ]);
-      setSuggestions([...tabs, ...history, ...searches]);
-      setActiveIdx(-1);
-    }, SUGGESTIONS_DEBOUNCE_MS);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [value, isCommandMode, historyEnabled]);
 
   const go = useCallback(
     (overrideText?: string, suggestion?: Suggestion) => {
@@ -282,11 +91,9 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
       }
 
       // Command mode with no suggestion selected: open query in new tab
-      if (value.startsWith('>')) {
-        const q = value.slice(1).trimStart();
-        if (!q) return;
-        const url = resolveAsUrl(q) || ENGINES[settings.general.searchEngine] + encodeURIComponent(q);
-        openUrlInNewTab(url);
+      if (isCommandMode) {
+        if (!commandQuery) return;
+        openUrlInNewTab(destinationFor(commandQuery, engine));
         setOpen(false);
         return;
       }
@@ -296,12 +103,10 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
       if (!input) return;
       const url = suggestion?.url ?? resolveAsUrl(input);
       // Only web addresses are navigated to; anything else is searched for.
-      window.location.href = isValidUrl(url)
-        ? new URL(url).href
-        : (ENGINES[settings.general.searchEngine] ?? ENGINES.google) + encodeURIComponent(input);
+      window.location.href = isValidUrl(url) ? new URL(url).href : destinationFor(input, engine);
       setOpen(false);
     },
-    [value, settings.general.searchEngine],
+    [value, isCommandMode, commandQuery, engine],
   );
 
   const handleKeyDown = useCallback(
@@ -314,8 +119,8 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
         return;
       }
 
-      const activeSuggestions = isCommandMode ? commandSuggestions : suggestions;
-      const hasDropdown = isCommandMode ? commandSuggestions.length > 0 : dropdownOpen && suggestions.length > 0;
+      const activeSuggestions = isCommandMode ? commands : suggestions;
+      const hasDropdown = isCommandMode ? commands.length > 0 : dropdownOpen && suggestions.length > 0;
 
       if (!hasDropdown) {
         if (e.key === 'Enter') go();
@@ -334,7 +139,7 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
         else go();
       }
     },
-    [dropdownOpen, suggestions, commandSuggestions, activeIdx, go, isCommandMode],
+    [dropdownOpen, suggestions, commands, activeIdx, go, isCommandMode],
   );
 
   /**
@@ -374,8 +179,9 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
   );
 
   const isUrl = !isCommandMode && !!resolveAsUrl(value);
-  const visibleSuggestions = isCommandMode ? commandSuggestions : suggestions;
-  const showDropdown = isCommandMode ? commandSuggestions.length > 0 : dropdownOpen && suggestions.length > 0;
+  const InputIcon = isCommandMode ? Terminal : isUrl ? Globe : Search;
+  const visibleSuggestions = isCommandMode ? commands : suggestions;
+  const showDropdown = isCommandMode ? commands.length > 0 : dropdownOpen && suggestions.length > 0;
 
   return (
     // dir="ltr" forces left-to-right layout regardless of the host page's direction
@@ -398,13 +204,7 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
           className={`search-overlay-input-row${showDropdown ? ' dropdown-open' : ''}${isCommandMode ? ' command-mode' : ''}`}
         >
           <span className="search-bar-icon" aria-hidden="true">
-            {isCommandMode ? (
-              <Terminal size={18} strokeWidth={1.8} />
-            ) : isUrl ? (
-              <Globe size={18} strokeWidth={1.8} />
-            ) : (
-              <Search size={18} strokeWidth={1.8} />
-            )}
+            <InputIcon size={18} strokeWidth={1.8} />
           </span>
           <input
             ref={inputRef}
@@ -430,41 +230,17 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
             autoComplete="off"
             spellCheck={false}
           />
-          <div className="search-engine-pill-wrapper">
-            <button
-              ref={enginePillRef}
-              className="search-engine-pill"
-              onClick={() => setEnginePickerOpen((p) => !p)}
-              type="button"
-              aria-expanded={enginePickerOpen}
-              aria-label="Choose search engine"
-            >
-              {ENGINE_LABELS[settings.general.searchEngine] ?? 'Google'}
-              <ChevronDown size={11} strokeWidth={2} />
-            </button>
-            {enginePickerOpen && (
-              <div className="search-engine-popover">
-                {ENGINE_LIST.map((eng) => (
-                  <button
-                    key={eng}
-                    className={`search-engine-option${settings.general.searchEngine === eng ? ' active' : ''}`}
-                    aria-pressed={settings.general.searchEngine === eng}
-                    // Keeps the input from blurring on a pointer press; the
-                    // choice itself is on click, so Enter and Space work too.
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      update('general', { searchEngine: eng });
-                      setEnginePickerOpen(false);
-                      inputRef.current?.focus();
-                    }}
-                    type="button"
-                  >
-                    {ENGINE_LABELS[eng]}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <EnginePicker
+            engine={engine}
+            open={enginePickerOpen}
+            pillRef={enginePillRef}
+            onToggle={() => setEnginePickerOpen((p) => !p)}
+            onChoose={(eng) => {
+              update('general', { searchEngine: eng });
+              setEnginePickerOpen(false);
+              inputRef.current?.focus();
+            }}
+          />
           {value && !isCommandMode && (
             <button
               className="search-bar-submit"
@@ -502,23 +278,7 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
                 type="button"
               >
                 <span className="suggestion-icon">
-                  {s.kind === 'command' ? (
-                    s.Icon ? (
-                      <s.Icon size={15} strokeWidth={1.8} />
-                    ) : (
-                      <Terminal size={15} strokeWidth={1.8} />
-                    )
-                  ) : s.kind === 'tab' ? (
-                    s.favicon ? (
-                      <img src={s.favicon} className="suggestion-favicon" alt="" loading="lazy" />
-                    ) : (
-                      <LayoutGrid size={15} strokeWidth={1.8} />
-                    )
-                  ) : s.kind === 'history' ? (
-                    <Clock size={15} strokeWidth={1.8} />
-                  ) : (
-                    <Search size={15} strokeWidth={1.8} />
-                  )}
+                  <SuggestionIcon suggestion={s} />
                 </span>
                 <span className="suggestion-text">
                   <span className="suggestion-label">{s.text}</span>

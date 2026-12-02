@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReactGridLayout, noCompactor, type Compactor, type Layout, type LayoutItem } from 'react-grid-layout';
 import { absoluteStrategy } from 'react-grid-layout/core';
-import { AlignCenter, AlignLeft, AlignRight, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import {
   GRID_GAP,
   GRID_PADDING,
@@ -22,7 +22,10 @@ import {
   type GridShape,
   type WidgetId,
 } from '../../lib/dashboard-grid';
-import { HIDDEN_NOTE, canRemove, type HiddenReason } from '../../lib/widget-visibility';
+import { canRemove, type HiddenReason } from '../../lib/widget-visibility';
+import { useLayoutDraft } from '../../hooks/useLayoutDraft';
+import { AddWidgetTray } from './AddWidgetTray';
+import { TileControls } from './TileControls';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
@@ -30,8 +33,6 @@ import { WIDGET_CONTENT } from './widget-content';
 // Widgets may pass over each other while dragged; on drop moveWidget either
 // swaps with the one widget underneath or refuses, so nothing ends up stacked.
 const overlapWhileDragging: Compactor = { ...noCompactor, allowOverlap: true };
-
-const SAVE_DELAY_MS = 800;
 
 interface Props {
   shape: GridShape;
@@ -48,14 +49,17 @@ interface Props {
   remembered: (id: WidgetId) => GridItem | undefined;
 }
 
-const ALIGN_CONTROLS: { a: Align; label: string; Icon: typeof AlignLeft }[] = [
-  { a: 'start', label: 'Content to the start', Icon: AlignLeft },
-  { a: 'center', label: 'Content centred', Icon: AlignCenter },
-  { a: 'end', label: 'Content to the end', Icon: AlignRight },
-];
-
 /** Within this many cells of the middle, a drag shows the centre line as reached. */
 const NEAR = 1;
+
+type Nearness = 'near' | 'on' | null;
+
+/** How close a span (`start`, `size`) is to the middle of `total` cells. */
+function nearMiddle(start: number, size: number, total: number): Nearness {
+  const off = Math.abs(start + size / 2 - total / 2);
+  if (off === 0) return 'on';
+  return off <= NEAR ? 'near' : null;
+}
 
 /** Height kept free under the grid for the toolbar (globals.css --edit-strip). */
 const EDIT_STRIP = 56;
@@ -67,43 +71,11 @@ const EDIT_STRIP = 56;
  */
 export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hidden, hide, show, remembered }: Props) {
   const { cols, rows } = shape;
-  const [draft, setDraft] = useState(layout);
-  const [history, setHistory] = useState<GridItem[][]>([]);
-  // react-grid-layout ignores a layout prop equal to the last one, so a refused
-  // drop flips every item's `moved` flag to make it take the draft back.
-  const [refusals, setRefusals] = useState(0);
-  const [message, setMessage] = useState('');
+  const { draft, message, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
   const doneRef = useRef<HTMLButtonElement>(null);
-  const pending = useRef<GridItem[] | null>(null);
 
-  const flush = useCallback(() => {
-    if (pending.current) onSave(pending.current);
-    pending.current = null;
-  }, [onSave]);
-
-  useEffect(() => {
-    if (!pending.current) return;
-    const timer = setTimeout(flush, SAVE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [draft, flush]);
-  useEffect(() => flush, [flush]);
   useEffect(() => remeasureGlass(), [draft]);
   useEffect(() => doneRef.current?.focus(), []);
-
-  const commit = useCallback(
-    (next: GridItem[] | null, said: string) => {
-      if (!next) {
-        setRefusals((n) => n + 1);
-        setMessage(said);
-        return;
-      }
-      setHistory((h) => [...h.slice(-49), draft]);
-      setDraft(next);
-      pending.current = next;
-      setMessage(said);
-    },
-    [draft],
-  );
 
   const finish = useCallback(() => {
     flush();
@@ -138,14 +110,10 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   };
 
   // Where the dragged tile is against the middle lines.
-  const [drag, setDrag] = useState<{ x: 'near' | 'on' | null; y: 'near' | 'on' | null } | null>(null);
+  const [drag, setDrag] = useState<{ x: Nearness; y: Nearness } | null>(null);
   const onDrag = (_: Layout, __: LayoutItem | null, item: LayoutItem | null) => {
     if (!item) return;
-    const near = (start: number, size: number, total: number): 'near' | 'on' | null => {
-      const off = Math.abs(start + size / 2 - total / 2);
-      return off === 0 ? 'on' : off <= NEAR ? 'near' : null;
-    };
-    const next = { x: near(item.x, item.w, cols), y: near(item.y, item.h, rows) };
+    const next = { x: nearMiddle(item.x, item.w, cols), y: nearMiddle(item.y, item.h, rows) };
     setDrag((d) => (d && d.x === next.x && d.y === next.y ? d : next));
   };
 
@@ -163,7 +131,6 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     );
   };
 
-  const [trayOpen, setTrayOpen] = useState(false);
   const [focusId, setFocusId] = useState<WidgetId | null>(null);
   // react-grid-layout draws a new tile one render after the layout gains it.
   useEffect(() => {
@@ -181,7 +148,6 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const waiting = [...hidden].filter(([id]) => !onGrid(id));
 
   const add = (id: WidgetId) => {
-    setTrayOpen(false);
     const reason = hidden.get(id);
     // Not just a switch (set up finance, connect an account, pick music):
     // leave edit mode so what opens can be seen.
@@ -246,15 +212,6 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     commit(next, next ? describePlace(next.find((d) => d.i === id)!) : `${WIDGETS[id].label} cannot go further`);
   };
 
-  const undo = () => {
-    const previous = history[history.length - 1];
-    if (!previous) return;
-    setHistory((h) => h.slice(0, -1));
-    setDraft(previous);
-    pending.current = previous;
-    setMessage('Undone');
-  };
-
   const reset = () => {
     const patch = resetPatch(shape);
     commit(
@@ -263,7 +220,6 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     );
   };
 
-  const flip = refusals % 2 === 1;
   const gridLayout = draft.map((g) => ({ ...g, minW: WIDGETS[g.i].minW, minH: WIDGETS[g.i].minH, moved: flip }));
 
   return (
@@ -284,52 +240,8 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             resize. Keys: arrows move, Shift+arrows resize, C centres, Delete removes.
           </p>
         </details>
-        <div className="grid-edit-add">
-          <button
-            type="button"
-            className="grid-edit-btn"
-            aria-expanded={trayOpen}
-            aria-controls="grid-edit-tray"
-            disabled={addable.length === 0 && waiting.length === 0}
-            onClick={() => setTrayOpen((o) => !o)}
-          >
-            Add a widget
-          </button>
-          {trayOpen && (
-            <div id="grid-edit-tray" className="grid-edit-tray glass-panel glass-panel--dark">
-              {addable.length > 0 && (
-                <ul aria-label="Widgets to add">
-                  {addable.map((id) => (
-                    <li key={id}>
-                      <button type="button" className="grid-edit-tray-item" onClick={() => add(id)}>
-                        <span>{WIDGETS[id].label}</span>
-                        <span className="grid-edit-tray-note">{id === 'search' ? 'New' : 'In the sidebar now'}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {waiting.length > 0 && (
-                <>
-                  <h2 className="grid-edit-tray-heading" id="grid-edit-hidden">
-                    Hidden
-                  </h2>
-                  <ul aria-labelledby="grid-edit-hidden">
-                    {waiting.map(([id, reason]) => (
-                      <li key={id}>
-                        <button type="button" className="grid-edit-tray-item" onClick={() => add(id)}>
-                          <span>{WIDGETS[id].label}</span>
-                          <span className="grid-edit-tray-note">{HIDDEN_NOTE[reason]}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-        <button type="button" className="grid-edit-btn" onClick={undo} disabled={history.length === 0}>
+        <AddWidgetTray addable={addable} waiting={waiting} onAdd={add} />
+        <button type="button" className="grid-edit-btn" onClick={undo} disabled={!canUndo}>
           Undo
         </button>
         <button type="button" className="grid-edit-btn" onClick={reset}>
@@ -372,35 +284,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres${canRemove(g.i) ? ', Delete removes' : ''}.`}
             onKeyDown={onTileKey(g.i)}
           >
-            <span className="grid-edit-label" aria-hidden="true">
-              {WIDGETS[g.i].label}
-            </span>
-            <span className="grid-edit-align" role="group" aria-label={`${WIDGETS[g.i].label} content`}>
-              {ALIGN_CONTROLS.map(({ a, label, Icon }) => (
-                <button
-                  key={a}
-                  type="button"
-                  tabIndex={-1}
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={alignFor(g) === a}
-                  onClick={() => setAlign(g.i, a)}
-                >
-                  <Icon size={12} aria-hidden="true" />
-                </button>
-              ))}
-            </span>
-            {canRemove(g.i) && (
-              <button
-                type="button"
-                className="grid-edit-remove"
-                tabIndex={-1}
-                aria-label={`Remove ${WIDGETS[g.i].label}`}
-                onClick={() => remove(g.i)}
-              >
-                ×
-              </button>
-            )}
+            <TileControls item={g} onAlign={(a) => setAlign(g.i, a)} onRemove={() => remove(g.i)} />
             <div className="grid-edit-content" inert>
               <ErrorBoundary name={WIDGETS[g.i].label} silent>
                 {WIDGET_CONTENT[g.i]()}

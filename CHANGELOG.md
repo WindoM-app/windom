@@ -76,6 +76,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Home and End move between tabs, opening the sidebar focuses the current
   one, and each device remembers the last tab picked.
 
+### Fixed
+
+- **Search suggestions keep up with your typing**: a slow answer for what you typed earlier could replace the suggestions for what is in the box now. A late answer is now dropped.
+
 ## [1.11.0] - 2026-12-02
 
 The dashboard grid: arrange widgets, real templates, sidebar sections on the
