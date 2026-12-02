@@ -395,6 +395,50 @@ async function libraryGet<T>(userId: string, path: string): Promise<Result<T, Sp
   return { ok: true, data: (await res.json()) as T };
 }
 
+// fromPlaylist, fromAlbum and likedSummary have a twin in the extension's
+// web/src/lib/spotify-direct.ts (used when the user brings their own Spotify
+// app). Both are pinned by one fixture, web/src/lib/__fixtures__/spotify-library.json.
+
+/** A playlist as a library row; null for the gaps Spotify leaves in a page. */
+export const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
+  p?.id
+    ? {
+        id: p.id,
+        uri: p.uri,
+        name: p.name,
+        image: p.images?.[0]?.url ?? null,
+        by: p.owner?.display_name ?? '',
+        tracks: p.items?.total ?? p.tracks?.total ?? null,
+      }
+    : null;
+
+/** A saved album as a library row. */
+export const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | null => {
+  const a = entry?.album;
+  return a?.id
+    ? {
+        id: a.id,
+        uri: a.uri,
+        name: a.name,
+        image: a.images?.[0]?.url ?? null,
+        by: (a.artists ?? []).map((x) => x.name).join(', '),
+        tracks: a.total_tracks ?? null,
+      }
+    : null;
+};
+
+/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+export function likedSummary(
+  liked: { total?: number; items?: Array<{ track?: { album?: { images?: Images } } | null }> },
+  userId: string,
+): LikedSummary {
+  return {
+    uri: `spotify:user:${userId}:collection`,
+    total: liked.total ?? 0,
+    image: liked.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
+  };
+}
+
 function pageOf<T>(raw: RawPage<T>, map: (item: T) => LibraryItem | null): LibraryPage {
   const items = (raw.items ?? []).map(map).filter((i): i is LibraryItem => i !== null);
   const end = raw.offset + (raw.items?.length ?? 0);
@@ -411,18 +455,7 @@ export async function getMyPlaylists(userId: string, offset: number): Promise<Re
   if (!result.ok) return result;
   return {
     ok: true,
-    data: pageOf(result.data, (p) =>
-      p?.id
-        ? {
-            id: p.id,
-            uri: p.uri,
-            name: p.name,
-            image: p.images?.[0]?.url ?? null,
-            by: p.owner?.display_name ?? '',
-            tracks: p.items?.total ?? p.tracks?.total ?? null,
-          }
-        : null,
-    ),
+    data: pageOf(result.data, fromPlaylist),
   };
 }
 
@@ -432,22 +465,11 @@ export async function getMyAlbums(userId: string, offset: number): Promise<Resul
   if (!result.ok) return result;
   return {
     ok: true,
-    data: pageOf(result.data, ({ album: a }) =>
-      a?.id
-        ? {
-            id: a.id,
-            uri: a.uri,
-            name: a.name,
-            image: a.images?.[0]?.url ?? null,
-            by: (a.artists ?? []).map((x) => x.name).join(', '),
-            tracks: a.total_tracks ?? null,
-          }
-        : null,
-    ),
+    data: pageOf(result.data, fromAlbum),
   };
 }
 
-/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+/** Liked Songs, read from the user's library. */
 export async function getLiked(userId: string): Promise<Result<LikedSummary, SpotifyError>> {
   const liked = await libraryGet<{ total: number; items: Array<{ track?: RawSpotifyTrack | null }> }>(
     userId,
@@ -456,12 +478,5 @@ export async function getLiked(userId: string): Promise<Result<LikedSummary, Spo
   if (!liked.ok) return liked;
   const me = await libraryGet<{ id: string }>(userId, '/me');
   if (!me.ok) return me;
-  return {
-    ok: true,
-    data: {
-      uri: `spotify:user:${me.data.id}:collection`,
-      total: liked.data.total ?? 0,
-      image: liked.data.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
-    },
-  };
+  return { ok: true, data: likedSummary(liked.data, me.data.id) };
 }

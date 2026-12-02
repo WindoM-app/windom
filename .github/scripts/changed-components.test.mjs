@@ -69,3 +69,8 @@ test('anything that cannot be pinned down runs everything', () => {
 test('the Spotify player page runs the web checks', () => {
   assert.deepEqual(componentsOf('player/player.js'), ['web']);
 });
+
+test('the Spotify library fixture runs both suites: each tests its copy of the mapping against it', () => {
+  assert.deepEqual(componentsOf('web/src/lib/__fixtures__/spotify-library.json'), ['backend', 'web']);
+  assert.deepEqual(componentsOf('web/src/lib/__fixtures__/other.json'), ['web']);
+});
