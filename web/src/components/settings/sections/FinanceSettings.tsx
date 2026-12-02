@@ -12,6 +12,34 @@ const POPULAR_CRYPTO = [
   { id: 'chainlink', label: 'Chainlink (LINK)' },
 ];
 
+/** A watchlist's heading, with its Show switch once it has something to show. */
+function WatchlistHeader({
+  label,
+  hasItems,
+  show,
+  onToggle,
+}: {
+  label: string;
+  hasItems: boolean;
+  show: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+      <label className="settings-label" style={{ margin: 0 }}>
+        {label}
+      </label>
+      {hasItems && (
+        <label className="settings-toggle-label" style={{ margin: 0 }}>
+          <input type="checkbox" className="settings-toggle" checked={show} onChange={onToggle} />
+          <span className="settings-toggle-track" />
+          <span style={{ fontSize: '0.75rem', color: 'var(--ink-tertiary)', marginLeft: '8px' }}>Show</span>
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function FinanceSettings() {
   const { settings, update } = useSettings();
   const { finance } = settings.integrations;
@@ -58,23 +86,12 @@ export function FinanceSettings() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* ── Stocks ── */}
       <div className="settings-group">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <label className="settings-label" style={{ margin: 0 }}>
-            Stocks
-          </label>
-          {finance.watchlistTickers.length > 0 && (
-            <label className="settings-toggle-label" style={{ margin: 0 }}>
-              <input
-                type="checkbox"
-                className="settings-toggle"
-                checked={finance.showStocks}
-                onChange={toggleShowStocks}
-              />
-              <span className="settings-toggle-track" />
-              <span style={{ fontSize: '0.75rem', color: 'var(--ink-tertiary)', marginLeft: '8px' }}>Show</span>
-            </label>
-          )}
-        </div>
+        <WatchlistHeader
+          label="Stocks"
+          hasItems={finance.watchlistTickers.length > 0}
+          show={finance.showStocks}
+          onToggle={toggleShowStocks}
+        />
         <p className="settings-hint" style={{ marginBottom: '10px' }}>
           Free data via Yahoo Finance. Search by name or ticker symbol.
         </p>
@@ -83,23 +100,12 @@ export function FinanceSettings() {
 
       {/* ── Crypto ── */}
       <div className="settings-group">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <label className="settings-label" style={{ margin: 0 }}>
-            Crypto
-          </label>
-          {finance.cryptoWatchlist.length > 0 && (
-            <label className="settings-toggle-label" style={{ margin: 0 }}>
-              <input
-                type="checkbox"
-                className="settings-toggle"
-                checked={finance.showCrypto}
-                onChange={toggleShowCrypto}
-              />
-              <span className="settings-toggle-track" />
-              <span style={{ fontSize: '0.75rem', color: 'var(--ink-tertiary)', marginLeft: '8px' }}>Show</span>
-            </label>
-          )}
-        </div>
+        <WatchlistHeader
+          label="Crypto"
+          hasItems={finance.cryptoWatchlist.length > 0}
+          show={finance.showCrypto}
+          onToggle={toggleShowCrypto}
+        />
         <p className="settings-hint" style={{ marginBottom: '10px' }}>
           Free data via{' '}
           <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">

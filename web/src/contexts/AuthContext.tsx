@@ -144,17 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     init();
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const data = await apiPost<{ accessToken: string }>('/auth/login', { email, password });
-    await setAccessToken(data.accessToken);
-    setTokenState(data.accessToken);
-    const me = await apiGet<User>('/me');
-    setUser(me);
-    setSessionExpired(false);
-    setSessionLimitReached(false);
-    window.dispatchEvent(new CustomEvent('windom-auth-login', { detail: { name: me.name } }));
-  }, []);
-
+  /** Signed in with a token from any route (password, Google, a verified email): store it and load the user. */
   const loginWithToken = useCallback(async (accessToken: string) => {
     await setAccessToken(accessToken);
     setTokenState(accessToken);
@@ -164,6 +154,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionLimitReached(false);
     window.dispatchEvent(new CustomEvent('windom-auth-login', { detail: { name: me.name } }));
   }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const data = await apiPost<{ accessToken: string }>('/auth/login', { email, password });
+      await loginWithToken(data.accessToken);
+    },
+    [loginWithToken],
+  );
 
   const updateUser = useCallback((patch: Partial<User>) => {
     setUser((prev) => (prev ? { ...prev, ...patch } : prev));

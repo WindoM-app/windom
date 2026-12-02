@@ -9,7 +9,11 @@ interface IconProps {
 }
 
 /** A 24-unit outline icon in the current colour, like lucide's. */
-function Outline({ size = 24, children }: IconProps & { children: ReactNode }) {
+export function OutlineIcon({
+  size = 24,
+  strokeWidth = '1.8',
+  children,
+}: IconProps & { strokeWidth?: string; children: ReactNode }) {
   return (
     <svg
       width={size}
@@ -17,7 +21,7 @@ function Outline({ size = 24, children }: IconProps & { children: ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
@@ -28,39 +32,39 @@ function Outline({ size = 24, children }: IconProps & { children: ReactNode }) {
 
 export function CalendarIcon({ size }: IconProps) {
   return (
-    <Outline size={size}>
+    <OutlineIcon size={size}>
       <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
       <line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" />
       <line x1="3" y1="10" x2="21" y2="10" />
-    </Outline>
+    </OutlineIcon>
   );
 }
 
 export function FinanceIcon({ size }: IconProps) {
   return (
-    <Outline size={size}>
+    <OutlineIcon size={size}>
       <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
       <polyline points="16 7 22 7 22 13" />
-    </Outline>
+    </OutlineIcon>
   );
 }
 
 export function TodoIcon({ size }: IconProps) {
   return (
-    <Outline size={size}>
+    <OutlineIcon size={size}>
       <polyline points="9 11 12 14 22 4" />
       <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-    </Outline>
+    </OutlineIcon>
   );
 }
 
 export function HistoryIcon({ size }: IconProps) {
   return (
-    <Outline size={size}>
+    <OutlineIcon size={size}>
       <polyline points="12 8 12 12 14 14" />
       <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
-    </Outline>
+    </OutlineIcon>
   );
 }
 
