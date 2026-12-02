@@ -1,0 +1,575 @@
+/* ============================================================
+   Settings Button
+   ============================================================ */
+/* Settings Container - single element that morphs from gear button into full settings panel */
+.settings-container {
+  position: fixed;
+  bottom: 10px;
+  left: 10px;
+  z-index: var(--z-modal);
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.8;
+  /* Closing. The target state owns the transition, so the base rule is what
+     runs on the way out - and out is quicker than in. */
+  transition:
+    width var(--dur-lg-out) var(--ease-in),
+    height var(--dur-lg-out) var(--ease-in),
+    border-radius var(--dur-lg-out) var(--ease-in),
+    opacity var(--dur-sm-out) var(--ease-in);
+}
+.settings-container:not(.open):hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.3);
+}
+.settings-container.open {
+  width: var(--settings-w);
+  height: var(--settings-h);
+  border-radius: var(--r-card);
+  opacity: 1;
+  cursor: default;
+
+  /* Opening. Both axes on one duration and one curve: when width and height
+     disagree about how far along they are, the box distorts for the length of
+     the morph, which is most of why this never felt right. */
+  transition:
+    width var(--dur-lg) var(--ease-out),
+    height var(--dur-lg) var(--ease-out),
+    border-radius var(--dur-lg) var(--ease-out),
+    opacity var(--dur-sm) var(--ease-out);
+}
+
+.settings-icon {
+  /* A real <button> filling the collapsed glass pane, so the whole pane is the
+     hit area and it is keyboard-operable. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  font: inherit;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.settings-container.open .settings-icon {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Inside the pane an outset ring would be clipped or drawn on the page. */
+.settings-container .settings-icon:focus-visible {
+  outline-offset: -4px;
+}
+
+.settings-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--settings-w);
+  height: var(--settings-h);
+  display: flex;
+  flex-direction: row;
+  opacity: 0;
+  pointer-events: none;
+  /* Leaving: no delay and quicker. The delay is there so content does not
+     appear while the box is still being resized, which is only a concern on
+     the way in - applied in both directions it left the content hanging in
+     the air for 200ms after the panel had already collapsed. */
+  transition: opacity var(--dur-sm-out) var(--ease-in);
+}
+/* Arriving: wait for the box to be most of the way there. */
+.settings-container.open .settings-inner {
+  transition: opacity var(--dur-content) var(--ease-out) var(--delay-content);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ============================================================
+   Settings Backdrop
+   ============================================================ */
+
+/* Settings Nav */
+/* The nav is a column of nothing but text, so it gets its own ground rather
+   than sitting on bare glass. This is the pattern throughout: the pane is a
+   lens, regions that carry writing are paper laid on it. */
+.settings-nav {
+  background: var(--glass-ink);
+  width: 140px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settings-nav-btn {
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 10px 16px;
+  font-size: var(--text-base);
+  /* Was implicit 400 at 40% white - normal weight, barely-there colour, and
+     eight of the nine items sit in this state at once. It was the
+     lowest-contrast primary navigation in the app. */
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+  font-family: inherit;
+  color: var(--ink-tertiary);
+}
+.settings-nav-btn:hover {
+  color: var(--ink-primary);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.settings-nav-btn.active {
+  color: var(--ink-primary);
+  font-weight: var(--weight-strong);
+}
+.settings-nav-btn.locked {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.settings-nav-btn.locked:hover {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-close {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-control);
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: all 0.25s ease;
+}
+.settings-close:hover {
+  opacity: 1;
+}
+
+/* Settings Body */
+.settings-body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* The scrolling body sat flush against the panel's right edge, so its
+   scrollbar ran straight into a 20px rounded corner and was clipped at both
+   ends. Inset it far enough to clear the curve. */
+.settings-main {
+  padding-right: var(--space-2);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+
+/* Settings Form Controls */
+/* Content sits on paper, not on the lens.
+   The pane is clear glass now, so anything carrying text needs its own ground.
+   This is the grouping element the settings sections already use - 35 of them
+   across 20 files - so one rule grounds the whole surface. */
+.settings-group {
+  background: var(--glass-ink);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--r-control);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.settings-group + .settings-group {
+  margin-top: var(--space-4);
+}
+
+.settings-section-heading {
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 12px;
+  opacity: 0.9;
+}
+
+.visibility-row-label {
+  flex: 1;
+  font-size: 14px;
+}
+
+.settings-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink-secondary);
+}
+
+.settings-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.25s ease;
+}
+
+.settings-row-with-btn {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.settings-section-mt {
+  margin-top: 12px;
+}
+
+.settings-section-mt-lg {
+  margin-top: 24px;
+}
+.settings-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.upload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upload-circle-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.upload-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: scale(1.08);
+}
+
+.settings-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+/* ── Custom checkboxes (all) ──────────────────────────────── */
+input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  border-radius: var(--r-xs);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  position: relative;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+input[type='checkbox']:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.13);
+}
+input[type='checkbox']:checked {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 5px;
+  height: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+}
+input[type='checkbox']:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: var(--focus-halo);
+}
+
+.settings-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+.settings-hint a {
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: underline;
+}
+
+.settings-save-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.6),
+    inset 0 0 3px 1px rgba(255, 255, 255, 0.35);
+}
+.settings-save-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.1),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.7),
+    inset 0 0 4px 1px rgba(255, 255, 255, 0.45);
+}
+
+.settings-reset-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.4),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.15);
+}
+
+/* Settings Message */
+.settings-message {
+  padding: 12px;
+  border-radius: var(--r-control);
+  margin-bottom: 20px;
+  font-size: 14px;
+  text-align: center;
+}
+.settings-message.success {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  box-shadow:
+    0 2px 8px rgba(34, 197, 94, 0.08),
+    inset 2px 2px 0px -2px rgba(34, 197, 94, 0.5),
+    inset 0 0 2px 1px rgba(34, 197, 94, 0.2);
+}
+.settings-message.error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  box-shadow:
+    0 2px 8px rgba(239, 68, 68, 0.08),
+    inset 2px 2px 0px -2px rgba(239, 68, 68, 0.5),
+    inset 0 0 2px 1px rgba(239, 68, 68, 0.2);
+}
+
+/* ============================================================
+   Links Settings (Table Editor)
+   ============================================================ */
+.link-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+/* Table layout variant */
+.link-editor-table {
+  gap: 0;
+}
+
+.link-table-header {
+  display: grid;
+  grid-template-columns: 44px 1fr 1.4fr 36px;
+  gap: 8px;
+  padding: 0 6px 6px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.38);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.link-table-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1.4fr 36px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background 0.15s ease;
+  border-radius: var(--r-inner);
+}
+
+.link-table-row:last-child {
+  border-bottom: none;
+}
+
+.link-table-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.link-favicon-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.link-favicon-preview {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-inner);
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 3px;
+}
+
+.link-favicon-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.link-editor-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--r-inner);
+  color: white;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.25s ease;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.35),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.12);
+}
+.link-editor-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+.link-editor-input:focus {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.06),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
+    inset 0 0 3px 1px rgba(255, 255, 255, 0.2);
+}
+.link-editor-input.url-invalid {
+  border-color: rgba(239, 68, 68, 0.7);
+}
+
+.link-add-btn {
+  width: 100%;
+  padding: 10px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow:
+    0 2px 8px rgba(34, 197, 94, 0.08),
+    inset 2px 2px 0px -2px rgba(34, 197, 94, 0.5),
+    inset 0 0 2px 1px rgba(34, 197, 94, 0.2);
+}
+.link-add-btn:hover {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.4);
+  box-shadow:
+    0 4px 12px rgba(34, 197, 94, 0.12),
+    inset 2px 2px 0px -2px rgba(34, 197, 94, 0.6),
+    inset 0 0 3px 1px rgba(34, 197, 94, 0.3);
+  transform: translateY(-1px);
+}
+
+.link-remove-btn {
+  width: 36px;
+  height: 36px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(239, 68, 68, 0.5),
+    inset 0 0 2px 1px rgba(239, 68, 68, 0.2);
+}
+.link-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.45);
+  transform: scale(1.05);
+}

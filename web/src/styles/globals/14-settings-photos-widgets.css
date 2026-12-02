@@ -1,0 +1,211 @@
+/* ============================================================
+   Photo Grid (Photos Settings Tab)
+   ============================================================ */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.photo-thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--r-control);
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition:
+    border-color 0.25s ease,
+    transform 0.2s ease;
+}
+.photo-thumb:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: scale(1.03);
+}
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-thumb-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.photo-thumb:hover .photo-thumb-overlay,
+.photo-thumb:focus-within .photo-thumb-overlay {
+  opacity: 1;
+}
+.photo-thumb-credit {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.photo-like-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.photo-like-btn.liked {
+  color: #ef4444;
+  background: rgba(0, 0, 0, 0.6);
+}
+.photo-like-btn:hover {
+  background: rgba(0, 0, 0, 0.7);
+  transform: scale(1.15);
+}
+
+.photo-delete-btn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+.photo-thumb:hover .photo-delete-btn,
+.photo-thumb:focus-within .photo-delete-btn {
+  opacity: 1;
+}
+.photo-delete-btn:hover {
+  background: rgba(180, 30, 30, 0.7);
+  border-color: rgba(255, 80, 80, 0.3);
+  color: white;
+  transform: scale(1.15);
+}
+
+/* ============================================================
+   Widget Visibility Table
+   ============================================================ */
+.visibility-table {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.visibility-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.visibility-row:last-child {
+  border-bottom: none;
+}
+.visibility-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.visibility-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+/* Toggle Switch */
+.toggle-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.toggle-switch input[type='checkbox'] {
+  /* Override global checkbox styles */
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+  border: none;
+  background: none;
+  border-radius: 0;
+}
+.toggle-switch input[type='checkbox']:checked::after {
+  display: none;
+}
+
+.toggle-track {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.2),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.3);
+}
+.toggle-switch input[type='checkbox']:checked ~ .toggle-track,
+.toggle-switch input:checked + .toggle-track {
+  background: rgba(255, 255, 255, 0.32);
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.1),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.6);
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.toggle-switch input[type='checkbox']:checked ~ .toggle-track .toggle-knob,
+.toggle-switch input:checked + .toggle-track .toggle-knob {
+  transform: translateX(18px);
+  background: rgba(255, 255, 255, 0.95);
+}

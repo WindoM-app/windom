@@ -1,0 +1,399 @@
+/* ============================================================
+   App Hub
+   ============================================================ */
+.app-hub {
+  display: flex;
+  flex-direction: column;
+}
+.app-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.app-hub-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.15s ease;
+  color: inherit;
+  font-family: inherit;
+  /* Each tile names its app and says whether it is on: icons alone needed a hover to tell apart. */
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+}
+.app-hub-card:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+}
+.app-hub-card:active {
+  transform: translateY(0);
+}
+.app-hub-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-card);
+  color: rgba(255, 255, 255, 0.85);
+}
+/* Connection status dot - bottom-right corner of icon */
+.app-hub-dot {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(0, 0, 0, 0.3);
+}
+.app-hub-dot.connected {
+  background: #4ade80;
+  box-shadow: 0 0 5px rgba(74, 222, 128, 0.7);
+  border-color: rgba(0, 0, 0, 0.25);
+}
+.app-hub-name {
+  font-size: var(--text-sm);
+  color: rgba(255, 255, 255, 0.9);
+}
+.app-hub-status {
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.55);
+}
+.app-hub-status.connected {
+  color: #4ade80;
+}
+
+/* ============================================================
+   App Center Panel
+   ============================================================ */
+.app-center-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(var(--scrim-blur));
+  z-index: var(--z-app-center);
+}
+.app-center-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: calc(var(--z-app-center) + 1);
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(600px, calc(100vh - 40px));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  outline: none;
+}
+.app-center-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.app-center-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-center-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.08);
+}
+.app-center-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.app-center-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+  padding: 0;
+}
+.app-center-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+.app-center-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+/* ============================================================
+   Templates Gallery
+   ============================================================ */
+.templates-gallery {
+  display: flex;
+  flex-direction: column;
+}
+/* Headings follow hints and grids here, not settings-group boxes, so they need their own room above. */
+.templates-gallery .settings-section-heading,
+.layout-settings > .settings-section-heading {
+  margin-top: var(--space-5);
+}
+.layout-settings {
+  display: flex;
+  flex-direction: column;
+}
+.visibility-row-note {
+  display: block;
+  font-size: var(--text-xs);
+  opacity: 0.6;
+}
+/* Inside a tab the tab already names the section. */
+.sidebar-tabpanel .todo-title,
+.sidebar-tabpanel .calendar-title {
+  display: none;
+}
+.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.template-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    transform 0.15s ease;
+}
+.template-card:hover {
+  border-color: color-mix(in srgb, var(--template-accent, #fff) 40%, transparent);
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
+}
+/* A template's layout drawn as the grid itself: 32 x 18 cells, a block per widget. */
+.template-preview {
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  grid-template-rows: repeat(18, minmax(0, 1fr));
+  gap: 1px;
+  aspect-ratio: 16 / 10;
+  padding: 6px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--template-accent, #fff) 22%, #0b1020), #0b1020);
+}
+.template-preview-block {
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.template-preview-clock {
+  background: color-mix(in srgb, var(--template-accent, #fff) 70%, white);
+}
+.template-preview-focus,
+.template-preview-quote {
+  background: rgba(255, 255, 255, 0.4);
+}
+.template-current {
+  font-weight: 400;
+  color: color-mix(in srgb, var(--template-accent, #fff) 80%, white);
+}
+.template-actions {
+  display: flex;
+  gap: 6px;
+  margin: 8px 10px 10px;
+}
+.template-actions .template-apply-btn {
+  flex: 1;
+  margin: 0;
+}
+.template-delete-btn {
+  padding: 7px 10px;
+  border-radius: var(--r-inner);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.template-delete-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.template-save .settings-input {
+  flex: 1;
+  min-width: 0;
+}
+.template-save-btn {
+  flex: none;
+  padding: 10px 16px;
+  font-size: var(--text-sm);
+}
+.template-arrange-btn {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.settings-save-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.template-apply-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.template-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px 4px;
+  flex: 1;
+}
+.template-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.template-desc {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.45);
+  line-height: 1.4;
+}
+.template-apply-btn {
+  margin: 8px 10px 10px;
+  padding: 7px 0;
+  border-radius: var(--r-inner);
+  border: 1px solid color-mix(in srgb, var(--template-accent, #fff) 30%, transparent);
+  background: color-mix(in srgb, var(--template-accent, #fff) 10%, transparent);
+  color: color-mix(in srgb, var(--template-accent, #fff) 85%, white);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.template-apply-btn:hover {
+  background: color-mix(in srgb, var(--template-accent, #fff) 20%, transparent);
+  border-color: color-mix(in srgb, var(--template-accent, #fff) 50%, transparent);
+}
+
+/* ============================================================
+   Integration Cards (Calendar, Spotify)
+   ============================================================ */
+.integration-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  margin-bottom: 12px;
+}
+.integration-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.integration-icon.google {
+  background: rgba(66, 133, 244, 0.12);
+  border: 1px solid rgba(66, 133, 244, 0.22);
+}
+.integration-icon.spotify {
+  background: rgba(29, 185, 84, 0.12);
+  border: 1px solid rgba(29, 185, 84, 0.22);
+}
+.integration-info {
+  flex: 1;
+  min-width: 0;
+}
+.integration-name {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+.integration-status {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.integration-status.connected {
+  color: rgba(74, 222, 128, 0.9);
+}
+.integration-connect-btn {
+  padding: 6px 14px;
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: white;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.4),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.15);
+}
+.integration-connect-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.integration-connect-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.integration-disconnect-btn {
+  padding: 6px 14px;
+  border-radius: var(--r-inner);
+  background: rgba(239, 68, 68, 0.07);
+  border: 1px solid rgba(239, 68, 68, 0.18);
+  color: rgba(255, 160, 160, 0.9);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.integration-disconnect-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  color: white;
+}
+.integration-disconnect-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

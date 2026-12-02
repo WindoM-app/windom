@@ -5,9 +5,23 @@ import { remToPx } from './rem-to-px';
 // sheets from disk. `node:fs` is reached dynamically: the app's tsconfig has no
 // Node types, and this is the only test that needs them.
 type Fs = { readFileSync(path: URL, encoding: 'utf8'): string };
-async function readSheet(name: string): Promise<string> {
+// Through a variable: Vite rewrites `new URL(…, import.meta.url)` itself, and the
+// template-literal form this test used before resolved to the test file, so it
+// checked its own source instead of the sheets.
+const HERE = import.meta.url;
+
+/** A sheet with its `@import`s inlined, as Vite builds it (globals.css is a list of imports). */
+async function readSheet(name: string, from?: URL): Promise<string> {
   const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as Fs;
-  return fs.readFileSync(new URL(`../styles/${name}`, import.meta.url), 'utf8');
+  const url = new URL(name, from ?? new URL('../styles/', HERE));
+  const css = fs.readFileSync(url, 'utf8');
+  const parts = await Promise.all(
+    css.split('\n').map((line) => {
+      const imported = /^@import '([^']+)';/.exec(line)?.[1];
+      return imported ? readSheet(imported, url) : Promise.resolve(line);
+    }),
+  );
+  return parts.join('\n');
 }
 
 const REM_LENGTH = /(?<![\w.-])-?(?:\d+\.?\d*|\.\d+)rem(?![\w-])/i;
@@ -28,6 +42,7 @@ describe('remToPx', () => {
 
   it('leaves no rem length in the sheets the content script injects', async () => {
     const sheets = (await readSheet('globals.css')) + (await readSheet('glass.css'));
+    expect(sheets.length).toBeGreaterThan(100_000); // every imported file, not just the list of them
     // The sheets use rem today, so the conversion has work to do.
     expect(sheets).toMatch(REM_LENGTH);
     expect(remToPx(sheets)).not.toMatch(REM_LENGTH);

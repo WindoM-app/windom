@@ -1,0 +1,353 @@
+/* ============================================================
+   Global Reset & Base
+   ============================================================ */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  height: 100vh;
+  overflow: hidden;
+  color: white;
+  position: relative;
+}
+
+/* ── Background zoom layer ──────────────────────────────────
+   Separate element so transform:scale animates smoothly.
+   Slightly oversized (inset: -8%) to prevent white edges
+   during the scale-up. FocusTimerContext adds .zoomed class.
+   ─────────────────────────────────────────────────────────── */
+#bg-zoom-layer {
+  position: fixed;
+  inset: -8%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  z-index: var(--z-wallpaper);
+  transform-origin: center center;
+  transform: scale(1);
+}
+/* Focus mode pushes the whole viewport in by 12% over 3s. That is exactly the
+   large, full-screen motion prefers-reduced-motion asks to avoid, so under
+   that preference the wallpaper simply stays put. */
+@media (prefers-reduced-motion: no-preference) {
+  #bg-zoom-layer {
+    transition: transform 3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #bg-zoom-layer.zoomed {
+    transform: scale(1.12);
+  }
+}
+#bg-zoom-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.06) 0%, transparent 45%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 0%, transparent 55%);
+  pointer-events: none;
+}
+
+a {
+  color: inherit;
+}
+
+/* Keyboard focus is always visible (#242). The baseline ring for anything
+   focusable; it sits early in the cascade so a component rule that replaces
+   it with a glass ring (inputs, .glass-control, .glass-select-trigger) still
+   wins on source order. Buttons, links and other controls get the two-tone
+   version (ring + dark halo) from the last rule in glass.css, which has to
+   come after every component box-shadow. Elements that only appear on hover
+   also appear on :focus-within, so the ring is never drawn around something
+   invisible. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Present to assistive technology, absent from the layout - for a label whose
+   field already says what it is visually (a placeholder in a compact form). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ============================================================
+   App Loader
+   ============================================================ */
+.app-loader {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-loader);
+  background-size: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.55s ease;
+  pointer-events: all;
+}
+.app-loader--done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-loader-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  border: 2.5px solid rgba(255, 255, 255, 0.12);
+  border-top-color: rgba(255, 255, 255, 0.7);
+  animation: loader-spin 0.75s linear infinite;
+}
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================
+   Scroll fades
+   ============================================================ */
+/* Content fades at an edge only while there is more beyond it. Driven by the
+   scroller's own position, so a list that fits shows no fade. */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: 24px;
+  }
+}
+@keyframes hide-fade-end {
+  from {
+    --fade-end: 24px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .tab-sidebar-list,
+  .sidebar-content,
+  .settings-body,
+  .app-center-body,
+  .guide-panel-body,
+  .finance-dashboard-scroll {
+    scroll-padding-block: 24px;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to bottom, black, transparent) 0 0 / 100% var(--fade-start) no-repeat no-clip,
+      linear-gradient(to bottom, transparent, black) 0 100% / 100% var(--fade-end) no-repeat no-clip;
+    /* Longhands on purpose: the minifier expands the shorthand with a 0s
+       duration, which pins a scroll timeline at its end state. */
+    animation-name: reveal-fade-start, hide-fade-end;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self block);
+    animation-range:
+      0 24px,
+      calc(100% - 24px) 100%;
+  }
+}
+
+/* ============================================================
+   Scrollbar
+   ============================================================ */
+/* No visible scrollbars anywhere.
+   Content still scrolls by wheel, trackpad and keyboard; what signals there is
+   more of it is the edge fade below, which reads better than a hairline over a
+   photograph. */
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  /* The pane is clear now, so a 15% thumb floating over a photograph read as
+     a stray light line rather than a control. */
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: var(--r-xs);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ============================================================
+   Select & File Input
+   ============================================================ */
+select option {
+  background: rgba(30, 30, 30, 0.95);
+  color: white;
+}
+
+/* ── GlassSelect custom dropdown ─────────────────────────── */
+.glass-select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.glass-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.glass-select-trigger:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.glass-select-trigger:focus-visible {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 2px rgba(255, 255, 255, 0.12);
+}
+
+.glass-select-chevron {
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.glass-select-chevron.open {
+  transform: rotate(180deg);
+}
+
+.glass-select-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: var(--z-modal);
+  list-style: none;
+  margin: 0;
+  padding: 5px;
+  border-radius: var(--r-control);
+  background: rgba(18, 14, 32, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glass-select-option {
+  padding: 9px 12px;
+  border-radius: var(--r-inner);
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.glass-select-option:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+.glass-select-option.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: white;
+  font-weight: 500;
+}
+
+input[type='file']::file-selector-button {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: white;
+  padding: 6px 12px;
+  border-radius: var(--r-inner);
+  cursor: pointer;
+  margin-right: 10px;
+  transition: all 0.25s ease;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.08),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.25);
+}
+input[type='file']::file-selector-button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* ============================================================
+   Text Shadows
+   ============================================================ */
+.text-shadow-sm {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.text-shadow-md {
+  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+.text-shadow-credit {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================
+   Background Overlay
+   ============================================================ */
+.bg-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.2);
+  z-index: var(--z-scrim);
+}
+
+/* ============================================================
+   Layout: Top Bar
+   ============================================================ */
+.top-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  z-index: var(--z-chrome);
+}

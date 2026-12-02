@@ -1,0 +1,325 @@
+/* ============================================================
+   Right Sidebar
+   ============================================================ */
+/* Sidebar Container - single element that morphs from toggle button into sidebar panel */
+.sidebar-container {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  z-index: var(--z-panel);
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    width var(--dur-lg-out) var(--ease-in),
+    height var(--dur-lg-out) var(--ease-in),
+    border-radius var(--dur-lg-out) var(--ease-in);
+}
+.sidebar-container:not(.open):hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.3);
+}
+.sidebar-container.open {
+  width: var(--sidebar-w);
+  height: var(--sidebar-h);
+  border-radius: var(--r-card);
+  cursor: default;
+
+  /* Entry: slower than exit, one curve for both axes. */
+  transition:
+    width var(--dur-lg) var(--ease-out),
+    height var(--dur-lg) var(--ease-out),
+    border-radius var(--dur-lg) var(--ease-out);
+}
+
+.sidebar-btn-icon {
+  /* A real <button> filling the collapsed glass pane, so the whole pane is the
+     hit area and it is keyboard-operable. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  font: inherit;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  color: white;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.sidebar-container.open .sidebar-btn-icon {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Inside the pane an outset ring would be clipped or drawn on the page. */
+.sidebar-container .sidebar-btn-icon:focus-visible {
+  outline-offset: -4px;
+}
+
+.sidebar-panel-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--sidebar-w);
+  height: var(--sidebar-h);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease 0.2s;
+}
+.sidebar-container.open .sidebar-panel-content {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Tabs (components/ui/Tabs.tsx): a row of pills that scrolls rather than
+   wraps. The selected pill carries a border as well as a fill, so it still
+   reads with forced colours on and without colour. Nothing that sizes a tab
+   changes with selection. */
+.tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  color: var(--ink-tertiary);
+  cursor: pointer;
+  transition:
+    color var(--dur-sm) var(--ease-out),
+    background-color var(--dur-sm) var(--ease-out),
+    border-color var(--dur-sm) var(--ease-out);
+}
+.tab:hover {
+  color: var(--ink-primary);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.tab[aria-selected='true'] {
+  color: var(--ink-primary);
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.tabs-icon-only .tab {
+  flex: 1 1 0;
+  min-width: 36px;
+  padding: 0;
+}
+
+/* The sidebar's tabs sit where the old close button was; the panel under
+   them is the scroller and needs none of the space that button took. */
+.sidebar-tabs {
+  padding: var(--space-4) var(--space-4) 0;
+}
+.sidebar-tabs .tab:focus-visible {
+  outline-offset: -2px;
+}
+.sidebar-content.sidebar-tabpanel {
+  padding-top: var(--space-5);
+}
+.sidebar-tabpanel:focus-visible {
+  outline-offset: -4px;
+}
+/* A section whose data has not come yet (no recent sites, no top tracks)
+   renders nothing; say so rather than show a blank pane. */
+.sidebar-tabpanel:empty::before {
+  content: 'Nothing to show yet.';
+  color: var(--ink-tertiary);
+  font-size: var(--text-sm);
+}
+
+.sidebar-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  padding: 52px 20px 20px;
+  overflow-y: auto;
+}
+
+/* ============================================================
+   Todo Section
+   ============================================================ */
+.todo-title {
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--r-control);
+  transition: all 0.25s ease;
+}
+.todo-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.todo-item-text {
+  flex: 1;
+  font-size: 14px;
+}
+.todo-item-text.completed {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.todo-item-remove {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.3s;
+  display: flex;
+  align-items: center;
+}
+.todo-item-remove:hover {
+  opacity: 1;
+}
+
+.todo-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.todo-input {
+  flex: 1;
+  border-radius: var(--r-control);
+  padding: 8px 12px;
+  color: white;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.25s ease;
+}
+.todo-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.todo-add-btn {
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-control);
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.08),
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.25);
+}
+.todo-add-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* ============================================================
+   Calendar Section
+   ============================================================ */
+.calendar-title {
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.calendar-date {
+  font-size: 16px;
+  font-weight: 500;
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: var(--r-control);
+  text-align: center;
+}
+
+.calendar-upcoming-title {
+  font-size: 14px;
+  margin-bottom: 10px;
+  opacity: 0.8;
+}
+
+.calendar-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-item {
+  display: block;
+  padding: 8px;
+  border-radius: var(--r-control);
+  font-size: 13px;
+}
+.event-item-link {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.event-item-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.event-item-color-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  flex-shrink: 0;
+}
+.event-item-title {
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.event-item-date {
+  opacity: 0.7;
+  font-size: 11px;
+}
+
+.calendar-empty {
+  padding: 20px;
+  text-align: center;
+  opacity: 0.6;
+  font-size: 13px;
+  font-style: italic;
+}
