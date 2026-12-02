@@ -124,10 +124,7 @@
   cursor: pointer;
   text-align: left;
   transition: all 0.15s ease;
-}
-
-/* Long tab lists: skip layout and paint for rows that are scrolled out of view. */
-.tab-sidebar-item {
+  /* Long tab lists: skip layout and paint for rows that are scrolled out of view. */
   content-visibility: auto;
   contain-intrinsic-size: auto 32px;
 }

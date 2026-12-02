@@ -13,7 +13,7 @@ Features: clock, greeting, background images (Unsplash/local), weather widget, q
 - **React 19** - Functional components + hooks
 - **TypeScript** - Strict mode
 - **Vite 8** + `@crxjs/vite-plugin` - Chrome extension builds with HMR
-- **Plain CSS** - no framework. `src/styles/globals.css` (~4900 lines) holds layout and components; `src/styles/glass.css` holds the glass material. Design tokens are CSS custom properties in the `:root, :host` block at the top of globals.css (`:host` so they also reach the content script's shadow root): radius (`--r-pill`, `--r-card`, `--r-control`, `--r-inner`, `--r-xs`), spacing (`--space-1`..`6`), control heights and panel sizes. Use them rather than literals.
+- **Plain CSS** - no framework. `src/styles/globals.css` is an ordered list of `@import`s of one file per area under `src/styles/globals/` (`01-tokens.css` … `21-now-playing.css`); `src/styles/glass.css` holds the glass material and loads after it. **File order is the cascade** - a later file wins every tie - so add rules to their area's file, and add a new file only at the end or where its rules must sit. Design tokens are CSS custom properties in the one `:root, :host` block in `globals/01-tokens.css` (`:host` so they also reach the content script's shadow root): radius (`--r-pill`, `--r-card`, `--r-control`, `--r-inner`, `--r-xs`), spacing (`--space-1`..`6`), control heights and panel sizes. Use them rather than literals.
 - **lucide-react** - SVG icon library
 
 ## Development Commands
@@ -63,7 +63,7 @@ web/                               (repo root for the extension)
     │   │   └── sections/          (GeneralSettings, BackgroundSettings, WeatherSettings, QuotesSettings, LinksSettings)
     │   └── ui/                    (GlassPanel, GlassButton, GlassInput)
     ├── utils/                     (weather-icons, temperature, time, url, hash)
-    └── styles/globals.css         (:root design tokens, layout, components)
+    └── styles/globals.css         (imports styles/globals/*.css in cascade order: tokens, base, grid, …)
     └── styles/glass.css           (the liquid glass material)
 ```
 

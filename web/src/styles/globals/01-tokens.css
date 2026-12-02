@@ -155,24 +155,21 @@
      Short, because it replaces a movement rather than decorating one. See
      the reduced-motion block in glass.css. */
   --dur-fade: 150ms;
-}
 
-/* ── Stacking ──────────────────────────────────────────────────────────────
-   Every z-index in globals.css and glass.css reads one of these. The values
-   are the numbers the app already used, kept exactly, so moving to tokens
-   changed no element's stacking: ties stay ties, and nothing swapped order.
-   Add a new layer here rather than a literal in a rule.
+  /* ── Stacking ──────────────────────────────────────────────────────────────
+     Every z-index in globals.css and glass.css reads one of these. The values
+     are the numbers the app already used, kept exactly, so moving to tokens
+     changed no element's stacking: ties stay ties, and nothing swapped order.
+     Add a new layer here rather than a literal in a rule.
 
-   `:host` as well as `:root` because the content script injects this sheet
-   into a shadow root, where `:root` matches nothing; custom properties set on
-   the shadow host inherit into the tree. Without it every `var(--z-*)` there
-   would be invalid and fall back to `auto`.
+     `:host` as well as `:root` because the content script injects this sheet
+     into a shadow root, where `:root` matches nothing; custom properties set on
+     the shadow host inherit into the tree. Without it every `var(--z-*)` there
+     would be invalid and fall back to `auto`.
 
-   Two groups. The local ones order siblings inside a component that is
-   already its own stacking context, so they never compete with a page layer.
-   The page layers order the fixed and floating surfaces against each other. */
-:root,
-:host {
+     Two groups. The local ones order siblings inside a component that is
+     already its own stacking context, so they never compete with a page layer.
+     The page layers order the fixed and floating surfaces against each other. */
   /* local: inside one component */
   --z-below: -1; /* a glass pane's backdrop (::after) */
   --z-base: 0; /* a glass pane's refracted rim (::before) */

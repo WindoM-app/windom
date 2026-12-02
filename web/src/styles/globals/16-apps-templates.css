@@ -25,7 +25,10 @@
     transform 0.15s ease;
   color: inherit;
   font-family: inherit;
-  aspect-ratio: 1;
+  /* Each tile names its app and says whether it is on: icons alone needed a hover to tell apart. */
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
 }
 .app-hub-card:hover {
   background: rgba(255, 255, 255, 0.11);
@@ -60,13 +63,6 @@
   background: #4ade80;
   box-shadow: 0 0 5px rgba(74, 222, 128, 0.7);
   border-color: rgba(0, 0, 0, 0.25);
-}
-/* Each tile names its app and says whether it is on: icons alone needed a hover to tell apart. */
-.app-hub-card {
-  flex-direction: column;
-  gap: var(--space-1);
-  aspect-ratio: auto;
-  padding: var(--space-3) var(--space-2);
 }
 .app-hub-name {
   font-size: var(--text-sm);

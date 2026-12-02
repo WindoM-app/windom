@@ -687,16 +687,6 @@ input[type='checkbox']::before {
   inset: -9px -3px;
 }
 
-/* Credit line sits straight on the photo, so it gets more opacity than the
-   other chrome. Contrast against an arbitrary photo is NOT verified. */
-.photographer-credit {
-  color: rgba(255, 255, 255, 0.85);
-}
-.photographer-credit a {
-  color: rgba(255, 255, 255, 0.95);
-  text-decoration: underline;
-}
-
 /* Reduced motion (2.3.3, 2.2.2): no looping or entrance movement. */
 @media (prefers-reduced-motion: reduce) {
   .app-loader-spinner,
