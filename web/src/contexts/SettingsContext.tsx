@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
   type ReactNode,
+  useMemo,
 } from 'react';
 import { removeEmbedItem } from '../lib/spotify-embed';
 import { removeDeviceSpotify } from '../lib/spotify-player';
@@ -208,11 +209,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     await markUnsynced(Object.keys(pickSyncable(defaultSettings)));
   }, [stamp, setSettings, markUnsynced, syncWriter]);
 
-  return (
-    <SettingsContext.Provider value={{ settings, loaded, get, update, updateMultiple, reset }}>
-      {children}
-    </SettingsContext.Provider>
+  // Memoised: a new object every render re-rendered every consumer on every provider render.
+  const value = useMemo(
+    () => ({ settings, loaded, get, update, updateMultiple, reset }),
+    [settings, loaded, get, update, updateMultiple, reset],
   );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
 export function useSettings() {

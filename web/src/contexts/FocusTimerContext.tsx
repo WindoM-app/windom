@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode, useMemo } from 'react';
 
 // Phases for sequential enter/exit animations:
 //   idle → entering (UI fades out) → entering-overlay (overlay fades in) → active
@@ -104,7 +104,8 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     [clearTimers],
   );
 
-  return <FocusTimerContext.Provider value={{ phase, remaining, start, stop }}>{children}</FocusTimerContext.Provider>;
+  const value = useMemo(() => ({ phase, remaining, start, stop }), [phase, remaining, start, stop]);
+  return <FocusTimerContext.Provider value={value}>{children}</FocusTimerContext.Provider>;
 }
 
 export function useFocusTimer() {

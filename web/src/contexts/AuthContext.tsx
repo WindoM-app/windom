@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode, useMemo } from 'react';
 import {
   apiGet,
   apiPost,
@@ -169,23 +169,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        accessToken,
-        authLoading: loading,
-        sessionExpired,
-        sessionLimitReached,
-        login,
-        loginWithToken,
-        logout,
-        updateUser,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      accessToken,
+      authLoading: loading,
+      sessionExpired,
+      sessionLimitReached,
+      login,
+      loginWithToken,
+      logout,
+      updateUser,
+    }),
+    [user, accessToken, loading, sessionExpired, sessionLimitReached, login, loginWithToken, logout, updateUser],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {

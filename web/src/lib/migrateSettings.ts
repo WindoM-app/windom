@@ -14,10 +14,28 @@ export function isLegacySettings(raw: unknown): raw is LegacySettings {
   return 'clockSize' in obj || 'timeFormat' in obj || 'backgroundSource' in obj || 'tabSidebarSide' in obj;
 }
 
+// ─── Guards ───────────────────────────────────────────────────────────────────
+
+type Guard<T> = (v: unknown) => v is T;
+const isBool: Guard<boolean> = (v): v is boolean => typeof v === 'boolean';
+const isStr: Guard<string> = (v): v is string => typeof v === 'string';
+const isNum: Guard<number> = (v): v is number => typeof v === 'number';
+const isList: Guard<LegacySettings['quickLinks']> = (v): v is LegacySettings['quickLinks'] => Array.isArray(v);
+const oneOf =
+  <T extends string | number>(...allowed: readonly T[]): Guard<T> =>
+  (v): v is T =>
+    (allowed as readonly unknown[]).includes(v);
+
+/** The legacy value when it passes `ok`, otherwise the v2 default. */
+function pick<T>(value: unknown, ok: Guard<T>, fallback: T): T {
+  return ok(value) ? value : fallback;
+}
+
 /**
  * Converts a v1 flat LegacySettings object to the v2 sectioned Settings shape.
  * Pure function - no side effects, no storage access.
- * Falls back to section defaults for any missing or invalid legacy field.
+ * Each field is one line: the legacy key, what a valid value looks like, and
+ * the default when it is missing or invalid.
  */
 export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
   const d = defaultSettings;
@@ -25,54 +43,53 @@ export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
 
   return {
     general: {
-      userName: typeof l.userName === 'string' ? l.userName : d.general.userName,
-      searchEngine: isValidSearchEngine(l.searchEngine) ? l.searchEngine : d.general.searchEngine,
-      sidebarSide: isValidSidebarSide(l.tabSidebarSide) ? l.tabSidebarSide : d.general.sidebarSide,
-      showGreeting: typeof l.showGreeting === 'boolean' ? l.showGreeting : d.general.showGreeting,
+      userName: pick(l.userName, isStr, d.general.userName),
+      searchEngine: pick(l.searchEngine, oneOf('google', 'bing', 'duckduckgo', 'brave'), d.general.searchEngine),
+      sidebarSide: pick(l.tabSidebarSide, oneOf('left', 'right'), d.general.sidebarSide),
+      showGreeting: pick(l.showGreeting, isBool, d.general.showGreeting),
       showHistory: d.general.showHistory,
       showTodo: d.general.showTodo,
     },
     clock: {
-      timeFormat: isValidTimeFormat(l.timeFormat) ? l.timeFormat : d.clock.timeFormat,
-      showSeconds: typeof l.showSeconds === 'boolean' ? l.showSeconds : d.clock.showSeconds,
-      leadingZero: typeof l.clockLeadingZero === 'boolean' ? l.clockLeadingZero : d.clock.leadingZero,
-      style: isValidClockStyle(l.clockStyle) ? l.clockStyle : d.clock.style,
-      color: typeof l.clockColor === 'string' ? l.clockColor : d.clock.color,
-      size: typeof l.clockSize === 'number' ? l.clockSize : d.clock.size,
-      weight: isValidClockWeight(l.clockWeight) ? l.clockWeight : d.clock.weight,
-      showDate: typeof l.showDate === 'boolean' ? l.showDate : d.clock.showDate,
-      dateFormat: isValidDateFormat(l.dateFormat) ? l.dateFormat : d.clock.dateFormat,
+      timeFormat: pick(l.timeFormat, oneOf('12h', '24h'), d.clock.timeFormat),
+      showSeconds: pick(l.showSeconds, isBool, d.clock.showSeconds),
+      leadingZero: pick(l.clockLeadingZero, isBool, d.clock.leadingZero),
+      style: pick(l.clockStyle, oneOf('default', 'glass', 'outline'), d.clock.style),
+      color: pick(l.clockColor, isStr, d.clock.color),
+      size: pick(l.clockSize, isNum, d.clock.size),
+      weight: pick(l.clockWeight, oneOf(100, 200, 400, 600), d.clock.weight),
+      showDate: pick(l.showDate, isBool, d.clock.showDate),
+      dateFormat: pick(l.dateFormat, oneOf('long', 'short', 'numeric'), d.clock.dateFormat),
     },
     background: {
-      source: isValidBgSource(l.backgroundSource) ? l.backgroundSource : d.background.source,
-      unsplashApiKey: typeof l.unsplashApiKey === 'string' ? l.unsplashApiKey : d.background.unsplashApiKey,
-      unsplashCollectionId:
-        typeof l.unsplashCollectionId === 'string' ? l.unsplashCollectionId : d.background.unsplashCollectionId,
+      source: pick(l.backgroundSource, oneOf('unsplash', 'local'), d.background.source),
+      unsplashApiKey: pick(l.unsplashApiKey, isStr, d.background.unsplashApiKey),
+      unsplashCollectionId: pick(l.unsplashCollectionId, isStr, d.background.unsplashCollectionId),
     },
     weather: {
-      show: typeof l.showWeather === 'boolean' ? l.showWeather : d.weather.show,
-      unit: isValidTempUnit(l.temperatureUnit) ? l.temperatureUnit : d.weather.unit,
-      location: typeof l.location === 'string' ? l.location : d.weather.location,
+      show: pick(l.showWeather, isBool, d.weather.show),
+      unit: pick(l.temperatureUnit, oneOf('F', 'C'), d.weather.unit),
+      location: pick(l.location, isStr, d.weather.location),
     },
     widgets: {
-      showLinks: typeof l.showLinks === 'boolean' ? l.showLinks : d.widgets.showLinks,
-      showFocus: typeof l.showFocus === 'boolean' ? l.showFocus : d.widgets.showFocus,
-      showQuotes: typeof l.quotesEnabled === 'boolean' ? l.quotesEnabled : d.widgets.showQuotes,
+      showLinks: pick(l.showLinks, isBool, d.widgets.showLinks),
+      showFocus: pick(l.showFocus, isBool, d.widgets.showFocus),
+      showQuotes: pick(l.quotesEnabled, isBool, d.widgets.showQuotes),
       // The API source was removed (its service is gone): any stored value, including 'api', becomes 'local'.
       quoteSource: 'local',
-      quickLinks: Array.isArray(l.quickLinks) ? l.quickLinks : d.widgets.quickLinks,
+      quickLinks: pick(l.quickLinks, isList, d.widgets.quickLinks),
     },
     focus: {
-      mainFocus: typeof l.mainFocus === 'string' ? l.mainFocus : d.focus.mainFocus,
-      completed: typeof l.focusCompleted === 'boolean' ? l.focusCompleted : d.focus.completed,
+      mainFocus: pick(l.mainFocus, isStr, d.focus.mainFocus),
+      completed: pick(l.focusCompleted, isBool, d.focus.completed),
     },
     integrations: {
       calendar: {
-        days: isValidCalendarDays(l.calendarDays) ? l.calendarDays : d.integrations.calendar.days,
-        connected: typeof l.calendarConnected === 'boolean' ? l.calendarConnected : false,
+        days: pick(l.calendarDays, oneOf(7, 14, 30), d.integrations.calendar.days),
+        connected: pick(l.calendarConnected, isBool, false),
       },
       spotify: {
-        connected: typeof l.spotifyConnected === 'boolean' ? l.spotifyConnected : false,
+        connected: pick(l.spotifyConnected, isBool, false),
         showTopTracks: d.integrations.spotify.showTopTracks,
       },
       finance: { ...d.integrations.finance },
@@ -82,42 +99,4 @@ export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
     layout: d.layout,
     templates: d.templates,
   };
-}
-
-// ─── Private validators ───────────────────────────────────────────────────────
-
-function isValidSearchEngine(v: unknown): v is LegacySettings['searchEngine'] {
-  return v === 'google' || v === 'bing' || v === 'duckduckgo' || v === 'brave';
-}
-
-function isValidSidebarSide(v: unknown): v is LegacySettings['tabSidebarSide'] {
-  return v === 'left' || v === 'right';
-}
-
-function isValidTimeFormat(v: unknown): v is LegacySettings['timeFormat'] {
-  return v === '12h' || v === '24h';
-}
-
-function isValidClockStyle(v: unknown): v is LegacySettings['clockStyle'] {
-  return v === 'default' || v === 'glass' || v === 'outline';
-}
-
-function isValidClockWeight(v: unknown): v is LegacySettings['clockWeight'] {
-  return v === 100 || v === 200 || v === 400 || v === 600;
-}
-
-function isValidDateFormat(v: unknown): v is LegacySettings['dateFormat'] {
-  return v === 'long' || v === 'short' || v === 'numeric';
-}
-
-function isValidBgSource(v: unknown): v is LegacySettings['backgroundSource'] {
-  return v === 'unsplash' || v === 'local';
-}
-
-function isValidTempUnit(v: unknown): v is LegacySettings['temperatureUnit'] {
-  return v === 'F' || v === 'C';
-}
-
-function isValidCalendarDays(v: unknown): v is LegacySettings['calendarDays'] {
-  return v === 7 || v === 14 || v === 30;
 }
