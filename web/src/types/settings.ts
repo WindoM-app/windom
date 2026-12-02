@@ -1,4 +1,4 @@
-import type { LayoutSettings } from '../lib/dashboard-grid';
+import type { LayoutSettings, SavedTemplate } from '../lib/dashboard-grid';
 import { defaultLayout } from '../lib/dashboard-grid';
 
 // ─── Shared sub-types ────────────────────────────────────────────────────────
@@ -115,6 +115,8 @@ export interface Settings {
   integrations: IntegrationsSettings;
   /** Where each widget sits on the dashboard grid (#591). */
   layout: LayoutSettings;
+  /** The user's own templates (#599): its own section, so each stays under sync storage's 8 KB per item. */
+  templates: { saved: SavedTemplate[] };
 }
 
 /** Schema version - increment whenever the shape changes incompatibly. */
@@ -220,6 +222,7 @@ export const defaultSettings: Settings = {
     github: { connected: false, show: true },
   },
   layout: defaultLayout,
+  templates: { saved: [] },
 };
 
 export const defaultLegacySettings: LegacySettings = {

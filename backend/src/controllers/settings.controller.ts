@@ -35,6 +35,8 @@ const gridItemSchema = z.object({
   h: z.number().int().min(1).max(64),
 });
 const gridLayoutSchema = z.array(gridItemSchema).max(40);
+/** Optional widgets (sidebar sections, search) the user put on the grid. */
+const pinnedSchema = z.array(z.string().min(1).max(32)).max(20);
 
 const clockSchema = z.object({
   timeFormat: z.enum(['12h', '24h']),
@@ -163,7 +165,15 @@ export const settingsSectionSchema = z.object({
       items: gridLayoutSchema,
       small: gridLayoutSchema,
       template: z.string().max(40),
-      saved: z.array(savedTemplateSchema).max(8),
+      pinned: pinnedSchema,
+    })
+    .partial()
+    .optional(),
+
+  /** The user's own templates: a section of their own, to keep each under chrome.storage.sync's 8 KB per item. */
+  templates: z
+    .object({
+      saved: z.array(savedTemplateSchema.extend({ pinned: pinnedSchema.optional() })).max(8),
     })
     .partial()
     .optional(),

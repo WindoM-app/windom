@@ -20,7 +20,7 @@ import {
 
 /** A small picture of the grid: one block per widget the template shows, where it sits. */
 function LayoutPreview({ layout, shown }: { layout: GridItem[]; shown: Set<WidgetId> }) {
-  const items = sanitizeLayout(layout, BIG_COLS, STORED_ROWS, false).filter((g) => shown.has(g.i));
+  const items = sanitizeLayout(layout, BIG_COLS, STORED_ROWS, false, [...shown]).filter((g) => shown.has(g.i));
   return (
     <div className="template-preview" aria-hidden="true">
       {items.map((g) => (
@@ -74,11 +74,11 @@ function TemplateCard({ name, description, accent, layout, shown, active, onAppl
 export function TemplatesGallery() {
   const { settings, update, updateMultiple } = useSettings();
   const layout = useSettingsSection('layout');
-  const saved = layout.saved ?? [];
+  const saved = useSettingsSection('templates').saved ?? [];
   const [name, setName] = useState('');
   const [status, setStatus] = useState('');
 
-  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout'>) {
+  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned'>) {
     if (
       !confirm(
         `Apply "${template.name}"? Your widgets move to its places and it sets which widgets show and how the clock looks. Links, keys and accounts stay.`,
@@ -94,14 +94,15 @@ export function TemplatesGallery() {
     const trimmed = name.trim();
     if (!trimmed || saved.length >= MAX_SAVED_TEMPLATES) return;
     const id = `mine-${Date.now().toString(36)}`;
-    void update('layout', { saved: [...saved, captureTemplate(settings, trimmed, id)], template: id });
+    void update('templates', { saved: [...saved, captureTemplate(settings, trimmed, id)] });
+    void update('layout', { template: id });
     setName('');
     setStatus(`Saved ${trimmed}`);
   }
 
   function remove(id: string, label: string) {
     if (!confirm(`Delete "${label}"? Your new tab stays as it is.`)) return;
-    void update('layout', { saved: saved.filter((t) => t.id !== id) });
+    void update('templates', { saved: saved.filter((t) => t.id !== id) });
     setStatus(`Deleted ${label}`);
   }
 
@@ -145,7 +146,7 @@ export function TemplatesGallery() {
               key={t.id}
               name={t.name}
               layout={t.items}
-              shown={shownInTemplate(t.settings)}
+              shown={shownInTemplate(t.settings, t.pinned)}
               active={layout.template === t.id}
               onApply={() => apply({ ...t, layout: t.items })}
               onDelete={() => remove(t.id, t.name)}
@@ -163,7 +164,7 @@ export function TemplatesGallery() {
             description={t.description}
             accent={t.accent}
             layout={t.layout}
-            shown={shownInTemplate(t.settings)}
+            shown={shownInTemplate(t.settings, t.pinned)}
             active={layout.template === t.id}
             onApply={() => apply(t)}
           />

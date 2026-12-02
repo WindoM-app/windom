@@ -24,8 +24,8 @@ export interface LayoutSettings {
   small: GridItem[];
   /** The template the layout came from, if any. */
   template: string;
-  /** Layouts the user saved as their own templates (lib/templates.ts). */
-  saved: SavedTemplate[];
+  /** Optional widgets (sidebar sections, search) on the grid; core widgets always are. */
+  pinned: OptionalWidgetId[];
 }
 
 /** The settings a saved template brings with it besides positions. */
@@ -47,11 +47,22 @@ export interface SavedTemplate {
   name: string;
   /** The wide layout only: narrow windows use their defaults (sync storage holds 8 KB per section). */
   items: GridItem[];
+  /** Optional widgets the template puts on the grid. */
+  pinned?: OptionalWidgetId[];
   settings: TemplateSettings;
 }
 
-export const WIDGET_IDS = ['weather', 'links', 'spotify', 'clock', 'finance', 'focus', 'quote', 'player'] as const;
+/** Always on the grid. */
+export const CORE_WIDGET_IDS = ['weather', 'links', 'spotify', 'clock', 'finance', 'focus', 'quote', 'player'] as const;
+/** On the grid when pinned (#599): a search box, and the sidebar's sections, which leave the sidebar. */
+export const OPTIONAL_WIDGET_IDS = ['search', 'todo', 'calendar', 'history', 'toptracks', 'gmail', 'github'] as const;
+export const WIDGET_IDS = [...CORE_WIDGET_IDS, ...OPTIONAL_WIDGET_IDS] as const;
 export type WidgetId = (typeof WIDGET_IDS)[number];
+export type OptionalWidgetId = (typeof OPTIONAL_WIDGET_IDS)[number];
+
+export function isOptional(id: string): id is OptionalWidgetId {
+  return (OPTIONAL_WIDGET_IDS as readonly string[]).includes(id);
+}
 
 type Place = Omit<GridItem, 'i'>;
 
@@ -134,6 +145,62 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     big: { x: 0, y: 13, w: 8, h: 4 },
     small: { x: 0, y: 15, w: 8, h: 2 },
   },
+  search: {
+    label: 'Search',
+    minW: 6,
+    minH: 2,
+    align: 'center',
+    big: { x: 8, y: 2, w: 16, h: 2 },
+    small: { x: 2, y: 2, w: 12, h: 2 },
+  },
+  todo: {
+    label: 'Tasks',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 3, w: 8, h: 7 },
+    small: { x: 10, y: 8, w: 6, h: 6 },
+  },
+  calendar: {
+    label: 'Calendar',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 10, w: 8, h: 6 },
+    small: { x: 0, y: 8, w: 6, h: 6 },
+  },
+  history: {
+    label: 'Recently visited',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 3, w: 8, h: 7 },
+    small: { x: 10, y: 8, w: 6, h: 6 },
+  },
+  toptracks: {
+    label: 'Spotify top tracks',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 10, w: 8, h: 6 },
+    small: { x: 0, y: 8, w: 6, h: 6 },
+  },
+  gmail: {
+    label: 'Gmail',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 3, w: 8, h: 7 },
+    small: { x: 10, y: 8, w: 6, h: 6 },
+  },
+  github: {
+    label: 'GitHub',
+    minW: 6,
+    minH: 4,
+    align: 'center',
+    big: { x: 24, y: 10, w: 8, h: 6 },
+    small: { x: 0, y: 8, w: 6, h: 6 },
+  },
 };
 
 export const BIG_COLS = 32;
@@ -147,10 +214,10 @@ export const GRID_PADDING = 16;
 
 export const defaultLayout: LayoutSettings = {
   v: 1,
-  items: WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
+  items: CORE_WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
   small: [],
   template: '',
-  saved: [],
+  pinned: [],
 };
 
 export interface GridShape {
@@ -208,10 +275,18 @@ function isItem(value: unknown): value is GridItem {
  * sizes kept within the widget's minimum and the grid, overlaps resolved by
  * moving the later widget, and every widget present. A widget that cannot be
  * placed at its stored spot goes to its default, then to the first free spot,
- * then shrinks to its minimum; only on a full grid is it left out.
+ * then shrinks to its minimum; only on a full grid is it left out. Optional
+ * widgets are kept only when `pinned` names them.
  */
-export function sanitizeLayout(stored: unknown, cols: number, rows: number, small = cols === SMALL_COLS): GridItem[] {
-  const list = Array.isArray(stored) ? stored.filter(isItem) : [];
+export function sanitizeLayout(
+  stored: unknown,
+  cols: number,
+  rows: number,
+  small = cols === SMALL_COLS,
+  pinned: readonly string[] = [],
+): GridItem[] {
+  const onGrid = new Set<string>([...CORE_WIDGET_IDS, ...pinned.filter(isOptional)]);
+  const list = Array.isArray(stored) ? stored.filter(isItem).filter((g) => onGrid.has(g.i)) : [];
   const seen = new Set<string>();
   const wanted: GridItem[] = [];
   for (const item of list) {
@@ -220,7 +295,7 @@ export function sanitizeLayout(stored: unknown, cols: number, rows: number, smal
     wanted.push(item);
   }
   for (const i of WIDGET_IDS) {
-    if (!seen.has(i)) wanted.push({ i, ...WIDGETS[i][small ? 'small' : 'big'] });
+    if (onGrid.has(i) && !seen.has(i)) wanted.push({ i, ...WIDGETS[i][small ? 'small' : 'big'] });
   }
 
   const placed: GridItem[] = [];
@@ -285,8 +360,9 @@ export function scaleRows(layout: GridItem[], from: number, to: number): GridIte
 /** What to draw for a window of this shape, from what is stored. */
 export function layoutFor(stored: LayoutSettings, shape: GridShape): GridItem[] {
   const source = shape.small ? stored.small : stored.items;
-  const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small);
-  return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small);
+  const pinned = stored.pinned ?? [];
+  const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small, pinned);
+  return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small, pinned);
 }
 
 /** Resize `id` in place to `size`; null when it would leave the grid, go under its minimum, or cover another widget. */
@@ -314,17 +390,46 @@ export function resizeWidget(
 
 /** A layout drawn at `shape` in the coordinates it is stored in. */
 export function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
-  return sanitizeLayout(scaleRows(layout, shape.rows, STORED_ROWS), shape.cols, STORED_ROWS, shape.small);
+  return sanitizeLayout(
+    scaleRows(layout, shape.rows, STORED_ROWS),
+    shape.cols,
+    STORED_ROWS,
+    shape.small,
+    pinnedIn(layout),
+  );
+}
+
+/** The optional widgets a drawn layout holds. */
+export function pinnedIn(layout: GridItem[]): OptionalWidgetId[] {
+  return layout.map((g) => g.i).filter(isOptional);
+}
+
+/**
+ * Put an optional widget on the grid: at its usual place if free, else the
+ * first free spot at its usual size, else at its minimum. Null when there is no room.
+ */
+export function pinWidget(layout: GridItem[], id: OptionalWidgetId, shape: GridShape): GridItem[] | null {
+  if (layout.some((g) => g.i === id)) return layout;
+  const spec = WIDGETS[id];
+  const usual = spec[shape.small ? 'small' : 'big'];
+  const { cols, rows } = shape;
+  const h = Math.max(spec.minH, Math.round((usual.h * rows) / STORED_ROWS));
+  const want = { ...usual, h, y: Math.round((usual.y * rows) / STORED_ROWS) };
+  const place = fits(want, layout, cols, rows)
+    ? want
+    : (findSpot(want.w, want.h, layout, cols, rows) ?? findSpot(spec.minW, spec.minH, layout, cols, rows));
+  return place ? [...layout, { i: id, ...place }] : null;
 }
 
 /** The settings patch that stores `layout` as the one for windows of this shape. */
 export function layoutPatch(layout: GridItem[], shape: GridShape): Partial<LayoutSettings> {
-  return shape.small ? { small: toStored(layout, shape) } : { items: toStored(layout, shape) };
+  const pinned = pinnedIn(layout);
+  return shape.small ? { small: toStored(layout, shape), pinned } : { items: toStored(layout, shape), pinned };
 }
 
 /** The patch that puts this shape's layout back to the defaults. */
 export function resetPatch(shape: GridShape): Partial<LayoutSettings> {
-  return shape.small ? { small: [] } : { items: defaultLayout.items };
+  return shape.small ? { small: [], pinned: [] } : { items: defaultLayout.items, pinned: [] };
 }
 
 /** "Clock and greeting: column 9, row 5, 16 by 6" - for screen readers, 1-based. */

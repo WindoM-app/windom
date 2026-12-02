@@ -32,21 +32,21 @@ describe('TemplatesGallery', () => {
     const { rerender } = render(<TemplatesGallery />);
     fireEvent.change(screen.getByLabelText('Template name'), { target: { value: 'Work' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save current' }));
-    const patch = update.mock.calls[0][1] as Settings['layout'];
-    expect(update.mock.calls[0][0]).toBe('layout');
+    const patch = update.mock.calls[0][1] as Settings['templates'];
+    expect(update.mock.calls[0][0]).toBe('templates');
     expect(patch.saved).toHaveLength(1);
     expect(patch.saved[0].name).toBe('Work');
 
-    settings = { ...defaultSettings, layout: { ...defaultSettings.layout, saved: patch.saved } };
+    settings = { ...defaultSettings, templates: { saved: patch.saved } };
     rerender(<TemplatesGallery />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete Work' }));
-    expect(update).toHaveBeenLastCalledWith('layout', { saved: [] });
+    expect(update).toHaveBeenLastCalledWith('templates', { saved: [] });
   });
 
   it('stops saving when there is no more room', () => {
     const one = captureTemplate(defaultSettings, 'T', 'mine-x');
     const saved = Array.from({ length: MAX_SAVED_TEMPLATES }, (_, n) => ({ ...one, id: `m${n}`, name: `T${n}` }));
-    settings = { ...defaultSettings, layout: { ...defaultSettings.layout, saved } };
+    settings = { ...defaultSettings, templates: { saved } };
     render(<TemplatesGallery />);
     expect((screen.getByLabelText('Template name') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/the most there is room for/)).toBeTruthy();

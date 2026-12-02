@@ -12,6 +12,10 @@ import {
   resetPatch,
   resizeWidget,
   defaultLayout,
+  isOptional,
+  pinWidget,
+  OPTIONAL_WIDGET_IDS,
+  type OptionalWidgetId,
   type GridItem,
   type GridShape,
   type LayoutSettings,
@@ -118,7 +122,47 @@ export function LayoutEditor({ shape, layout, width, onSave, onDone }: Props) {
     );
   };
 
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [focusId, setFocusId] = useState<WidgetId | null>(null);
+  // react-grid-layout draws a new tile one render after the layout gains it.
+  useEffect(() => {
+    if (!focusId) return;
+    const timer = setTimeout(() => {
+      document.querySelector<HTMLElement>(`.grid-edit-tile.grid-tile-${focusId}`)?.focus();
+      setFocusId(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [focusId]);
+
+  const addable = OPTIONAL_WIDGET_IDS.filter((id) => !draft.some((g) => g.i === id));
+
+  const add = (id: OptionalWidgetId) => {
+    const next = pinWidget(draft, id, shape);
+    setTrayOpen(false);
+    if (next) setFocusId(id);
+    commit(
+      next,
+      next
+        ? `${describePlace(next.find((g) => g.i === id)!)}. Added`
+        : `No room for ${WIDGETS[id].label}: make some space first`,
+    );
+  };
+
+  const remove = (id: WidgetId) => {
+    if (!isOptional(id)) return;
+    commit(
+      draft.filter((g) => g.i !== id),
+      `${WIDGETS[id].label} removed${id === 'search' ? '' : ', back in the sidebar'}`,
+    );
+    doneRef.current?.focus();
+  };
+
   const onTileKey = (id: WidgetId) => (event: React.KeyboardEvent) => {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && isOptional(id)) {
+      event.preventDefault();
+      remove(id);
+      return;
+    }
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -153,6 +197,30 @@ export function LayoutEditor({ shape, layout, width, onSave, onDone }: Props) {
         <span className="grid-edit-hint">
           Drag to move, drop on a widget to swap, drag a corner to resize. Arrows move, Shift+arrows resize.
         </span>
+        <div className="grid-edit-add">
+          <button
+            type="button"
+            className="grid-edit-btn"
+            aria-expanded={trayOpen}
+            aria-controls="grid-edit-tray"
+            disabled={addable.length === 0}
+            onClick={() => setTrayOpen((o) => !o)}
+          >
+            Add a widget
+          </button>
+          {trayOpen && (
+            <ul id="grid-edit-tray" className="grid-edit-tray glass-panel" aria-label="Widgets to add">
+              {addable.map((id) => (
+                <li key={id}>
+                  <button type="button" className="grid-edit-tray-item" onClick={() => add(id)}>
+                    {WIDGETS[id].label}
+                    {id !== 'search' && <span className="grid-edit-tray-note">from the sidebar</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <button type="button" className="grid-edit-btn" onClick={undo} disabled={history.length === 0}>
           Undo
         </button>
@@ -176,7 +244,7 @@ export function LayoutEditor({ shape, layout, width, onSave, onDone }: Props) {
           containerPadding: [GRID_PADDING, GRID_PADDING],
           maxRows: rows,
         }}
-        dragConfig={{ enabled: true, bounded: true }}
+        dragConfig={{ enabled: true, bounded: true, cancel: '.grid-edit-remove' }}
         resizeConfig={{ enabled: true, handles: ['se'] }}
         compactor={overlapWhileDragging}
         positionStrategy={absoluteStrategy}
@@ -191,12 +259,23 @@ export function LayoutEditor({ shape, layout, width, onSave, onDone }: Props) {
             className={`grid-tile grid-tile-${g.i} grid-edit-tile`}
             data-align={WIDGETS[g.i].align}
             tabIndex={0}
-            aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize.`}
+            aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize${isOptional(g.i) ? ', Delete removes' : ''}.`}
             onKeyDown={onTileKey(g.i)}
           >
             <span className="grid-edit-label" aria-hidden="true">
               {WIDGETS[g.i].label}
             </span>
+            {isOptional(g.i) && (
+              <button
+                type="button"
+                className="grid-edit-remove"
+                tabIndex={-1}
+                aria-label={`Remove ${WIDGETS[g.i].label}`}
+                onClick={() => remove(g.i)}
+              >
+                ×
+              </button>
+            )}
             <div className="grid-edit-content" inert>
               <ErrorBoundary name={WIDGETS[g.i].label} silent>
                 {WIDGET_CONTENT[g.i]()}

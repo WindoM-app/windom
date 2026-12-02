@@ -11,11 +11,16 @@ import { GmailWidget } from '../gmail/GmailWidget';
 import { GitHubWidget } from '../github/GitHubWidget';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
+import { LAYOUT_EVENT } from '../../lib/settings-events';
+import { useSectionsOnGrid } from '../../hooks/useDashboardLayout';
 
 export function RightSidebar() {
   const { isOpen, toggle, close } = useSidebar();
   const { settings } = useSettings();
   const spotify = useSpotifyAccess();
+  // Sections drawn on the dashboard grid (#599) are shown there instead.
+  const pinned = useSectionsOnGrid();
+  const here = (id: string) => !pinned.has(id);
   const containerRef = useRef<HTMLDivElement>(null);
   useLiquidGlass<HTMLDivElement>('panel', containerRef);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -79,30 +84,52 @@ export function RightSidebar() {
 
       <div className="sidebar-panel-content" inert={!isOpen}>
         <div className="sidebar-content">
-          {settings.general.showHistory && (
+          {here('history') && settings.general.showHistory && (
             <ErrorBoundary name="History">
               <HistorySection />
             </ErrorBoundary>
           )}
-          {settings.general.showTodo && (
+          {here('todo') && settings.general.showTodo && (
             <ErrorBoundary name="Tasks">
               <TodoSection />
             </ErrorBoundary>
           )}
-          <ErrorBoundary name="Calendar">
-            <CalendarSection />
-          </ErrorBoundary>
-          {spotify.source !== null && settings.integrations.spotify.showTopTracks && (
+          {here('calendar') && (
+            <ErrorBoundary name="Calendar">
+              <CalendarSection />
+            </ErrorBoundary>
+          )}
+          {here('toptracks') && spotify.source !== null && settings.integrations.spotify.showTopTracks && (
             <ErrorBoundary name="Top tracks">
               <SpotifyTopTracks />
             </ErrorBoundary>
           )}
-          <ErrorBoundary name="Gmail">
-            <GmailWidget />
-          </ErrorBoundary>
-          <ErrorBoundary name="GitHub">
-            <GitHubWidget />
-          </ErrorBoundary>
+          {here('gmail') && (
+            <ErrorBoundary name="Gmail">
+              <GmailWidget />
+            </ErrorBoundary>
+          )}
+          {here('github') && (
+            <ErrorBoundary name="GitHub">
+              <GitHubWidget />
+            </ErrorBoundary>
+          )}
+          {/* Shown by CSS only when it is the sidebar's one child: whatever is left may render nothing. */}
+          {pinned.size > 0 && (
+            <p className="settings-hint sidebar-empty-hint">
+              Nothing else to show here: your pinned sections are on the dashboard.{' '}
+              <button
+                type="button"
+                className="auth-required-link"
+                onClick={() => {
+                  close();
+                  document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.EDIT));
+                }}
+              >
+                Arrange widgets
+              </button>
+            </p>
+          )}
         </div>
       </div>
     </div>

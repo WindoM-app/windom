@@ -80,6 +80,7 @@ export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
       github: { ...d.integrations.github },
     },
     layout: d.layout,
+    templates: d.templates,
   };
 }
 

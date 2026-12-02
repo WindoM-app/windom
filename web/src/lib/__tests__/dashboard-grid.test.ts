@@ -3,7 +3,10 @@ import {
   BIG_COLS,
   SMALL_COLS,
   WIDGETS,
-  WIDGET_IDS,
+  CORE_WIDGET_IDS,
+  OPTIONAL_WIDGET_IDS,
+  pinWidget,
+  pinnedIn,
   defaultLayout,
   findSpot,
   gridShape,
@@ -51,7 +54,7 @@ describe('defaults', () => {
     ]) {
       const shape = gridShape(w, h);
       const layout = layoutFor(defaultLayout, shape);
-      expect(layout.map((g) => g.i).sort()).toEqual([...WIDGET_IDS].sort());
+      expect(layout.map((g) => g.i).sort()).toEqual([...CORE_WIDGET_IDS].sort());
       valid(layout, shape.cols, shape.rows);
     }
   });
@@ -70,7 +73,7 @@ describe('sanitizeLayout', () => {
       18,
     );
     expect(out.find((g) => g.i === 'clock')).toEqual({ i: 'clock', x: 0, y: 0, w: 10, h: 5 });
-    expect(out).toHaveLength(WIDGET_IDS.length);
+    expect(out).toHaveLength(CORE_WIDGET_IDS.length);
     valid(out, BIG_COLS, 18);
   });
 
@@ -173,10 +176,56 @@ describe('storing', () => {
   });
   it('a narrow window stores and resets the small layout only', () => {
     const shape = gridShape(900, 800);
-    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['small']);
-    expect(resetPatch(shape)).toEqual({ small: [] });
+    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['small', 'pinned']);
+    expect(resetPatch(shape)).toEqual({ small: [], pinned: [] });
   });
   it('describes a place from 1', () => {
     expect(describePlace({ i: 'clock', x: 8, y: 4, w: 16, h: 6 })).toBe('Clock and greeting: column 9, row 5, 16 by 6');
+  });
+});
+
+describe('optional widgets', () => {
+  it('stay off the grid unless pinned, and stored ones that are not pinned are dropped', () => {
+    const stored = [{ i: 'todo', x: 24, y: 3, w: 8, h: 7 }];
+    expect(sanitizeLayout(stored, BIG_COLS, 18).some((g) => g.i === 'todo')).toBe(false);
+    expect(sanitizeLayout(stored, BIG_COLS, 18, false, ['todo']).find((g) => g.i === 'todo')).toEqual({
+      i: 'todo',
+      x: 24,
+      y: 3,
+      w: 8,
+      h: 7,
+    });
+  });
+
+  it('pinning them all keeps every core widget and no overlaps; what does not fit is left off', () => {
+    for (const [w, h] of [
+      [1280, 800],
+      [1280, 640],
+      [900, 800],
+      [900, 600],
+    ]) {
+      const shape = gridShape(w, h);
+      const layout = layoutFor({ ...defaultLayout, pinned: [...OPTIONAL_WIDGET_IDS] }, shape);
+      for (const id of CORE_WIDGET_IDS)
+        expect(
+          layout.some((g) => g.i === id),
+          `${w}x${h} ${id}`,
+        ).toBe(true);
+      // Wide windows have room for some; narrow ones keep them in the sidebar until the user makes room.
+      if (!shape.small) expect(pinnedIn(layout).length, `${w}x${h}`).toBeGreaterThanOrEqual(2);
+      valid(layout, shape.cols, shape.rows);
+    }
+  });
+
+  it('pinWidget uses the usual place when free, else the first free spot, and says no when full', () => {
+    const shape = gridShape(1280, 800);
+    const base = layoutFor(defaultLayout, shape);
+    const withTodo = pinWidget(base, 'todo', shape)!;
+    expect(withTodo.find((g) => g.i === 'todo')).toEqual({ i: 'todo', ...WIDGETS.todo.big });
+    const withHistory = pinWidget(withTodo, 'history', shape)!;
+    valid(withHistory, shape.cols, shape.rows);
+    expect(pinnedIn(withHistory)).toEqual(['todo', 'history']);
+    const full: GridItem[] = [{ i: 'clock', x: 0, y: 0, w: BIG_COLS, h: 18 }];
+    expect(pinWidget(full, 'search', shape)).toBeNull();
   });
 });

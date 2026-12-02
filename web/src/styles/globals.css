@@ -683,6 +683,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 }
 .grid-edit-btn {
   min-height: 32px;
+  white-space: nowrap;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--r-pill);
@@ -710,6 +711,110 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-edit-done:hover:not(:disabled) {
   background: #fff;
 }
+.grid-edit-add {
+  position: relative;
+}
+.grid-edit-tray {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--r-card);
+}
+.grid-edit-tray-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-inner);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.grid-edit-tray-item:hover,
+.grid-edit-tray-item:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+.grid-edit-tray-note {
+  opacity: 0.6;
+}
+.grid-edit-remove {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: var(--z-raised);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.grid-edit-remove:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+/* Sidebar sections and the search box on the grid (#599). */
+.grid-tile:has(.grid-card),
+.grid-tile:has(.grid-search) {
+  align-items: stretch;
+  text-align: start;
+}
+.grid-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--r-card);
+}
+.grid-card-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+.grid-card:has(.grid-card-scroll:empty) {
+  display: none;
+}
+.grid-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  max-height: 56px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+}
+.grid-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.grid-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+.grid-search:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 @media (max-width: 900px) {
   .grid-edit-hint {
     display: none;
@@ -2437,6 +2542,13 @@ input.clock-size-slider:focus-visible {
 .sidebar-close-btn:hover {
   color: white;
   background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-empty-hint {
+  display: none;
+}
+.sidebar-empty-hint:only-child {
+  display: block;
 }
 
 .sidebar-content {

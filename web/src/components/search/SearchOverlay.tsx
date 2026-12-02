@@ -15,7 +15,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
-import type { GeneralSettings } from '../../types/settings';
 import {
   OVERLAY_OPEN_FOCUS_DELAY_MS,
   OVERLAY_CLOSE_RESET_DELAY_MS,
@@ -34,6 +33,7 @@ import {
   searchOpenTabs,
   togglePinActiveTab,
 } from '../../lib/chrome-tabs';
+import { ENGINES, ENGINE_LABELS, ENGINE_LIST, resolveAsUrl } from '../../lib/search-engines';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -52,24 +52,6 @@ interface Suggestion {
   /** Icon component to render in the suggestion row */
   Icon?: LucideIcon;
 }
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-const ENGINES: Record<string, string> = {
-  google: 'https://www.google.com/search?q=',
-  bing: 'https://www.bing.com/search?q=',
-  duckduckgo: 'https://duckduckgo.com/?q=',
-  brave: 'https://search.brave.com/search?q=',
-};
-
-const ENGINE_LABELS: Record<string, string> = {
-  google: 'Google',
-  bing: 'Bing',
-  duckduckgo: 'DDG',
-  brave: 'Brave',
-};
-
-const ENGINE_LIST: GeneralSettings['searchEngine'][] = ['google', 'bing', 'duckduckgo', 'brave'];
 
 // ── Command definitions ────────────────────────────────────────────────────────
 
@@ -133,17 +115,6 @@ const COMMAND_DEFS: CommandDef[] = [
     },
   },
 ];
-
-// ── URL detection ──────────────────────────────────────────────────────────────
-
-function resolveAsUrl(input: string): string {
-  const s = input.trim();
-  if (!s) return '';
-  if (/^https?:\/\//i.test(s)) return s;
-  if (/^localhost(:\d+)?(\/.*)?$/i.test(s)) return `http://${s}`;
-  if (/^[a-zA-Z0-9]([a-zA-Z0-9-]*\.)+[a-zA-Z]{2,}(:\d+)?(\/.*)?$/.test(s)) return `https://${s}`;
-  return '';
-}
 
 // ── Suggestion fetchers ────────────────────────────────────────────────────────
 
