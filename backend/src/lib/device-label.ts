@@ -31,7 +31,8 @@ const UA_BROWSERS: Array<[RegExp, string]> = [
   [/\bOPR\/|\bOPiOS\//, 'Opera'],
   [/\bFirefox\/|\bFxiOS\//, 'Firefox'],
   [/\bChrome\/|\bCriOS\//, 'Chrome'],
-  [/\bVersion\/[\d.]+.*\bSafari\//, 'Safari'],
+  // Lazy, and only after a digit: `[\d.]+.*` backtracked through every split of a long header.
+  [/\bVersion\/[\d.][^]*?\bSafari\//, 'Safari'],
 ];
 
 const HINT_PLATFORMS: Record<string, string> = {
@@ -54,15 +55,20 @@ const UA_PLATFORMS: Array<[RegExp, string]> = [
   [/\bLinux\b|\bX11\b/, 'Linux'],
 ];
 
+const MAX_HEADER_CHARS = 512;
+
 function match(list: Array<[RegExp, string]>, value: string): string | null {
   for (const [pattern, name] of list) if (pattern.test(value)) return name;
   return null;
 }
 
 /** Returns e.g. "Firefox · macOS", or null when neither part is recognisable. */
-export function parseDeviceLabel(userAgent: string, hints: ClientHints = {}): string | null {
-  const browser = (hints.brands && match(HINT_BROWSERS, hints.brands)) || match(UA_BROWSERS, userAgent);
-  const hintPlatform = hints.platform?.replace(/"/g, '').trim().toLowerCase();
+export function parseDeviceLabel(rawUserAgent: string, hints: ClientHints = {}): string | null {
+  // Headers are the client's to size; everything recognisable sits in the first few hundred characters.
+  const userAgent = rawUserAgent.slice(0, MAX_HEADER_CHARS);
+  const brands = hints.brands?.slice(0, MAX_HEADER_CHARS);
+  const browser = (brands && match(HINT_BROWSERS, brands)) || match(UA_BROWSERS, userAgent);
+  const hintPlatform = hints.platform?.slice(0, MAX_HEADER_CHARS).replace(/"/g, '').trim().toLowerCase();
   const os = (hintPlatform && HINT_PLATFORMS[hintPlatform]) || match(UA_PLATFORMS, userAgent);
   if (!browser && !os) return null;
   return `${browser ?? 'Unknown browser'} · ${os ?? 'Unknown OS'}`;

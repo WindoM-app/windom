@@ -108,111 +108,124 @@ export function isProviderRoute(path: string): boolean {
   return PROVIDER_ROUTES.some((p) => route === p || route.startsWith(`${p}/`));
 }
 export const REFRESH_LOCK_TTL_MS = 45_000; // tolerate slow provider/network responses across tabs
+const LOCK_POLL_MS = 200;
+/** How long a 401 waits for a tab that won a concurrent refresh to store its token. */
+const ROTATED_COOKIE_WAIT_MS = 250;
 
 let refreshPromise: Promise<string | null> | null = null;
 
 /**
- * Acquire a cross-tab refresh lock using chrome.storage.local.
- * Returns true if this tab won the lock, false if another tab already holds it.
+ * Who holds the cross-tab refresh lock in chrome.storage.local, and since when.
+ * A bare number is the format before owners (a timestamp); it still counts as held.
  */
-async function acquireRefreshLock(): Promise<boolean> {
+type RefreshLock = { at: number; owner: string } | number | null;
+
+const lockTime = (lock: RefreshLock): number => (typeof lock === 'number' ? lock : (lock?.at ?? 0));
+const isOwnedBy = (lock: RefreshLock, owner: string): boolean => typeof lock === 'object' && lock?.owner === owner;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Takes the lock for this attempt: its owner id, or null while another tab holds it. */
+async function acquireRefreshLock(): Promise<string | null> {
   const now = Date.now();
-  const existing = await chromeLocal.get<number | null>(REFRESH_LOCK_KEY, null);
-  // If lock exists and is still fresh, another tab holds it
-  if (existing && now - existing < REFRESH_LOCK_TTL_MS) return false;
-  await chromeLocal.set(REFRESH_LOCK_KEY, now);
-  // Read back to confirm we actually wrote it (last writer wins in storage.local)
-  const written = await chromeLocal.get<number | null>(REFRESH_LOCK_KEY, null);
-  return written === now;
+  const existing = await chromeLocal.get<RefreshLock>(REFRESH_LOCK_KEY, null);
+  if (existing && now - lockTime(existing) < REFRESH_LOCK_TTL_MS) return null;
+  const owner = crypto.randomUUID();
+  await chromeLocal.set(REFRESH_LOCK_KEY, { at: now, owner });
+  // Last writer wins in storage.local: read back to see whether the last writer was us.
+  // An owner id, not the timestamp, so two tabs writing in the same millisecond cannot both win.
+  return isOwnedBy(await chromeLocal.get<RefreshLock>(REFRESH_LOCK_KEY, null), owner) ? owner : null;
 }
 
-async function releaseRefreshLock(): Promise<void> {
-  await chromeLocal.set(REFRESH_LOCK_KEY, null);
+/** Releases the lock only while this attempt still holds it - never another tab's (#audit V3). */
+async function releaseRefreshLock(owner: string): Promise<void> {
+  if (isOwnedBy(await chromeLocal.get<RefreshLock>(REFRESH_LOCK_KEY, null), owner)) {
+    await chromeLocal.set(REFRESH_LOCK_KEY, null);
+  }
+}
+
+async function freshStoredToken(): Promise<string | null> {
+  const stored = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
+  return stored && !isTokenExpired(stored) ? stored : null;
+}
+
+/** Another tab is refreshing: its token, once stored, or null when it gave up or timed out. */
+async function waitForOtherTab(): Promise<string | null> {
+  refreshLog.debug('Another tab holds the refresh lock - polling...');
+  const deadline = Date.now() + REFRESH_LOCK_TTL_MS;
+  while (Date.now() < deadline) {
+    await sleep(LOCK_POLL_MS);
+    const token = await freshStoredToken();
+    if (token) return token;
+    // Lock released: the winning tab finished; one last look below.
+    if (!(await chromeLocal.get<RefreshLock>(REFRESH_LOCK_KEY, null))) break;
+  }
+  return freshStoredToken();
+}
+
+/** Announces why the session ended, from the error body's code when there is one. */
+async function reportSessionEnd(res: Response): Promise<void> {
+  try {
+    const err = (await res.json()) as { code?: string };
+    refreshLog.warn('Error code:', err.code);
+    const event = err.code === 'SESSION_LIMIT_REACHED' ? 'windom-session-limit' : 'windom-session-expired';
+    window.dispatchEvent(new CustomEvent(event));
+  } catch (parseErr) {
+    // A non-JSON error body (a proxy page, an empty 502) carries no code to act on;
+    // the refresh still fails.
+    refreshLog.debug('Error body was not JSON:', parseErr);
+  }
+}
+
+/** A refresh the server refused: a token another tab got meanwhile, or null. */
+async function refusedRefresh(res: Response): Promise<string | null> {
+  refreshLog.warn(`Failed with HTTP ${res.status}`);
+
+  // Being throttled, or a server fault, says nothing about whether the session is still
+  // good, so neither may raise session-expired. Null still fails this attempt - callers
+  // simply must not read it as "log out".
+  if (res.status === 429 || res.status >= 500) {
+    lastRefreshTransient = true;
+    if (res.status === 429) refreshLog.warn('Rate limited - keeping the session and backing off');
+    return null;
+  }
+
+  // Another tab may have won a concurrent refresh (cookie already rotated): use its token.
+  if (res.status === 401) {
+    await sleep(ROTATED_COOKIE_WAIT_MS);
+    const token = await freshStoredToken();
+    if (token) {
+      refreshLog.debug('Found valid token stored by another tab - using it');
+      return token;
+    }
+  }
+
+  await reportSessionEnd(res);
+  // Do NOT call clearAccessToken() here - another tab may have just stored a fresh token.
+  // The expired-token guard in getAccessToken() handles cleanup on the next read.
+  return null;
 }
 
 async function doRefresh(): Promise<string | null> {
   // Describes this attempt only, so it is cleared before the attempt begins.
   lastRefreshTransient = false;
 
-  // ── Cross-tab lock ──────────────────────────────────────────────────────
-  // chrome.storage.local is shared across all tabs. If another tab is already
-  // refreshing, wait for it to finish and use its token instead.
-  const won = await acquireRefreshLock();
-  if (!won) {
-    refreshLog.debug('Another tab holds the refresh lock - polling...');
-    const POLL_MS = 200;
-    const POLL_DEADLINE = Date.now() + REFRESH_LOCK_TTL_MS;
-    while (Date.now() < POLL_DEADLINE) {
-      await new Promise<void>((r) => setTimeout(r, POLL_MS));
-      const stored = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
-      if (stored && !isTokenExpired(stored)) {
-        refreshLog.debug('Using token stored by winning tab');
-        return stored;
-      }
-      const lock = await chromeLocal.get<number | null>(REFRESH_LOCK_KEY, null);
-      if (!lock) break; // Lock released - winning tab finished, check token once more
+  let owner = await acquireRefreshLock();
+  if (!owner) {
+    const token = await waitForOtherTab();
+    if (token) {
+      refreshLog.debug('Using token stored by winning tab');
+      return token;
     }
-    const stored = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
-    if (stored && !isTokenExpired(stored)) return stored;
-    // Winning tab failed - fall through and try ourselves
     refreshLog.debug('Winning tab did not produce a fresh token - proceeding');
+    // Hold the lock ourselves when it is free now; if a third tab took it, go ahead
+    // without it rather than wait a second time - but then never release it.
+    owner = await acquireRefreshLock();
   }
 
   refreshLog.debug('Sending refresh request...');
   try {
-    const res = await fetch(`${BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-
-    if (!res.ok) {
-      refreshLog.warn(`Failed with HTTP ${res.status}`);
-
-      // Being throttled says nothing about whether the session is still good, so
-      // it must not raise session-expired. Returning null still fails this
-      // attempt - callers simply must not read that as "log out".
-      if (res.status === 429) {
-        lastRefreshTransient = true;
-        refreshLog.warn('Rate limited - keeping the session and backing off');
-        return null;
-      }
-
-      // Nor does a server fault.
-      if (res.status >= 500) {
-        lastRefreshTransient = true;
-        return null;
-      }
-
-      // Another tab may have won a concurrent refresh (cookie already rotated).
-      // Wait briefly then check storage for the fresh token it stored.
-      if (res.status === 401) {
-        await new Promise<void>((r) => setTimeout(r, 250));
-        const stored = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
-        if (stored && !isTokenExpired(stored)) {
-          refreshLog.debug('Found valid token stored by another tab - using it');
-          return stored;
-        }
-      }
-
-      try {
-        const err = (await res.json()) as { code?: string };
-        refreshLog.warn('Error code:', err.code);
-        if (err.code === 'SESSION_LIMIT_REACHED') {
-          window.dispatchEvent(new CustomEvent('windom-session-limit'));
-        } else {
-          window.dispatchEvent(new CustomEvent('windom-session-expired'));
-        }
-      } catch (parseErr) {
-        // A non-JSON error body (a proxy page, an empty 502) carries no code to
-        // act on; the null return below still fails this refresh.
-        refreshLog.debug('Error body was not JSON:', parseErr);
-      }
-
-      // Do NOT call clearAccessToken() here - another tab may have just
-      // stored a fresh token. The expired-token guard in getAccessToken()
-      // handles cleanup on the next read.
-      return null;
-    }
+    const res = await fetch(`${BASE_URL}/auth/refresh`, { method: 'POST', credentials: 'include' });
+    if (!res.ok) return await refusedRefresh(res);
 
     const data = (await res.json()) as { accessToken: string };
     await setAccessToken(data.accessToken);
@@ -223,7 +236,7 @@ async function doRefresh(): Promise<string | null> {
     lastRefreshTransient = true;
     return null;
   } finally {
-    await releaseRefreshLock();
+    if (owner) await releaseRefreshLock(owner);
   }
 }
 

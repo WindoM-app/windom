@@ -7,7 +7,12 @@ vi.mock('../../db/client.js', () => ({
   },
 }));
 
+vi.mock('../gmail.service.js', () => ({ invalidateGmailCache: vi.fn() }));
+vi.mock('../calendar.service.js', () => ({ invalidateCalendarCache: vi.fn() }));
+
 import { db } from '../../db/client.js';
+import { invalidateGmailCache } from '../gmail.service.js';
+import { invalidateCalendarCache } from '../calendar.service.js';
 import { getIntegrations, unlinkProvider } from '../integrations.service.js';
 
 const mockDb = db as unknown as { select: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
@@ -66,5 +71,15 @@ describe('unlinkProvider', () => {
 
     expect(mockDb.delete).toHaveBeenCalledOnce();
     expect(whereMock).toHaveBeenCalledOnce();
+  });
+
+  it('forgets cached mail and events when Google is disconnected (audit V2)', async () => {
+    mockDb.select.mockReturnValue({ from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) });
+    mockDb.delete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+
+    await unlinkProvider('user-1', 'google');
+
+    expect(invalidateGmailCache).toHaveBeenCalledWith('user-1');
+    expect(invalidateCalendarCache).toHaveBeenCalledWith('user-1');
   });
 });
