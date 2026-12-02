@@ -45,6 +45,16 @@ function buildEmail(opts: {
     .map((line) => `<p style="margin:0 0 20px 0;font-size:16px;line-height:1.7;color:#b0b8cc;">${line}</p>`)
     .join('\n');
 
+  const footerHtml = footerNote
+    ? `
+              <!-- Divider -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:28px 0 0 0;">
+                <tr><td style="border-top:1px solid rgba(255,255,255,0.06);font-size:1px;line-height:1px;">&nbsp;</td></tr>
+              </table>
+              <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#3e4457;">${footerNote}</p>
+              `
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -152,17 +162,7 @@ function buildEmail(opts: {
                 <a href="${ctaUrl}" style="color:#6e7bff;text-decoration:none;word-break:break-all;">${ctaUrl}</a>
               </p>
 
-              ${
-                footerNote
-                  ? `
-              <!-- Divider -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:28px 0 0 0;">
-                <tr><td style="border-top:1px solid rgba(255,255,255,0.06);font-size:1px;line-height:1px;">&nbsp;</td></tr>
-              </table>
-              <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#3e4457;">${footerNote}</p>
-              `
-                  : ''
-              }
+              ${footerHtml}
 
             </td>
           </tr>
@@ -212,7 +212,7 @@ export async function sendVerificationEmail(to: string, name: string, token: str
     'Verify your WindoM email',
     buildEmail({
       preheader: 'One click to verify your email and get started with WindoM.',
-      heading: `Welcome${name ? `, ${escapeHtml(name)}` : ''} 👋`,
+      heading: `Welcome${name ? ', ' + escapeHtml(name) : ''} 👋`,
       bodyLines: [
         'Thanks for creating a WindoM account. Before you get started, please verify your email address by clicking the button below.',
         'This link expires in <strong style="color:#e0e4f0;font-weight:600;">24 hours</strong>.',
@@ -233,7 +233,7 @@ export async function sendPasswordResetEmail(to: string, name: string, token: st
       preheader: 'Someone requested a password reset for your WindoM account.',
       heading: 'Reset your password',
       bodyLines: [
-        `Hi${name ? ` ${escapeHtml(name)}` : ''}, we received a request to reset the password for your WindoM account.`,
+        `Hi${name ? ' ' + escapeHtml(name) : ''}, we received a request to reset the password for your WindoM account.`,
         'Click the button below to choose a new password. This link expires in <strong style="color:#e0e4f0;font-weight:600;">1 hour</strong>.',
       ],
       ctaLabel: 'Reset Password',
@@ -251,7 +251,7 @@ export async function sendGoogleOnlyResetEmail(to: string, name: string): Promis
       preheader: 'Your WindoM account uses Google sign-in - no password needed.',
       heading: 'No password on this account',
       bodyLines: [
-        `Hi${name ? ` ${escapeHtml(name)}` : ''}, your WindoM account was created with Google sign-in and doesn't have a separate password.`,
+        `Hi${name ? ' ' + escapeHtml(name) : ''}, your WindoM account was created with Google sign-in and doesn't have a separate password.`,
         'Use the button below to sign in with your Google account instead.',
       ],
       ctaLabel: 'Sign in with Google',

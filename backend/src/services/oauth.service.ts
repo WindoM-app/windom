@@ -220,7 +220,8 @@ const spotifyMeSchema = z.object({
 type SpotifyTokenResponse = z.infer<typeof spotifyTokenSchema>;
 
 function spotifyBasicAuth(): string {
-  return `Basic ${Buffer.from(`${config.SPOTIFY_CLIENT_ID}:${config.SPOTIFY_CLIENT_SECRET}`).toString('base64')}`;
+  const credentials = Buffer.from(`${config.SPOTIFY_CLIENT_ID}:${config.SPOTIFY_CLIENT_SECRET}`);
+  return `Basic ${credentials.toString('base64')}`;
 }
 
 /** Exchange a Spotify auth code for tokens and fetch the Spotify user ID. */

@@ -71,7 +71,7 @@ export function useDockReorder({ count, editing, onEnterEdit, onDrop, slotAt }: 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const p = press.current;
-      if (!p || event.pointerId !== p.pointerId) return;
+      if (p?.pointerId !== event.pointerId) return;
       if (!p.lifted) {
         if (Math.hypot(event.clientX - p.x, event.clientY - p.y) <= SLOP_PX) return;
         if (!latest.current.editing) {
@@ -91,7 +91,7 @@ export function useDockReorder({ count, editing, onEnterEdit, onDrop, slotAt }: 
     };
     const onUp = (event: PointerEvent) => {
       const p = press.current;
-      if (!p || event.pointerId !== p.pointerId) return;
+      if (p?.pointerId !== event.pointerId) return;
       const to = orderRef.current?.indexOf(p.index) ?? -1;
       const lifted = p.lifted;
       end();
@@ -100,7 +100,7 @@ export function useDockReorder({ count, editing, onEnterEdit, onDrop, slotAt }: 
       if (lifted) setTimeout(() => (suppressClick.current = false), 0);
     };
     const onCancel = (event: PointerEvent) => {
-      if (press.current && event.pointerId === press.current.pointerId) end();
+      if (press.current?.pointerId === event.pointerId) end();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && press.current?.lifted) {

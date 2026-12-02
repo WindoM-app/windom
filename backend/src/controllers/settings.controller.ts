@@ -5,7 +5,6 @@ import * as settingsService from '../services/settings.service.js';
 const quickLinkSchema = z.object({
   name: z.string().max(100),
   url: z
-    .string()
     .url()
     .max(2048)
     .refine(

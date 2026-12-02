@@ -114,7 +114,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const onDrag = (_: Layout, __: LayoutItem | null, item: LayoutItem | null) => {
     if (!item) return;
     const next = { x: nearMiddle(item.x, item.w, cols), y: nearMiddle(item.y, item.h, rows) };
-    setDrag((d) => (d && d.x === next.x && d.y === next.y ? d : next));
+    setDrag((d) => (d?.x === next.x && d.y === next.y ? d : next));
   };
 
   const onResizeStop = (_: Layout, oldItem: LayoutItem | null, newItem: LayoutItem | null) => {

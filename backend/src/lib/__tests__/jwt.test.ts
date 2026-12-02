@@ -10,7 +10,7 @@ describe('signAccessToken', () => {
   it('returns a non-empty JWT string', async () => {
     const token = await signAccessToken({ sub: 'user-1', email: 'a@b.com', name: 'Alice' });
     expect(typeof token).toBe('string');
-    expect(token.split('.').length).toBe(3); // header.payload.signature
+    expect(token.split('.')).toHaveLength(3); // header.payload.signature
   });
 });
 

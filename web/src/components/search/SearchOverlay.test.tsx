@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchOverlay } from './SearchOverlay';
 
@@ -23,9 +23,7 @@ afterEach(() => {
 
 function openOverlay() {
   render(<SearchOverlay />);
-  act(() => {
-    fireEvent.keyDown(document, { key: 'h', ctrlKey: true, metaKey: true });
-  });
+  fireEvent.keyDown(document, { key: 'h', ctrlKey: true, metaKey: true });
   return screen.getByRole('dialog', { name: 'Search' });
 }
 

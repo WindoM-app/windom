@@ -79,7 +79,6 @@ export const envSchema = z
     SPOTIFY_REDIRECT_URI: z.url().optional(),
     CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
     EXTENSION_REDIRECT_BASE: z
-      .string()
       .url()
       .refine((value) => {
         try {

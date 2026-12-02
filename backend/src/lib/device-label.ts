@@ -68,7 +68,7 @@ export function parseDeviceLabel(rawUserAgent: string, hints: ClientHints = {}):
   const userAgent = rawUserAgent.slice(0, MAX_HEADER_CHARS);
   const brands = hints.brands?.slice(0, MAX_HEADER_CHARS);
   const browser = (brands && match(HINT_BROWSERS, brands)) || match(UA_BROWSERS, userAgent);
-  const hintPlatform = hints.platform?.slice(0, MAX_HEADER_CHARS).replace(/"/g, '').trim().toLowerCase();
+  const hintPlatform = hints.platform?.slice(0, MAX_HEADER_CHARS).replaceAll('"', '').trim().toLowerCase();
   const os = (hintPlatform && HINT_PLATFORMS[hintPlatform]) || match(UA_PLATFORMS, userAgent);
   if (!browser && !os) return null;
   return `${browser ?? 'Unknown browser'} · ${os ?? 'Unknown OS'}`;

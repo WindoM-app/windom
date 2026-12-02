@@ -20,7 +20,7 @@
  */
 import type * as logs from '@opentelemetry/sdk-logs';
 import type * as tracing from '@opentelemetry/sdk-trace';
-import type { Attributes, AttributeValue } from '@opentelemetry/api';
+import type { AnyValue, Attributes } from '@opentelemetry/api';
 import { redactUrlQuery } from '../lib/redact.js';
 
 export const FILTERED = '[Filtered]';
@@ -92,7 +92,7 @@ function isDroppedSpanKey(key: string): boolean {
   return DROPPED_SPAN_KEYS.has(key) || DROPPED_SPAN_PREFIXES.some((p) => key.startsWith(p)) || SENSITIVE_KEY.test(key);
 }
 
-function scrubSpanValue(value: AttributeValue): AttributeValue {
+function scrubSpanValue(value: AnyValue): AnyValue {
   if (typeof value === 'string') return scrubString(value);
   if (Array.isArray(value)) {
     const items: unknown[] = value;

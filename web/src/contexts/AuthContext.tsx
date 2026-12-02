@@ -3,7 +3,7 @@ import {
   apiGet,
   apiPost,
   getAccessToken,
-  setAccessToken,
+  setAccessToken as storeAccessToken,
   clearAccessToken,
   purgeLegacyRefreshToken,
   refreshAccessToken,
@@ -41,7 +41,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [accessToken, setTokenState] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [sessionLimitReached, setSessionLimitReached] = useState(false);
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearAccessToken();
     await purgeLegacyRefreshToken();
     setUser(null);
-    setTokenState(null);
+    setAccessToken(null);
     setSessionLimitReached(false);
   }, []);
 
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       log.warn('Logout triggered by failed token refresh (401)');
       void purgeLegacyRefreshToken();
       setUser(null);
-      setTokenState(null);
+      setAccessToken(null);
     });
   }, []);
 
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handler = () => {
       log.warn('Session expired (renewal cap reached) - user must re-login');
       setUser(null);
-      setTokenState(null);
+      setAccessToken(null);
       setSessionExpired(true);
     };
     window.addEventListener('windom-session-expired', handler);
@@ -88,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const handler = () => {
       log.warn('Session renewal cap reached - user must sign in again');
       setUser(null);
-      setTokenState(null);
+      setAccessToken(null);
       setSessionLimitReached(true);
     };
     window.addEventListener('windom-session-limit', handler);
@@ -119,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
         if (token) {
-          setTokenState(token);
+          setAccessToken(token);
           try {
             const me = await Promise.race([
               apiGet<User>('/me'),
@@ -146,8 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Signed in with a token from any route (password, Google, a verified email): store it and load the user. */
   const loginWithToken = useCallback(async (accessToken: string) => {
-    await setAccessToken(accessToken);
-    setTokenState(accessToken);
+    await storeAccessToken(accessToken);
+    setAccessToken(accessToken);
     const me = await apiGet<User>('/me');
     setUser(me);
     setSessionExpired(false);

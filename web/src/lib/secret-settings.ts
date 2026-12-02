@@ -50,6 +50,13 @@ export function stripSecrets<T extends object>(record: T): T {
   return Object.fromEntries(Object.entries(record).map(([k, v]) => [k, stripSectionSecrets(k, v)])) as T;
 }
 
+/** Puts one secret field into a store, creating its section as needed. */
+export function setSecret(store: SecretsStore, section: string, field: string, value: string): void {
+  const fields = store[section] ?? {};
+  fields[field] = value;
+  store[section] = fields;
+}
+
 /** The secret fields present (as non-empty-or-empty strings) in a settings-shaped record. */
 export function extractSecrets(record: Record<string, unknown>): SecretsStore {
   const out: SecretsStore = {};
@@ -57,7 +64,7 @@ export function extractSecrets(record: Record<string, unknown>): SecretsStore {
     const value = record[section];
     if (!isObject(value)) continue;
     for (const f of fields) {
-      if (typeof value[f] === 'string') (out[section] ??= {})[f] = value[f] as string;
+      if (typeof value[f] === 'string') setSecret(out, section, f, value[f] as string);
     }
   }
   return out;
@@ -106,7 +113,7 @@ export async function migrateSecretsFromSync(syncRaw: Record<string, unknown>): 
   const toSave: SecretsStore = {};
   for (const [section, fields] of Object.entries(found)) {
     for (const [f, v] of Object.entries(fields)) {
-      if (v !== '' && !local[section]?.[f]) (toSave[section] ??= {})[f] = v;
+      if (v !== '' && !local[section]?.[f]) setSecret(toSave, section, f, v);
     }
   }
   if (!(await saveSecrets(toSave))) {

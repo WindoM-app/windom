@@ -12,7 +12,7 @@ function formatFrom(from: string): string {
 function formatDate(dateStr: string): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
   const sameDay =
     d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
@@ -40,9 +40,7 @@ export function GmailWidget() {
 
       {error && <div className="gmail-widget-error">{error}</div>}
 
-      {summary && summary.messages.length === 0 && !error && (
-        <div className="gmail-widget-empty">No unread messages</div>
-      )}
+      {summary?.messages.length === 0 && !error && <div className="gmail-widget-empty">No unread messages</div>}
 
       {summary && summary.messages.length > 0 && (
         <div className="gmail-message-list">

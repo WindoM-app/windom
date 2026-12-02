@@ -14,6 +14,7 @@ import {
   loadSecrets,
   migrateSecretsFromSync,
   saveSecrets,
+  setSecret,
   stripSecrets,
 } from './secret-settings';
 import { markDirty } from './settings-sync';
@@ -58,7 +59,7 @@ async function effectiveSecrets(syncRaw: Record<string, unknown>): Promise<Secre
   for (const src of [extractSecrets(syncRaw), await loadSecrets()]) {
     for (const [section, fields] of Object.entries(src)) {
       for (const [f, v] of Object.entries(fields)) {
-        if (v !== '' || out[section]?.[f] === undefined) (out[section] ??= {})[f] = v;
+        if (v !== '' || out[section]?.[f] === undefined) setSecret(out, section, f, v);
       }
     }
   }

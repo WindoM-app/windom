@@ -84,6 +84,29 @@ const COMMAND_CONFIG: Record<PlaybackCommand, { method: 'PUT' | 'POST'; endpoint
   previous: { method: 'POST', endpoint: '/me/player/previous' },
 };
 
+/** The request that carries out `command` on a device. */
+function commandRequest(
+  command: PlaybackCommand,
+  deviceId: string,
+  isActive: boolean,
+  contextUri: string | undefined,
+): [path: string, init: RequestInit] {
+  const device = encodeURIComponent(deviceId);
+  // Starting something new: play it on that device, active or not.
+  if (contextUri) {
+    return [
+      `/me/player/play?device_id=${device}`,
+      { method: 'PUT', body: JSON.stringify({ context_uri: contextUri }) },
+    ];
+  }
+  // An idle device has nothing to resume; transferring playback to it does.
+  if (command === 'play' && !isActive) {
+    return ['/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: true }) }];
+  }
+  const { method, endpoint } = COMMAND_CONFIG[command];
+  return [`${endpoint}?device_id=${device}`, { method }];
+}
+
 function normalizeTrack(item: RawSpotifyTrack): SpotifyTrack {
   return {
     name: item.name,
@@ -289,21 +312,8 @@ export async function sendPlaybackCommand(
   if (!device.ok) return device;
   const { id, isActive } = device.data;
 
-  // An idle device has nothing to resume; transferring playback to it does.
-  const { method, endpoint } = COMMAND_CONFIG[command];
   const contextUri = command === 'play' ? options.contextUri : undefined;
-  const res = contextUri
-    ? // Starting something new: play it on that device, active or not.
-      await spotifyFetch(token, `/me/player/play?device_id=${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ context_uri: contextUri }),
-      })
-    : command === 'play' && !isActive
-      ? await spotifyFetch(token, '/me/player', {
-          method: 'PUT',
-          body: JSON.stringify({ device_ids: [id], play: true }),
-        })
-      : await spotifyFetch(token, `${endpoint}?device_id=${encodeURIComponent(id)}`, { method });
+  const res = await spotifyFetch(token, ...commandRequest(command, id, isActive, contextUri));
   if (!res) return { ok: false, error: 'API_ERROR' };
 
   if (!res.ok) {
@@ -346,7 +356,7 @@ interface LikedSummary {
 
 const LIBRARY_PAGE_SIZE = 24;
 
-type Images = Array<{ url: string }> | null | undefined;
+type Images = Array<{ url: string }> | null;
 
 interface RawPlaylist {
   id: string;

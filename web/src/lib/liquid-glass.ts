@@ -287,8 +287,8 @@ export class Spring {
 
   constructor(
     initial: number,
-    private stiffness = 170,
-    private damping = 26,
+    private readonly stiffness = 170,
+    private readonly damping = 26,
   ) {
     this.value = initial;
     this.target = initial;

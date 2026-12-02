@@ -301,6 +301,10 @@ function GuideSectionItem({
  * button, and the button says whether the panel is open. A click outside
  * closes it too (light dismiss), without moving focus.
  */
+function openFullGuide(): void {
+  window.open(GUIDE_URL, '_blank', 'noopener,noreferrer');
+}
+
 export function GuidePanel(): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -335,10 +339,6 @@ export function GuidePanel(): React.ReactElement {
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [isOpen, close, closeAndReturnFocus]);
-
-  function openFullGuide(): void {
-    window.open(GUIDE_URL, '_blank', 'noopener,noreferrer');
-  }
 
   function openSettings(): void {
     document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.TOGGLE));
@@ -376,7 +376,7 @@ export function GuidePanel(): React.ReactElement {
                   <button className="guide-inline-link" onClick={openSettings}>
                     gear icon
                   </button>
-                  , bottom-left.
+                  {', bottom-left.'}
                 </div>
               </div>
               <button className="guide-panel-close" onClick={closeAndReturnFocus} aria-label="Close guide">

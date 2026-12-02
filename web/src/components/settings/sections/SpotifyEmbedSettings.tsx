@@ -2,13 +2,14 @@ import { useSpotifyEmbedItem } from '../../../hooks/useSpotifyEmbed';
 import { SETTINGS_EVENT, SPOTIFY_EVENT } from '../../../lib/settings-events';
 
 /** Music that works for everyone: the built-in library, in Spotify's own player. */
+/** Close Settings and open the music library, where a pick replaces this one. */
+function browse() {
+  document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.CLOSE));
+  document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY));
+}
+
 export function SpotifyEmbedSettings() {
   const { item, remove } = useSpotifyEmbedItem();
-
-  function browse() {
-    document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.CLOSE));
-    document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY));
-  }
 
   return (
     <div className="settings-group">

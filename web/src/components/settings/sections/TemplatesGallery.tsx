@@ -88,7 +88,7 @@ export function TemplatesGallery() {
     setStatus(`Applied ${template.name}`);
   }
 
-  function save(event: React.FormEvent) {
+  function save(event: React.SubmitEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || saved.length >= MAX_SAVED_TEMPLATES) return;

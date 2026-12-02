@@ -23,7 +23,7 @@ const MY_SHELVES: Array<{ id: MyShelf; label: string }> = [
  */
 function exitTimeout(dialog: HTMLDialogElement): number {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ms = parseFloat(getComputedStyle(dialog).getPropertyValue(reduced ? '--dur-fade' : '--dur-lg-out'));
+  const ms = Number.parseFloat(getComputedStyle(dialog).getPropertyValue(reduced ? '--dur-fade' : '--dur-lg-out'));
   return (Number.isFinite(ms) ? ms : reduced ? 150 : 240) + 100;
 }
 

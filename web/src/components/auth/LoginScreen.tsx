@@ -51,7 +51,7 @@ export function LoginScreen({ onSuccess }: Props) {
     setForgotSent(false);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent) {
     e.preventDefault();
     setError('');
 

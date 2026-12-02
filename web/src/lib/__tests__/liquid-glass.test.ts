@@ -122,7 +122,7 @@ describe('displacement field', () => {
   });
 
   it('fills the full raster', () => {
-    expect(field.data.length).toBe(field.width * field.height * 4);
+    expect(field.data).toHaveLength(field.width * field.height * 4);
   });
 });
 

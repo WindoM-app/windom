@@ -61,6 +61,12 @@ export function requestLogSerializer(req: { id: string; method: string; url: str
  *
  * Accepts optional overrides so tests can disable the logger and rate limiter.
  */
+/** What an error response says: everything in development, a generic line in production. */
+function clientMessage(detail: string, isClientError: boolean): string {
+  if (!config.isProd) return detail;
+  return isClientError ? 'Invalid request' : 'An unexpected error occurred';
+}
+
 export async function buildApp({ skipRateLimit, ...overrides }: BuildAppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -215,7 +221,7 @@ export async function buildApp({ skipRateLimit, ...overrides }: BuildAppOptions 
     void reply.status(statusCode).send({
       statusCode,
       error: isClientError ? error.name : 'Internal Server Error',
-      message: !config.isProd ? error.message : isClientError ? 'Invalid request' : 'An unexpected error occurred',
+      message: clientMessage(error.message, isClientError),
     });
   });
 

@@ -111,7 +111,7 @@ export function FinanceSettings() {
           <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
             CoinGecko
           </a>
-          .
+          {'.'}
         </p>
         <div className="finance-crypto-grid">
           {POPULAR_CRYPTO.map((coin) => {

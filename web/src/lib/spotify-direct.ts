@@ -90,7 +90,7 @@ function failureForStatus(status: number): SpotifyFailure {
 
 const PAGE_SIZE = 24;
 
-type Images = Array<{ url: string }> | null | undefined;
+type Images = Array<{ url: string }> | null;
 
 interface RawPlaylist {
   id: string;
