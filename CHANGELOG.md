@@ -11,11 +11,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Server: read-only routes for your own Spotify music, for the library's
-  coming "Your music" view: your playlists and saved albums (24 a page) and
-  Liked Songs, plus playing a playlist, album or Liked Songs on your device.
-  Spotify sign-ins now also ask to read your playlists and saved music;
-  nothing read is stored.
+- **Your music** in the music library: signed in to Spotify, switch from
+  Browse to Your music to see your Liked Songs, your playlists and your saved
+  albums in the same layout, and play them - inside WindoM when that is on,
+  otherwise on the Spotify device you are using (Premium). Spotify sign-ins
+  now also ask to read your playlists and saved music; nothing read is
+  stored. An existing sign-in is asked to reconnect once.
 
 ### Added
 

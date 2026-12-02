@@ -8,6 +8,10 @@ const { saveEmbedItem, removeEmbedItem, playInWindom, access, lookUp } = vi.hois
   access: { source: null as null | 'device', player: false },
   lookUp: vi.fn(),
 }));
+const { client } = vi.hoisted(() => ({
+  client: { fetchLiked: vi.fn(), fetchMyShelf: vi.fn(), playContext: vi.fn() },
+}));
+vi.mock('../../../lib/spotify-source', () => ({ deviceSpotify: client, spotifyFor: () => client }));
 vi.mock('../../../lib/spotify-embed', () => ({ saveEmbedItem, removeEmbedItem }));
 vi.mock('../../../lib/spotify-player', () => ({ playInWindom }));
 vi.mock('../../../lib/spotify-playlist-info', () => ({ lookUpPlaylist: lookUp }));
@@ -183,5 +187,86 @@ describe('music library', () => {
       });
       expect(onClose).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('your music', () => {
+  const item = (n: number) => ({
+    id: `p${n}`,
+    uri: `spotify:playlist:p${n}`,
+    name: `Mine ${n}`,
+    image: null,
+    by: 'Me',
+    tracks: n,
+  });
+
+  beforeEach(() => {
+    access.source = 'device';
+    client.fetchLiked.mockResolvedValue({
+      ok: true,
+      data: { uri: 'spotify:user:me:collection', total: 42, image: null },
+    });
+    client.fetchMyShelf.mockImplementation(async (shelf: string, offset: number) =>
+      shelf === 'playlists'
+        ? { ok: true, data: { items: [item(offset + 1)], next: offset === 0 ? 1 : null, total: 2 } }
+        : { ok: true, data: { items: [], next: null, total: 0 } },
+    );
+    client.playContext.mockResolvedValue({ ok: true, data: null });
+  });
+
+  it('is not offered without a Spotify sign-in', async () => {
+    access.source = null;
+    await open();
+    expect(screen.queryByRole('button', { name: 'Your music' })).toBeNull();
+  });
+
+  it('shows Liked Songs, your playlists a page at a time, and saved albums', async () => {
+    await open();
+    expect(client.fetchMyShelf).not.toHaveBeenCalled();
+    await click('Your music');
+    expect(screen.getByRole('button', { name: /Liked Songs.*42 songs/ })).toBeTruthy();
+
+    await click('Your playlists');
+    expect(screen.getByRole('button', { name: /Mine 1/ })).toBeTruthy();
+    await click(/Show more/);
+    expect(screen.getByRole('button', { name: /Mine 2/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
+
+    await click('Saved albums');
+    expect(screen.getByText('No saved albums yet.')).toBeTruthy();
+  });
+
+  it('plays on the device in use when playback inside WindoM is off', async () => {
+    await open();
+    await click('Your music');
+    await click(/42 songs/);
+    expect(client.playContext).toHaveBeenCalledWith('spotify:user:me:collection');
+    expect(playInWindom).not.toHaveBeenCalled();
+  });
+
+  it('plays inside WindoM when that is on', async () => {
+    access.player = true;
+    await open();
+    await click('Your music');
+    await click(/42 songs/);
+    expect(playInWindom).toHaveBeenCalledWith(client, 'spotify:user:me:collection');
+    expect(removeEmbedItem).toHaveBeenCalled();
+  });
+
+  it('says why it could not play', async () => {
+    client.playContext.mockResolvedValue({ ok: false, failure: 'NO_DEVICE' });
+    await open();
+    await click('Your music');
+    await click(/42 songs/);
+    expect(screen.getByRole('alert').textContent).toContain('Open Spotify on a device');
+  });
+
+  it('asks for a reconnect when the sign-in predates the library scopes', async () => {
+    client.fetchLiked.mockResolvedValue({ ok: false, failure: 'SCOPE_MISSING' });
+    client.fetchMyShelf.mockResolvedValue({ ok: false, failure: 'SCOPE_MISSING' });
+    await open();
+    await click('Your music');
+    expect(screen.getByText(/Reconnect Spotify once/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reconnect Spotify' })).toBeTruthy();
   });
 });

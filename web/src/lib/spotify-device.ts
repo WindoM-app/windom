@@ -15,6 +15,10 @@ export const SPOTIFY_DEVICE_SCOPES = [
   'user-read-playback-state',
   'user-modify-playback-state',
   'user-top-read',
+  // Your music in the library: read only, nothing is stored.
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'user-library-read',
 ].join(' ');
 /**
  * Asked for only when the user turns on playback inside WindoM. Spotify's player
