@@ -9,6 +9,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-02
+
+The dashboard grid: arrange widgets, real templates, sidebar sections on the
+grid, and a new quick-links dock. No new permissions. The server accepts the
+new `layout.pinned` and `templates` settings; it deploys before the extension.
+
 ### Added
 
 - Arrange your widgets: Settings → Templates → Arrange widgets. Drag a widget
