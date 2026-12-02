@@ -145,3 +145,88 @@ describe('fetchTopTracks', () => {
     expect(result).toMatchObject({ ok: true, data: [{ name: 'Song' }] });
   });
 });
+
+describe('your music', () => {
+  it('reads a page of playlists, either track-count field, and where the next page starts', async () => {
+    replies(
+      json(200, {
+        offset: 0,
+        total: 30,
+        next: 'https://api.spotify.com/v1/me/playlists?offset=24',
+        items: [
+          {
+            id: 'a',
+            uri: 'spotify:playlist:a',
+            name: 'Old',
+            images: [{ url: 'x' }],
+            owner: { display_name: 'Me' },
+            tracks: { total: 5 },
+          },
+          { id: 'b', uri: 'spotify:playlist:b', name: 'New', images: null, items: { total: 7 } },
+          null,
+        ],
+      }),
+    );
+    expect(await client.fetchMyShelf('playlists', 0)).toEqual({
+      ok: true,
+      data: {
+        total: 30,
+        next: 3,
+        items: [
+          { id: 'a', uri: 'spotify:playlist:a', name: 'Old', image: 'x', by: 'Me', tracks: 5 },
+          { id: 'b', uri: 'spotify:playlist:b', name: 'New', image: null, by: '', tracks: 7 },
+        ],
+      },
+    });
+    expect(calls()).toEqual(['GET /me/playlists?limit=24&offset=0']);
+  });
+
+  it('reads saved albums, and stops at the last page', async () => {
+    replies(
+      json(200, {
+        offset: 24,
+        total: 25,
+        next: null,
+        items: [
+          {
+            album: {
+              id: 'c',
+              uri: 'spotify:album:c',
+              name: 'LP',
+              artists: [{ name: 'A' }, { name: 'B' }],
+              total_tracks: 9,
+            },
+          },
+        ],
+      }),
+    );
+    const result = await client.fetchMyShelf('albums', 24);
+    expect(result.ok && result.data).toEqual({
+      total: 25,
+      next: null,
+      items: [{ id: 'c', uri: 'spotify:album:c', name: 'LP', image: null, by: 'A, B', tracks: 9 }],
+    });
+  });
+
+  it('tells a missing scope from any other refusal', async () => {
+    replies(json(403, { error: { status: 403, message: 'Insufficient client scope' } }));
+    expect(await client.fetchMyShelf('playlists')).toEqual({ ok: false, failure: 'SCOPE_MISSING' });
+    replies(json(403, { error: { status: 403, message: 'Forbidden' } }));
+    expect(await client.fetchMyShelf('albums')).toEqual({ ok: false, failure: 'FORBIDDEN' });
+  });
+
+  it('names Liked Songs by the user id', async () => {
+    replies(json(200, { total: 42, items: [{ track: rawTrack }] }), json(200, { id: 'listener9' }));
+    expect(await client.fetchLiked()).toEqual({
+      ok: true,
+      data: { uri: 'spotify:user:listener9:collection', total: 42, image: 'https://img/art' },
+    });
+  });
+
+  it('plays a context on the device in use', async () => {
+    replies(json(200, { device: { id: 'd1', is_active: true } }), empty());
+    expect(await client.playContext('spotify:album:c')).toEqual({ ok: true, data: null });
+    expect(calls()).toEqual(['GET /me/player', 'PUT /me/player/play?device_id=d1']);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({ context_uri: 'spotify:album:c' });
+  });
+});

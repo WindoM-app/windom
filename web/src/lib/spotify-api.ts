@@ -21,6 +21,34 @@ export interface NowPlaying {
 
 export type PlaybackAction = 'play' | 'pause' | 'next' | 'previous';
 
+/** A playlist or album from the user's own library. */
+export interface LibraryItem {
+  id: string;
+  /** What plays it: spotify:playlist:… or spotify:album:… */
+  uri: string;
+  name: string;
+  image: string | null;
+  /** Playlist owner, or the album's artists. */
+  by: string;
+  tracks: number | null;
+}
+
+export interface LibraryPage {
+  items: LibraryItem[];
+  /** Offset of the next page; null at the end. */
+  next: number | null;
+  total: number;
+}
+
+export interface LikedSummary {
+  /** spotify:user:<id>:collection */
+  uri: string;
+  total: number;
+  image: string | null;
+}
+
+export type LibraryShelf = 'playlists' | 'albums';
+
 /**
  * `short` fits the dock; `long` is the tooltip. SESSION is our own sign-in,
  * RECONNECT_REQUIRED is Spotify's.
@@ -43,6 +71,10 @@ export const SPOTIFY_FAILURES = {
   NETWORK: { short: 'Offline', long: 'Could not connect. Check your connection.' },
   PLAYER_UNAVAILABLE: { short: 'Player did not start', long: 'WindoM could not start its Spotify player. Try again.' },
   API_ERROR: { short: 'Spotify error', long: 'Spotify did not answer. Try again.' },
+  SCOPE_MISSING: {
+    short: 'Reconnect Spotify',
+    long: 'Reconnect Spotify once so WindoM can show your playlists and saved music.',
+  },
 } as const;
 
 export type SpotifyFailure = keyof typeof SPOTIFY_FAILURES;
@@ -101,6 +133,31 @@ export async function fetchTopTracks(limit = 10): Promise<SpotifyResult<SpotifyT
   } catch {
     return { ok: false, failure: 'API_ERROR' };
   }
+}
+
+async function readJson<T>(result: SpotifyResult<Response>): Promise<SpotifyResult<T>> {
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: (await result.data.json()) as T };
+  } catch {
+    return { ok: false, failure: 'API_ERROR' };
+  }
+}
+
+export function fetchMyShelf(shelf: LibraryShelf, offset = 0): Promise<SpotifyResult<LibraryPage>> {
+  return request(`/spotify/my/${shelf}?offset=${Math.max(0, Math.trunc(offset))}`).then((r) =>
+    readJson<LibraryPage>(r),
+  );
+}
+
+export function fetchLiked(): Promise<SpotifyResult<LikedSummary>> {
+  return request('/spotify/my/liked').then((r) => readJson<LikedSummary>(r));
+}
+
+/** Start a playlist, album or Liked Songs on the device in use. */
+export async function playContext(contextUri: string): Promise<SpotifyResult<null>> {
+  const result = await request('/spotify/play', { method: 'POST', body: JSON.stringify({ contextUri }) });
+  return result.ok ? { ok: true, data: null } : result;
 }
 
 /** Spotify's web player registers the browser as a device once it has loaded. */

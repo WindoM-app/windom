@@ -3,7 +3,17 @@
  * `spotify-api.ts`, which goes through the WindoM server; the device and command
  * handling follows the server's `spotify.service.ts`.
  */
-import type { NowPlaying, PlaybackAction, SpotifyFailure, SpotifyResult, SpotifyTrack } from './spotify-api';
+import type {
+  LibraryItem,
+  LibraryPage,
+  LibraryShelf,
+  LikedSummary,
+  NowPlaying,
+  PlaybackAction,
+  SpotifyFailure,
+  SpotifyResult,
+  SpotifyTrack,
+} from './spotify-api';
 import type { SpotifyTokenSource } from './spotify-token';
 
 const API = 'https://api.spotify.com/v1';
@@ -78,6 +88,63 @@ function failureForStatus(status: number): SpotifyFailure {
   return 'API_ERROR';
 }
 
+const PAGE_SIZE = 24;
+
+type Images = Array<{ url: string }> | null | undefined;
+
+interface RawPlaylist {
+  id: string;
+  uri: string;
+  name: string;
+  images?: Images;
+  owner?: { display_name?: string | null };
+  // Renamed by Spotify in 2026 (`tracks` -> `items`); read either.
+  tracks?: { total?: number };
+  items?: { total?: number };
+}
+
+interface RawAlbum {
+  id: string;
+  uri: string;
+  name: string;
+  images?: Images;
+  artists?: Array<{ name: string }>;
+  total_tracks?: number;
+}
+
+interface RawPage<T> {
+  items?: T[];
+  total?: number;
+  offset?: number;
+  next?: string | null;
+}
+
+const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
+  p?.id
+    ? {
+        id: p.id,
+        uri: p.uri,
+        name: p.name,
+        image: p.images?.[0]?.url ?? null,
+        by: p.owner?.display_name ?? '',
+        tracks: p.items?.total ?? p.tracks?.total ?? null,
+      }
+    : null;
+
+const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | null => {
+  const a = entry?.album;
+  return a?.id
+    ? {
+        id: a.id,
+        uri: a.uri,
+        name: a.name,
+        image: a.images?.[0]?.url ?? null,
+        by: (a.artists ?? []).map((x) => x.name).join(', '),
+        tracks: a.total_tracks ?? null,
+      }
+    : null;
+};
+
 export function createSpotifyClient(tokens: SpotifyTokenSource) {
   /** One request, retried once with a renewed token when Spotify answers 401. */
   async function call(path: string, init: RequestInit = {}): Promise<SpotifyResult<Response>> {
@@ -150,6 +217,20 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
     return fail(/restriction/i.test(detail) ? 'RESTRICTED' : 'FORBIDDEN');
   }
 
+  /** A library read: JSON on success, SCOPE_MISSING for a token without the library scopes. */
+  async function readLibrary<T>(path: string): Promise<SpotifyResult<T>> {
+    const result = await call(path);
+    if (!result.ok) return result;
+    const res = result.data;
+    if (!res.ok) {
+      if (res.status !== 403) return fail(failureForStatus(res.status));
+      const body = await read<{ error?: { message?: string } }>(res);
+      return fail(/scope/i.test(body?.error?.message ?? '') ? 'SCOPE_MISSING' : 'FORBIDDEN');
+    }
+    const body = await read<T>(res);
+    return body ? { ok: true, data: body } : fail('API_ERROR');
+  }
+
   /** For commands whose only answer is whether they were taken. */
   async function command(path: string, body: unknown): Promise<SpotifyResult<null>> {
     const result = await call(path, { method: 'PUT', body: JSON.stringify(body) });
@@ -205,6 +286,48 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
       if (res.status === 403) return explainForbidden(action, res);
       // 404 is Spotify's "no active device": it vanished between lookup and command.
       return fail(res.status === 404 ? 'NO_DEVICE' : failureForStatus(res.status));
+    },
+
+    /**
+     * One page of the user's playlists or saved albums. A connection made
+     * before the library scopes gets 403 "Insufficient client scope".
+     */
+    async fetchMyShelf(shelf: LibraryShelf, offset = 0): Promise<SpotifyResult<LibraryPage>> {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(Math.max(0, Math.trunc(offset))) });
+      const path = shelf === 'playlists' ? '/me/playlists' : '/me/albums';
+      const body = await readLibrary<RawPage<never>>(`${path}?${params}`);
+      if (!body.ok) return body;
+      const raw = body.data;
+      const map = shelf === 'playlists' ? fromPlaylist : fromAlbum;
+      const items = (raw.items ?? []).map((i) => map(i)).filter((i): i is LibraryItem => i !== null);
+      const total = raw.total ?? items.length;
+      const end = (raw.offset ?? 0) + (raw.items?.length ?? 0);
+      return { ok: true, data: { items, total, next: raw.next && end < total ? end : null } };
+    },
+
+    async fetchLiked(): Promise<SpotifyResult<LikedSummary>> {
+      const liked = await readLibrary<{ total?: number; items?: Array<{ track?: RawTrack | null }> }>(
+        '/me/tracks?limit=1',
+      );
+      if (!liked.ok) return liked;
+      const me = await readLibrary<{ id?: string }>('/me');
+      if (!me.ok) return me;
+      if (!me.data.id) return fail('API_ERROR');
+      return {
+        ok: true,
+        data: {
+          uri: `spotify:user:${me.data.id}:collection`,
+          total: liked.data.total ?? 0,
+          image: liked.data.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
+        },
+      };
+    },
+
+    /** Start a playlist, album or Liked Songs on the device in use. */
+    async playContext(contextUri: string): Promise<SpotifyResult<null>> {
+      const device = await resolveDevice();
+      if (!device.ok) return device;
+      return command(`/me/player/play?device_id=${encodeURIComponent(device.data.id)}`, { context_uri: contextUri });
     },
 
     async fetchTopTracks(limit = 10): Promise<SpotifyResult<SpotifyTrack[]>> {
