@@ -1,15 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { apiFetch, apiGet } from '../../../lib/api';
 import { localStore } from '../../../lib/chrome-storage';
-import {
-  absoluteFormat,
-  formatRelative,
-  orderSessions,
-  plural,
-  summarise,
-  type Session,
-} from '../../../utils/sessions';
+import { useSessions } from '../../../hooks/useSessions';
+import { absoluteFormat, formatRelative, summarise, type Session } from '../../../utils/sessions';
 
 /** Rows shown before "Show all". */
 const VISIBLE_ROWS = 5;
@@ -34,22 +27,11 @@ function When({ iso }: { iso: string }) {
   );
 }
 
-// ── Component ────────────────────────────────────────────────────────────────
-
-export function ActiveSessions() {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [reload, setReload] = useState(0);
-  const [pending, setPending] = useState<string | null>(null);
+/** Expanded/collapsed is a per-viewer convenience, remembered on this device; a click before it loads wins. */
+function useRememberedExpanded(): [boolean, () => void] {
   const [expanded, setExpanded] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const busy = useRef(false);
   const toggled = useRef(false);
-  const regionId = useId();
 
-  // Expanded/collapsed is a per-viewer convenience; a click before it loads wins.
   useEffect(() => {
     let active = true;
     void localStore.get<boolean>(EXPANDED_KEY, false).then((value) => {
@@ -60,94 +42,67 @@ export function ActiveSessions() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    void (async () => {
-      try {
-        const data = await apiGet<{ sessions: Session[] }>('/me/sessions');
-        if (active) setSessions(orderSessions(data.sessions));
-      } catch {
-        if (active) setError('Could not load sessions. Please try again.');
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [reload]);
-
-  function toggle() {
+  const toggle = () => {
     toggled.current = true;
     const next = !expanded;
     setExpanded(next);
     void localStore.set(EXPANDED_KEY, next);
-  }
+  };
+  return [expanded, toggle];
+}
 
-  function refresh() {
-    setNotice('');
-    setReload((value) => value + 1);
-  }
+interface RowProps {
+  session: Session;
+  pending: string | null;
+  onRevoke: (session: Session) => void;
+}
 
-  async function revoke(session: Session) {
-    if (busy.current) return;
-    const label = session.device ?? 'Unknown device';
-    if (!window.confirm(`Sign out ${label}? It may keep access for up to 15 minutes.`)) return;
-    busy.current = true;
-    setPending(session.id);
-    setError('');
-    setNotice('');
-    try {
-      const response = await apiFetch(`/me/sessions/${encodeURIComponent(session.id)}`, { method: 'DELETE' });
-      if (response.status === 404) {
-        setError('This session has changed or ended. Refresh the list before trying again.');
-      } else if (!response.ok) {
-        setError('Could not revoke this session. Please try again.');
-      } else {
-        setSessions((current) => current.filter((item) => item.id !== session.id));
-        setNotice(`Signed out ${label}.`);
-      }
-    } catch {
-      setError('Could not revoke this session. Check your connection and try again.');
-    } finally {
-      busy.current = false;
-      setPending(null);
-    }
-  }
+function SessionRow({ session, pending, onRevoke }: RowProps) {
+  return (
+    <tr className={session.current ? 'is-current' : undefined}>
+      <th scope="row" className="sessions-device">
+        {session.device ? (
+          <span translate="no">{session.device}</span>
+        ) : (
+          <span className="sessions-unknown">Unknown device</span>
+        )}
+        {session.current && <span className="sessions-badge">This device</span>}
+        {/* Narrow panel: Expires folds under the device instead of scrolling sideways.
+            Exactly one of this and the Expires column is displayed (CSS). */}
+        <span className="sessions-sub">
+          Expires <When iso={session.expiresAt} />
+        </span>
+      </th>
+      <td className="sessions-num">
+        <When iso={session.lastUsedAt} />
+      </td>
+      <td className="sessions-num sessions-col-expires">
+        <When iso={session.expiresAt} />
+      </td>
+      <td className="sessions-action">
+        {!session.current && (
+          <button
+            type="button"
+            className="sessions-revoke-btn"
+            disabled={pending !== null}
+            aria-label={`Revoke ${session.device ?? 'unknown device'} session, last renewed ${formatRelative(Date.parse(session.lastUsedAt))}`}
+            onClick={() => onRevoke(session)}
+          >
+            {pending === session.id ? 'Revoking…' : 'Revoke'}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
 
-  async function revokeOthers() {
-    if (busy.current) return;
-    const others = sessions.filter((session) => !session.current).length;
-    if (
-      !window.confirm(
-        `Sign out ${plural(others, 'other session', 'other sessions')}? They may keep access for up to 15 minutes.`,
-      )
-    )
-      return;
-    busy.current = true;
-    setPending('others');
-    setError('');
-    setNotice('');
-    try {
-      const response = await apiFetch('/me/sessions?others=true', { method: 'DELETE' });
-      if (response.status === 409) {
-        setError('This device’s session could not be identified. Sign out and back in, then try again.');
-      } else if (!response.ok) {
-        setError('Could not sign out the other sessions. Please try again.');
-      } else {
-        const { revoked } = (await response.json()) as { revoked: number };
-        setSessions((current) => current.filter((session) => session.current));
-        setNotice(`Signed out ${plural(revoked, 'other session', 'other sessions')}.`);
-      }
-    } catch {
-      setError('Could not sign out the other sessions. Check your connection and try again.');
-    } finally {
-      busy.current = false;
-      setPending(null);
-    }
-  }
+// ── Component ────────────────────────────────────────────────────────────────
+
+export function ActiveSessions() {
+  const { sessions, loading, error, notice, pending, refresh, revoke, revokeOthers } = useSessions();
+  const [expanded, toggle] = useRememberedExpanded();
+  const [showAll, setShowAll] = useState(false);
+  const regionId = useId();
 
   const hasCurrent = sessions.some((session) => session.current);
   const othersCount = hasCurrent ? sessions.length - 1 : 0;
@@ -208,40 +163,7 @@ export function ActiveSessions() {
             </thead>
             <tbody>
               {visible.map((session) => (
-                <tr key={session.id} className={session.current ? 'is-current' : undefined}>
-                  <th scope="row" className="sessions-device">
-                    {session.device ? (
-                      <span translate="no">{session.device}</span>
-                    ) : (
-                      <span className="sessions-unknown">Unknown device</span>
-                    )}
-                    {session.current && <span className="sessions-badge">This device</span>}
-                    {/* Narrow panel: Expires folds under the device instead of scrolling sideways.
-                        Exactly one of this and the Expires column is displayed (CSS). */}
-                    <span className="sessions-sub">
-                      Expires <When iso={session.expiresAt} />
-                    </span>
-                  </th>
-                  <td className="sessions-num">
-                    <When iso={session.lastUsedAt} />
-                  </td>
-                  <td className="sessions-num sessions-col-expires">
-                    <When iso={session.expiresAt} />
-                  </td>
-                  <td className="sessions-action">
-                    {!session.current && (
-                      <button
-                        type="button"
-                        className="sessions-revoke-btn"
-                        disabled={pending !== null}
-                        aria-label={`Revoke ${session.device ?? 'unknown device'} session, last renewed ${formatRelative(Date.parse(session.lastUsedAt))}`}
-                        onClick={() => void revoke(session)}
-                      >
-                        {pending === session.id ? 'Revoking…' : 'Revoke'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                <SessionRow key={session.id} session={session} pending={pending} onRevoke={(it) => void revoke(it)} />
               ))}
             </tbody>
           </table>
