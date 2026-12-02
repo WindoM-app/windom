@@ -103,17 +103,24 @@ describe('what is playing', () => {
     expect(screen.getByText('Two · The Artist')).toBeTruthy();
   });
 
-  it('offers only the music library, and asks nothing, when Spotify is not connected', async () => {
+  it('offers the music library, labelled, and a way to connect, when Spotify is not connected', async () => {
     integrations.spotify.connected = false;
     const asked = vi.fn();
+    const connect = vi.fn();
     document.addEventListener('open-spotify-library', asked);
+    document.addEventListener(SETTINGS_EVENT.OPEN_SPOTIFY, connect);
     await mount();
 
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Browse music' }));
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    const library = screen.getByRole('button', { name: 'Browse music' });
+    expect(library.textContent).toBe('Music');
+    fireEvent.click(library);
     expect(asked).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Spotify' }));
+    expect(connect).toHaveBeenCalled();
     expect(apiFetch).not.toHaveBeenCalled();
     document.removeEventListener('open-spotify-library', asked);
+    document.removeEventListener(SETTINGS_EVENT.OPEN_SPOTIFY, connect);
   });
 
   it('refreshes stale state when the pointer reaches the player', async () => {

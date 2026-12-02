@@ -24,6 +24,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - The arranging toolbar sits in its own strip under the grid, so it no
   longer covers widgets, and its help is behind an info button. The Add a
   widget list is on dark glass.
+- **Empty states say what they are for**: without a location the weather pill reads "Set your city" without hovering, and signed out of Spotify the controls show "Music" beside the library button, with the Spotify logo as the way to connect.
 
 ### Added
 

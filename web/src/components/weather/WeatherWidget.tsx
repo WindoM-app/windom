@@ -35,18 +35,15 @@ export function WeatherWidget() {
   // browser for coordinates on load (#449). Opens Settings → Weather.
   if (state.status === 'placeholder' && state.needsLocation) {
     return (
+      // Always open: a lone pin said nothing about what it is for.
       <div
         ref={glassRef}
-        className={`weather-widget glass-dock text-shadow-sm${hovered ? ' weather-widget--open' : ''}`}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        className="weather-widget glass-dock text-shadow-sm weather-widget--open weather-widget--setup"
       >
         <button
           type="button"
           style={pillButton}
-          aria-label="Set weather location"
-          onFocus={() => setHovered(true)}
-          onBlur={() => setHovered(false)}
+          aria-label="Set your city for the weather"
           onClick={() => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_WEATHER))}
         >
           <span className="weather-circle">
