@@ -10,7 +10,8 @@ import { BackgroundSettings } from './sections/BackgroundSettings';
 import { WeatherSettings } from './sections/WeatherSettings';
 import { QuotesSettings } from './sections/QuotesSettings';
 import { LinksSettings } from './sections/LinksSettings';
-import { AppHub, type AppId } from './sections/AppHub';
+import { AppHub } from './sections/AppHub';
+import { APP_IDS, type AppId } from '../../lib/apps';
 import { AppCenterPanel } from './sections/AppCenterPanel';
 import { TemplatesGallery } from './sections/TemplatesGallery';
 import { AccountSettings } from './sections/AccountSettings';
@@ -61,12 +62,21 @@ export function SettingsPanel() {
       setOpenAppId('spotify');
       setIsOpen(true);
     };
+    const appHandler = (event: Event) => {
+      const app = (event as CustomEvent<unknown>).detail;
+      if (!APP_IDS.includes(app as AppId)) return;
+      setActiveTab('apps');
+      setOpenAppId(app as AppId);
+      setIsOpen(true);
+    };
+    document.addEventListener(SETTINGS_EVENT.OPEN_APP, appHandler);
     document.addEventListener(SETTINGS_EVENT.OPEN_SPOTIFY, spotifyHandler);
     document.addEventListener(SETTINGS_EVENT.TOGGLE, toggleHandler);
     document.addEventListener(SETTINGS_EVENT.CLOSE, closeHandler);
     document.addEventListener(SETTINGS_EVENT.OPEN_ACCOUNT, accountHandler);
     document.addEventListener(SETTINGS_EVENT.OPEN_WEATHER, weatherHandler);
     return () => {
+      document.removeEventListener(SETTINGS_EVENT.OPEN_APP, appHandler);
       document.removeEventListener(SETTINGS_EVENT.OPEN_SPOTIFY, spotifyHandler);
       document.removeEventListener(SETTINGS_EVENT.TOGGLE, toggleHandler);
       document.removeEventListener(SETTINGS_EVENT.CLOSE, closeHandler);

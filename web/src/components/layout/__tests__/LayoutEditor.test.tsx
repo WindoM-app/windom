@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultLayout, gridShape, layoutFor } from '../../../lib/dashboard-grid';
+import { defaultLayout, gridShape, layoutFor, type GridItem, type WidgetId } from '../../../lib/dashboard-grid';
+import type { HiddenReason } from '../../../lib/widget-visibility';
 
 // The widgets themselves are not under test here.
 vi.mock('../widget-content', () => ({
@@ -13,11 +14,34 @@ const { LayoutEditor } = await import('../LayoutEditor');
 const shape = gridShape(1280, 800);
 const layout = layoutFor(defaultLayout, shape);
 
-function setup() {
+function setup({
+  hidden = new Map(),
+  show = vi.fn(() => true),
+  remembered = vi.fn(() => undefined),
+}: {
+  hidden?: Map<WidgetId, HiddenReason>;
+  show?: (id: WidgetId, reason: HiddenReason) => boolean;
+  remembered?: (id: WidgetId) => GridItem | undefined;
+} = {}) {
   const onSave = vi.fn();
   const onDone = vi.fn();
-  render(<LayoutEditor shape={shape} layout={layout} width={1280} onSave={onSave} onDone={onDone} />);
-  return { onSave, onDone };
+  const hide = vi.fn();
+  const drawn = layout.filter((g) => !hidden.has(g.i));
+  render(
+    <LayoutEditor
+      shape={shape}
+      layout={drawn}
+      width={1280}
+      height={800}
+      onSave={onSave}
+      onDone={onDone}
+      hidden={hidden}
+      hide={hide}
+      show={show}
+      remembered={remembered}
+    />,
+  );
+  return { onSave, onDone, hide };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -31,7 +55,7 @@ describe('LayoutEditor', () => {
     expect(onSave).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0].items).toContainEqual({ i: 'quote', x: 9, y: 15, w: 16, h: 3 });
+    expect(onSave.mock.calls[0][0]).toContainEqual({ i: 'quote', x: 9, y: 15, w: 16, h: 3 });
   });
 
   it('refuses a move onto two widgets and says so', () => {
@@ -51,7 +75,7 @@ describe('LayoutEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDone).toHaveBeenCalled();
-    expect(onSave).toHaveBeenLastCalledWith({ items: defaultLayout.items, pinned: [] });
+    expect(onSave).toHaveBeenLastCalledWith(layout);
   });
 
   it('adds a sidebar section from the tray, focuses it, and removes it with Delete', () => {
@@ -63,17 +87,67 @@ describe('LayoutEditor', () => {
     expect(document.activeElement).toBe(tile);
     expect(screen.getByRole('status').textContent).toMatch(/^Tasks: column 25, row 4, 8 by 7\. Added$/);
     act(() => vi.advanceTimersByTime(1000));
-    expect(onSave.mock.lastCall?.[0].pinned).toEqual(['todo']);
+    expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'todo' }));
 
     fireEvent.keyDown(tile, { key: 'Delete' });
     expect(screen.queryByLabelText(/^Tasks:/)).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Tasks removed, back in the sidebar');
   });
 
-  it('does not remove core widgets', () => {
-    setup();
+  it('takes a core widget off the grid by switching it off; the clock stays', () => {
+    const { hide } = setup();
     fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'Delete' });
-    expect(screen.getByLabelText(/^Quote:/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Remove Quote' })).toBeNull();
+    expect(screen.queryByLabelText(/^Quote:/)).toBeNull();
+    expect(hide).toHaveBeenCalledWith('quote');
+    expect(screen.getByRole('status').textContent).toBe('Quote removed. Add a widget brings it back');
+
+    fireEvent.keyDown(screen.getByLabelText(/^Clock and greeting:/), { key: 'Delete' });
+    expect(screen.getByLabelText(/^Clock and greeting:/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove Clock and greeting' })).toBeNull();
+  });
+
+  it('lists hidden widgets with their reason, and puts one back where it was', () => {
+    const show = vi.fn(() => true);
+    const remembered = vi.fn(() => ({ i: 'quote' as const, x: 8, y: 15, w: 16, h: 3 }));
+    setup({ hidden: new Map([['quote', 'off']]), show, remembered });
+    expect(screen.queryByLabelText(/^Quote:/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a widget' }));
+    const item = screen.getByRole('button', { name: /^Quote\s*Turned off$/ });
+    fireEvent.click(item);
+    expect(show).toHaveBeenCalledWith('quote', 'off');
+    expect(screen.getByLabelText(/^Quote: column 9, row 16, 16 by 3/)).toBeTruthy();
+  });
+
+  it('leaves edit mode when a hidden widget needs setting up first', () => {
+    const show = vi.fn(() => false);
+    const { onDone } = setup({ hidden: new Map([['finance', 'setup']]), show });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a widget' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Finance\s*Set it up first$/ }));
+    expect(show).toHaveBeenCalledWith('finance', 'setup');
+    expect(onDone).toHaveBeenCalled();
+    expect(screen.queryByLabelText(/^Finance:/)).toBeNull();
+  });
+
+  it("sets where a widget's content sits", () => {
+    const { onSave } = setup();
+    const tile = screen.getByLabelText(/^Weather:/);
+    expect(tile.dataset.align).toBe('start');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Content centred' })[0]);
+    expect(screen.getByLabelText(/^Weather:/).dataset.align).toBe('center');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'weather', a: 'center' }));
+  });
+
+  it('centres a widget with C, into free cells only', () => {
+    setup();
+    const quote = () => screen.getByLabelText(/^Quote:/);
+    fireEvent.keyDown(quote(), { key: 'ArrowRight' });
+    fireEvent.keyDown(quote(), { key: 'c' });
+    expect(screen.getByRole('status').textContent).toBe('Quote: column 9, row 16, 16 by 3. Centred');
+    expect(quote().dataset.align).toBe('center');
+
+    // Weather would have to push the quick links aside.
+    fireEvent.keyDown(screen.getByLabelText(/^Weather:/), { key: 'c' });
+    expect(screen.getByRole('status').textContent).toBe('Weather cannot be centred there');
   });
 });

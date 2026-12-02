@@ -3,7 +3,8 @@ import { useSpotifyAccess } from '../../../hooks/useSpotifyAccess';
 import { useGmailAvailable } from '../../../hooks/useServerFeatures';
 import { SpotifyLogo } from '../../spotify/SpotifyLogo';
 
-export type AppId = 'calendar' | 'spotify' | 'finance' | 'gmail' | 'github' | 'todo' | 'history';
+import type { AppId } from '../../../lib/apps';
+export type { AppId };
 
 interface AppDef {
   id: AppId;

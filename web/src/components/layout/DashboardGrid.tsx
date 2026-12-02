@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useDashboardLayout } from '../../hooks/useDashboardLayout';
-import { WIDGETS } from '../../lib/dashboard-grid';
+import { WIDGETS, alignFor } from '../../lib/dashboard-grid';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
 
@@ -13,13 +13,25 @@ const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default:
  * Overlays, the settings button, the sidebar and the photo credit stay outside it.
  */
 export function DashboardGrid() {
-  const { shape, layout, width, editing, stopEditing, save } = useDashboardLayout();
+  const { shape, layout, width, height, editing, stopEditing, save, hidden, hide, show, remembered } =
+    useDashboardLayout();
   if (editing) {
     return (
       <main id="main-content" className="dashboard-grid dashboard-grid-editing" tabIndex={-1}>
         <h1 className="sr-only">WindoM new tab: arranging widgets</h1>
         <Suspense>
-          <LayoutEditor shape={shape} layout={layout} width={width} onSave={save} onDone={stopEditing} />
+          <LayoutEditor
+            shape={shape}
+            layout={layout}
+            width={width}
+            height={height}
+            onSave={save}
+            onDone={stopEditing}
+            hidden={hidden}
+            hide={hide}
+            show={show}
+            remembered={remembered}
+          />
         </Suspense>
       </main>
     );
@@ -36,7 +48,7 @@ export function DashboardGrid() {
         <div
           key={item.i}
           className={`grid-tile grid-tile-${item.i}`}
-          data-align={WIDGETS[item.i].align}
+          data-align={alignFor(item)}
           style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
         >
           <ErrorBoundary name={WIDGETS[item.i].label} silent>
