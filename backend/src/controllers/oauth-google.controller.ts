@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { config } from '../config.js';
 import { GOOGLE_AUTH_URL, CALENDAR_SCOPES, GMAIL_SCOPES } from '../types/constants.js';
@@ -6,13 +5,7 @@ import * as oauthService from '../services/oauth.service.js';
 import { extractSessionMeta, isAllowedRedirectUri } from '../lib/request.js';
 import { recordAudit } from '../services/audit.service.js';
 import { replyOAuthExchangeError } from '../lib/oauth-exchange.js';
-
-const exchangeSchema = z.object({
-  code: z.string(),
-  state: z.string(),
-  redirectUri: z.url(),
-  codeVerifier: z.string().optional(),
-});
+import { acceptLinkExchange } from './oauth-link-exchange.js';
 
 async function handleGoogleOAuthExchange(
   userId: string,
@@ -99,31 +92,10 @@ export async function startGoogleOAuthController(req: FastifyRequest, reply: Fas
 }
 
 export async function exchangeGoogleOAuthController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const parsed = exchangeSchema.safeParse(req.body);
-  if (!parsed.success) {
-    void reply.status(400).send({ error: 'Bad Request', message: parsed.error.issues[0]?.message });
-    return;
-  }
-
-  if (
-    !isAllowedRedirectUri(parsed.data.redirectUri, config.GOOGLE_OAUTH_REDIRECT_URI, config.EXTENSION_REDIRECT_BASE)
-  ) {
-    void reply.status(400).send({ error: 'Redirect URI not allowed' });
-    return;
-  }
-
-  const stateResult = await oauthService.verifyAndConsumeOAuthState(parsed.data.state, 'google', 'link');
-  // Only the account that started the flow may finish it.
-  if (!stateResult.ok || stateResult.data.userId !== req.user.sub) {
-    void reply.status(400).send({ error: 'Invalid or expired state' });
-    return;
-  }
-
-  await handleGoogleOAuthExchange(
-    req.user.sub,
-    parsed.data.code,
-    parsed.data.redirectUri,
-    reply,
-    parsed.data.codeVerifier,
+  const accepted = await acceptLinkExchange(req, reply, 'google', ({ redirectUri }) =>
+    isAllowedRedirectUri(redirectUri, config.GOOGLE_OAUTH_REDIRECT_URI, config.EXTENSION_REDIRECT_BASE),
   );
+  if (!accepted) return;
+  const { code, redirectUri, codeVerifier } = accepted.body;
+  await handleGoogleOAuthExchange(req.user.sub, code, redirectUri, reply, codeVerifier);
 }

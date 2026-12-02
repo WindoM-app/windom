@@ -89,6 +89,18 @@ describe('Google OAuth routes', () => {
       ).toBe(400),
   );
 
+  it('refuses an exchange to a redirect URI this server does not allow, before using the state', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/oauth/google/exchange',
+      headers: { authorization },
+      payload: { code: 'code', state: 'state', redirectUri: 'https://elsewhere.example/callback' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'Redirect URI not allowed' });
+    expect(oauthService.verifyAndConsumeOAuthState).not.toHaveBeenCalled();
+  });
+
   it('rejects mismatched or expired link state without contacting Google', async () => {
     vi.mocked(oauthService.verifyAndConsumeOAuthState).mockResolvedValue({ ok: false, error: 'STATE_INVALID' });
     const response = await app.inject({

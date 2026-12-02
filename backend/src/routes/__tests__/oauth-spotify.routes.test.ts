@@ -105,6 +105,18 @@ describe('Spotify OAuth routes', () => {
       ).toBe(400),
   );
 
+  it('refuses an exchange to a redirect URI this server does not allow (without PKCE), before using the state', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/oauth/spotify/exchange',
+      headers: { authorization },
+      payload: { code: 'code', state: 'state', redirectUri: 'https://elsewhere.example/callback' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'Redirect URI not allowed' });
+    expect(oauthService.verifyAndConsumeOAuthState).not.toHaveBeenCalled();
+  });
+
   it('rejects mismatched state without contacting Spotify', async () => {
     vi.mocked(oauthService.verifyAndConsumeOAuthState).mockResolvedValue({ ok: false, error: 'STATE_INVALID' });
     const response = await app.inject({
