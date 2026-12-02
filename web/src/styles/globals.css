@@ -6182,3 +6182,228 @@ a.spotify-dock-track-name:hover {
 .grid-tile:has(.dock-undo) {
   z-index: var(--z-panel);
 }
+
+/* ============================================================
+   Now-playing card - the grid's corner player when signed in to Spotify.
+   Laid out by its tile's size (the player tile is a size container):
+   a row (cover beside the details) by default, a column with a large
+   cover in a tall tile, and fewer controls in a small one.
+   ============================================================ */
+.grid-tile-player:has(.np-card) {
+  align-items: stretch;
+  text-align: start;
+}
+.np-card {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-card);
+  color: white;
+  overflow: hidden;
+}
+/* Cover art: square with Spotify's corner radius, never animated or covered. */
+.np-art {
+  flex: none;
+  width: min(100cqb - 2 * var(--space-3), 38cqi, 220px);
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: var(--r-art);
+  object-fit: cover;
+}
+.np-art--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+.np-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.np-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.np-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.np-title,
+.np-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.np-title {
+  font-size: clamp(13px, 9cqb, 17px);
+  font-weight: 600;
+  color: white;
+  text-decoration: none;
+}
+a.np-title:hover {
+  text-decoration: underline;
+}
+.np-title--idle {
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.np-artist {
+  font-size: clamp(12px, 7cqb, 14px);
+  color: var(--ink-secondary);
+}
+.np-logo {
+  flex: none;
+  display: flex;
+  border-radius: var(--r-pill);
+}
+.np-progress {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.np-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-tertiary);
+}
+.np-bar {
+  height: 4px;
+  border-radius: var(--r-xs);
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.np-bar-fill {
+  height: 100%;
+  background: white;
+  transition: width 0.5s linear;
+}
+.np-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 280px;
+}
+.np-ctrl {
+  width: 34px;
+  height: 34px;
+}
+.np-ctrl svg {
+  width: 16px;
+  height: 16px;
+}
+.np-toggle {
+  width: 40px;
+  height: 40px;
+  background: white;
+  color: #111;
+}
+.np-toggle:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: #111;
+}
+.np-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+.np-ctrl-spacer {
+  width: 34px;
+}
+.np-card .spotify-dock-action,
+.np-card .spotify-dock-error,
+.np-card .spotify-dock-track-name {
+  font-size: 13px;
+  white-space: normal;
+}
+
+/* Short tile: one line of details, a thin bar, the three playback buttons. */
+@container (max-height: 120px) {
+  .np-artist,
+  .np-time,
+  .np-controls .spotify-dock-library,
+  .np-controls .np-ctrl-spacer,
+  .np-controls .np-here {
+    display: none;
+  }
+  .np-progress {
+    grid-template-columns: 1fr;
+  }
+  .np-body {
+    gap: var(--space-1);
+  }
+  .np-controls {
+    justify-content: flex-start;
+    gap: var(--space-2);
+  }
+  .np-ctrl {
+    width: 28px;
+    height: 28px;
+  }
+  .np-toggle {
+    width: 32px;
+    height: 32px;
+  }
+}
+/* Narrow tile: no times, no extra buttons. */
+@container (max-width: 320px) {
+  .np-time,
+  .np-controls .spotify-dock-library,
+  .np-controls .np-ctrl-spacer,
+  .np-controls .np-here {
+    display: none;
+  }
+  .np-progress {
+    grid-template-columns: 1fr;
+  }
+}
+/* Tall tile: the cover on top, large; the details and controls under it. */
+@container (min-height: 280px) and (max-aspect-ratio: 5 / 4) {
+  .np-card {
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--space-4);
+  }
+  .np-art {
+    width: min(100cqi - 2 * var(--space-4), 100cqb - 170px, 320px);
+  }
+  .np-body {
+    flex: none;
+    width: 100%;
+  }
+  .np-controls {
+    max-width: none;
+    width: 100%;
+    justify-content: space-around;
+  }
+}
+
+/* The top-bar controls take their tile's width: a wide tile shows the
+   details all the time; a narrow one opens on hover, within its tile. */
+.grid-tile-spotify {
+  container-type: inline-size;
+}
+.grid-tile-spotify .spotify-dock--open,
+.grid-tile-spotify .spotify-dock:focus-within {
+  width: min(376px, 100cqi);
+}
+@container (min-width: 300px) {
+  .grid-tile-spotify .spotify-dock:has(.spotify-dock-expand) {
+    width: min(100cqi, 520px);
+  }
+  .grid-tile-spotify .spotify-dock-expand {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

@@ -4,7 +4,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WeatherWidget } from '../weather/WeatherWidget';
 import { DockBar } from '../links/DockBar';
 import { SpotifyPlayer } from '../spotify/SpotifyPlayer';
-import { SpotifyEmbed } from '../spotify/SpotifyEmbed';
+import { SpotifyCorner } from '../spotify/NowPlayingCard';
 import { Clock } from '../clock/Clock';
 import { Greeting } from '../clock/Greeting';
 import { FinanceDashboards } from '../finance/FinanceDashboards';
@@ -40,7 +40,7 @@ export const WIDGET_CONTENT: Record<WidgetId, () => ReactNode> = {
     </>
   ),
   quote: () => <QuoteDisplay />,
-  player: () => <SpotifyEmbed />,
+  player: () => <SpotifyCorner />,
   search: () => <SearchWidget />,
   todo: () => <TodoCard />,
   calendar: () => <CalendarCard />,

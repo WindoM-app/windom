@@ -38,3 +38,9 @@ export function formatDate(date: Date, format: 'long' | 'short' | 'numeric'): st
   }
   return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
+
+/** 3:07 - a track position in minutes and seconds, as Spotify shows it. */
+export function formatTrackTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}

@@ -153,7 +153,7 @@ export function SpotifyPlayer() {
   );
 }
 
-function ProblemLine({
+export function ProblemLine({
   problem,
   player,
   onOpenSpotify,
@@ -194,7 +194,7 @@ function ProblemLine({
   );
 }
 
-function PlayIcon() {
+export function PlayIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <polygon points="6,4 20,12 6,20" />
@@ -202,7 +202,7 @@ function PlayIcon() {
   );
 }
 
-function PauseIcon() {
+export function PauseIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -211,7 +211,7 @@ function PauseIcon() {
   );
 }
 
-function LibraryButton() {
+export function LibraryButton() {
   return (
     <button
       type="button"
@@ -239,7 +239,7 @@ function LibraryButton() {
   );
 }
 
-function HereIcon() {
+export function HereIcon() {
   return (
     <svg
       width="14"
@@ -258,7 +258,7 @@ function HereIcon() {
   );
 }
 
-function PrevIcon() {
+export function PrevIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
       <polygon points="19,20 9,12 19,4" />
@@ -267,7 +267,7 @@ function PrevIcon() {
   );
 }
 
-function NextIcon() {
+export function NextIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
       <polygon points="5,4 15,12 5,20" />

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { BackgroundProvider } from './contexts/BackgroundContext';
+import { SpotifyPlaybackProvider } from './hooks/useSpotify';
 import { FocusTimerProvider } from './contexts/FocusTimerContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { useIntegrationSync } from './hooks/useIntegrationSync';
@@ -85,7 +86,9 @@ export function App(): React.ReactElement {
       <SettingsProvider>
         <BackgroundProvider>
           <FocusTimerProvider>
-            <Dashboard />
+            <SpotifyPlaybackProvider>
+              <Dashboard />
+            </SpotifyPlaybackProvider>
           </FocusTimerProvider>
         </BackgroundProvider>
       </SettingsProvider>
