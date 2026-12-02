@@ -116,6 +116,16 @@ function paint(): void {
 }
 
 /**
+ * Re-read every pane's position and re-align its wallpaper copy. Panes are
+ * re-measured on resize and scroll; this is for the one other way they move,
+ * a widget dragged to new cells of the dashboard grid.
+ */
+export function remeasureGlass(): void {
+  for (const pane of panes) pane.rect = pane.el.getBoundingClientRect();
+  paint();
+}
+
+/**
  * The wallpaper currently behind everything, as a CSS `url(...)`.
  *
  * Read from the live layer rather than from settings: it is the element that

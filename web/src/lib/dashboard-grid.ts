@@ -263,3 +263,46 @@ export function layoutFor(stored: LayoutSettings, shape: GridShape): GridItem[] 
   const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small);
   return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small);
 }
+
+/** Resize `id` in place to `size`; null when it would leave the grid, go under its minimum, or cover another widget. */
+export function resizeWidget(
+  layout: GridItem[],
+  id: WidgetId,
+  size: { w: number; h: number },
+  cols: number,
+  rows: number,
+): GridItem[] | null {
+  const item = layout.find((g) => g.i === id);
+  if (!item || size.w < WIDGETS[id].minW || size.h < WIDGETS[id].minH) return null;
+  const place = { x: item.x, y: item.y, ...size };
+  if (
+    !fits(
+      place,
+      layout.filter((g) => g.i !== id),
+      cols,
+      rows,
+    )
+  )
+    return null;
+  return layout.map((g) => (g.i === id ? { i: id, ...place } : g));
+}
+
+/** A layout drawn at `shape` in the coordinates it is stored in. */
+export function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
+  return sanitizeLayout(scaleRows(layout, shape.rows, STORED_ROWS), shape.cols, STORED_ROWS, shape.small);
+}
+
+/** The settings patch that stores `layout` as the one for windows of this shape. */
+export function layoutPatch(layout: GridItem[], shape: GridShape): Partial<LayoutSettings> {
+  return shape.small ? { small: toStored(layout, shape) } : { items: toStored(layout, shape) };
+}
+
+/** The patch that puts this shape's layout back to the defaults. */
+export function resetPatch(shape: GridShape): Partial<LayoutSettings> {
+  return shape.small ? { small: [] } : { items: defaultLayout.items };
+}
+
+/** "Clock and greeting: column 9, row 5, 16 by 6" - for screen readers, 1-based. */
+export function describePlace(g: GridItem): string {
+  return `${WIDGETS[g.i].label}: column ${g.x + 1}, row ${g.y + 1}, ${g.w} by ${g.h}`;
+}

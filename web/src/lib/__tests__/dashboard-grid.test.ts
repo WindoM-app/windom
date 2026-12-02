@@ -8,6 +8,10 @@ import {
   findSpot,
   gridShape,
   layoutFor,
+  layoutPatch,
+  resetPatch,
+  resizeWidget,
+  describePlace,
   mirror,
   moveWidget,
   sanitizeLayout,
@@ -136,4 +140,43 @@ it('mirror is its own inverse', () => {
   const m = mirror(defaultLayout.items, BIG_COLS);
   expect(m.find((g) => g.i === 'weather')).toMatchObject({ x: 26 });
   expect(mirror(m, BIG_COLS)).toEqual(defaultLayout.items);
+});
+
+describe('resizeWidget', () => {
+  const two: GridItem[] = [
+    { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
+    { i: 'quote', x: 10, y: 0, w: 8, h: 2 },
+  ];
+  it('grows into free cells', () => {
+    expect(resizeWidget(two, 'weather', { w: 10, h: 3 }, BIG_COLS, 18)?.[0]).toEqual({
+      i: 'weather',
+      x: 0,
+      y: 0,
+      w: 10,
+      h: 3,
+    });
+  });
+  it('refuses to cover a widget, leave the grid or go under the minimum', () => {
+    expect(resizeWidget(two, 'weather', { w: 11, h: 2 }, BIG_COLS, 18)).toBeNull();
+    expect(resizeWidget(two, 'quote', { w: 23, h: 2 }, BIG_COLS, 18)).toBeNull();
+    expect(resizeWidget(two, 'weather', { w: 2, h: 2 }, BIG_COLS, 18)).toBeNull();
+  });
+});
+
+describe('storing', () => {
+  it('a 16-row edit is stored in 18-row coordinates and comes back the same', () => {
+    const shape = gridShape(1280, 640);
+    const shown = layoutFor(defaultLayout, shape);
+    const patch = layoutPatch(shown, shape);
+    expect(patch.items).toBeDefined();
+    expect(layoutFor({ ...defaultLayout, items: patch.items! }, shape)).toEqual(shown);
+  });
+  it('a narrow window stores and resets the small layout only', () => {
+    const shape = gridShape(900, 800);
+    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['small']);
+    expect(resetPatch(shape)).toEqual({ small: [] });
+  });
+  it('describes a place from 1', () => {
+    expect(describePlace({ i: 'clock', x: 8, y: 4, w: 16, h: 6 })).toBe('Clock and greeting: column 9, row 5, 16 by 6');
+  });
 });
