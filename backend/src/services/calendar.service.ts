@@ -9,9 +9,9 @@ import type { Result } from '../types/auth.types.js';
 import type { OAuthError } from '../types/oauth.types.js';
 import { fetchWithTimeout } from '../lib/external-fetch.js';
 
-export type CalendarError = OAuthError | 'NOT_CONNECTED';
+type CalendarError = OAuthError | 'NOT_CONNECTED';
 
-export interface CalendarEvent {
+interface CalendarEvent {
   id: string;
   title: string;
   date: string;

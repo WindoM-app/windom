@@ -12,7 +12,7 @@ import type { SetSettings } from '../lib/settings-store';
 
 export const KEY_TIMESTAMPS_STORAGE_KEY = 'windom_key_timestamps';
 
-export interface SettingsCrossTab {
+interface SettingsCrossTab {
   /** Read the stored per-section timestamps (once, on load). */
   loadStamps: () => Promise<void>;
   /** Stamp `sections` with one `Date.now()`; returns a copy of all stamps to persist. */

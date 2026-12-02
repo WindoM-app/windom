@@ -33,7 +33,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { gmailRoutes } from './routes/gmail.js';
 import { githubRoutes } from './routes/github.js';
 
-export interface BuildAppOptions extends FastifyServerOptions {
+interface BuildAppOptions extends FastifyServerOptions {
   /** Skip rate limiting - set to true in tests to prevent limit accumulation across test runs. */
   skipRateLimit?: boolean;
 }

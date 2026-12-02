@@ -63,7 +63,7 @@ export function subscribeGlassSurfaces(listener: Listener): () => void {
 const BUCKET = 8;
 const bucket = (v: number): number => Math.max(BUCKET, Math.round(v / BUCKET) * BUCKET);
 
-export function glassFilterId(key: GlassKey, width: number, height: number, radius: number): string {
+function glassFilterId(key: GlassKey, width: number, height: number, radius: number): string {
   return `glass-${key}-${bucket(width)}x${bucket(height)}r${Math.round(radius)}`;
 }
 

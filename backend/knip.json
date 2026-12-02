@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/db/migrate.ts"
+  ],
+  "ignoreDependencies": [
+    "esbuild"
+  ]
+}

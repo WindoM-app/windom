@@ -25,7 +25,7 @@ export interface ShutdownDeps {
   };
 }
 
-export interface ShutdownBudget {
+interface ShutdownBudget {
   serverMs: number;
   poolMs: number;
   telemetryMs: number;
@@ -55,7 +55,7 @@ export async function drainHttp(
  * limit sits above lifecycle.ts's own SHUTDOWN_TIMEOUT_MS (3 s), so that bound decides
  * first: with the two equal, an unreachable collector made the exit code a coin toss.
  */
-export const DEFAULT_BUDGET: ShutdownBudget = {
+const DEFAULT_BUDGET: ShutdownBudget = {
   serverMs: 5_000,
   poolMs: 1_000,
   telemetryMs: SHUTDOWN_TIMEOUT_MS + 500,

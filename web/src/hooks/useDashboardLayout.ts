@@ -22,7 +22,7 @@ function windowSize() {
  * The grid that fits this window and where each widget sits on it (#591).
  * Widgets with nothing to show are not on it (useWidgetVisibility).
  */
-export function useGridLayout() {
+function useGridLayout() {
   const stored = useSettingsSection('layout') ?? defaultLayout;
   const visibility = useWidgetVisibility();
   const { hidden } = visibility;

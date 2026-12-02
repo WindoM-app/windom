@@ -592,7 +592,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-tile[data-align='end'] {
   align-items: flex-end;
 }
-.grid-tile-quote .quote-display,
 .grid-tile-focus > * {
   max-width: 100%;
 }
@@ -1444,10 +1443,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   text-shadow: none;
 }
 
-/* Clock glass - delegates entirely to the shared text-liquid-glass utility */
-.clock-glass {
-}
-
 /* Outline style: stroke only, no fill */
 .clock-outline {
   text-shadow: none;
@@ -1555,7 +1550,6 @@ input.clock-size-slider:focus-visible {
    `.link-editor-input` (~35px). Declaring the height fixes the alignment by
    construction rather than by trimming padding until it looks right. */
 .settings-input,
-.settings-select,
 .glass-select-trigger,
 .todo-input,
 .link-editor-input,
@@ -1569,8 +1563,7 @@ input.clock-size-slider:focus-visible {
 
 .todo-add-btn,
 .link-remove-btn,
-.settings-close,
-.sidebar-close-btn {
+.settings-close {
   height: var(--control-h-sm);
   width: var(--control-h-sm);
 }
@@ -1657,12 +1650,6 @@ input.clock-size-slider:focus-visible {
 .weather-widget .weather-condition {
   font-size: 10px;
   opacity: 0.55;
-}
-.weather-error {
-  opacity: 0.6;
-}
-.weather-placeholder {
-  opacity: 0.6;
 }
 
 /* City autocomplete dropdown */
@@ -2205,57 +2192,6 @@ input.clock-size-slider:focus-visible {
   transition: opacity 0.3s;
 }
 
-/* ============================================================
-   Search Bar
-   ============================================================ */
-.search-bar-container {
-  margin-top: 48px;
-  padding: 0 32px;
-  display: flex;
-  justify-content: center;
-}
-
-.search-bar-inner {
-  position: relative;
-  width: 100%;
-  max-width: 560px;
-}
-
-.search-bar-wrapper {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--r-pill);
-  padding: 0 8px 0 18px;
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.12),
-    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
-    inset 0 0 3px 1px rgba(255, 255, 255, 0.2);
-  transition:
-    border-radius 0.15s ease,
-    border-color 0.25s ease,
-    background 0.25s ease,
-    box-shadow 0.25s ease;
-}
-
-.search-bar-wrapper:focus-within {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow:
-    0 6px 32px rgba(0, 0, 0, 0.15),
-    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.6),
-    inset 0 0 4px 1px rgba(255, 255, 255, 0.3);
-}
-
-/* Flatten bottom corners when dropdown is open */
-.search-bar-wrapper.dropdown-open {
-  border-radius: var(--r-card) var(--r-card) 0 0;
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-}
-
 .search-bar-icon {
   display: flex;
   align-items: center;
@@ -2264,10 +2200,6 @@ input.clock-size-slider:focus-visible {
   flex-shrink: 0;
   margin-right: 10px;
   transition: opacity 0.2s ease;
-}
-
-.search-bar-wrapper:focus-within .search-bar-icon {
-  opacity: 0.8;
 }
 
 .search-bar-input {
@@ -2997,29 +2929,6 @@ input.clock-size-slider:focus-visible {
   pointer-events: auto;
 }
 
-.sidebar-close-btn {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border-radius: var(--r-inner);
-  color: rgba(255, 255, 255, 0.5);
-  transition:
-    color 0.2s,
-    background 0.2s;
-  flex-shrink: 0;
-  z-index: var(--z-raised);
-}
-.sidebar-close-btn:hover {
-  color: white;
-  background: rgba(255, 255, 255, 0.1);
-}
-
 /* Tabs (components/ui/Tabs.tsx): a row of pills that scrolls rather than
    wraps. The selected pill carries a border as well as a fill, so it still
    reads with forced colours on and without colour. Nothing that sizes a tab
@@ -3410,11 +3319,6 @@ input.clock-size-slider:focus-visible {
 .settings-nav-btn.locked:hover {
   color: rgba(255, 255, 255, 0.4);
 }
-.settings-nav-lock {
-  font-size: 10px;
-  margin-left: 5px;
-  vertical-align: middle;
-}
 
 .settings-close {
   position: absolute;
@@ -3521,17 +3425,6 @@ input.clock-size-slider:focus-visible {
   color: rgba(255, 255, 255, 0.35);
 }
 
-.settings-select {
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: var(--r-control);
-  color: white;
-  font-size: 14px;
-  outline: none;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
 .upload-row {
   display: flex;
   align-items: center;
@@ -3627,13 +3520,6 @@ input[type='checkbox']:focus-visible {
 .settings-hint a {
   color: rgba(255, 255, 255, 0.8);
   text-decoration: underline;
-}
-
-/* Settings Actions */
-.settings-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 28px;
 }
 
 .settings-save-btn {
@@ -3801,10 +3687,6 @@ input[type='checkbox']:focus-visible {
     0 0 0 2px rgba(255, 255, 255, 0.06),
     inset 2px 2px 0px -2px rgba(255, 255, 255, 0.5),
     inset 0 0 3px 1px rgba(255, 255, 255, 0.2);
-}
-.link-editor-input.icon-input {
-  text-align: center;
-  font-size: 16px;
 }
 .link-editor-input.url-invalid {
   border-color: rgba(239, 68, 68, 0.7);
@@ -5082,17 +4964,6 @@ body.focus-exiting .sidebar-container {
   background: color-mix(in srgb, var(--template-accent, #fff) 20%, transparent);
   border-color: color-mix(in srgb, var(--template-accent, #fff) 50%, transparent);
 }
-.template-applied-badge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 3px 9px;
-  border-radius: var(--r-card);
-  background: #4ade80;
-  color: #052e16;
-  font-size: 10px;
-  font-weight: 700;
-}
 
 /* ============================================================
    Integration Cards (Calendar, Spotify)
@@ -6132,20 +6003,6 @@ a.spotify-dock-track-name:hover {
 }
 .guide-block-tip .guide-block-label {
   color: rgba(255, 220, 100, 0.5);
-}
-
-/* ── Code block ── */
-.guide-block-code {
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--r-inner);
-  padding: 8px 10px;
-  overflow-x: auto;
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.65);
-  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
-  line-height: 1.5;
-  margin: 0;
 }
 
 /* ── Finance crypto pill grid ── */

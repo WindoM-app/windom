@@ -35,7 +35,7 @@ import { METER_NAME } from './events.js';
 
 type Env = Record<string, string | undefined>;
 
-export const DEFAULT_SERVICE_NAME = 'windom-api';
+const DEFAULT_SERVICE_NAME = 'windom-api';
 const DEFAULT_EXPORT_TIMEOUT_MS = 5_000;
 const DEFAULT_METRIC_INTERVAL_MS = 60_000;
 
@@ -58,17 +58,14 @@ function readPackageVersion(): string | undefined {
  * `<package version>+<commit>`. The commit comes from Fly's FLY_IMAGE_REF, which
  * release.yml pushes as `registry.fly.io/windom-api:release-<sha>`.
  */
-export function resolveServiceVersion(
-  env: Env,
-  version: string | undefined = readPackageVersion(),
-): string | undefined {
+function resolveServiceVersion(env: Env, version: string | undefined = readPackageVersion()): string | undefined {
   const sha = env['FLY_IMAGE_REF']?.match(/:release-([0-9a-f]{7,40})$/i)?.[1]?.slice(0, 12);
   if (version && sha) return `${version}+${sha}`;
   return version ?? sha;
 }
 
 /** The resource attributes of the shared contract (#476). */
-export function buildResourceAttributes(env: Env, version?: string): Attributes {
+function buildResourceAttributes(env: Env, version?: string): Attributes {
   const attrs: Attributes = {
     'service.name': env['OTEL_SERVICE_NAME'] || DEFAULT_SERVICE_NAME,
     'deployment.environment.name': env['NODE_ENV'] || 'development',
@@ -90,7 +87,7 @@ function pathOf(url: string | undefined): string {
 }
 
 /** The instrumentations, configured for privacy: no headers, bodies or SQL parameter values. */
-export function createInstrumentations(): Instrumentation[] {
+function createInstrumentations(): Instrumentation[] {
   return [
     new HttpInstrumentation({
       ignoreIncomingRequestHook: (req) => UNTRACED_PATHS.has(pathOf(req.url)),
@@ -108,7 +105,7 @@ export function createInstrumentations(): Instrumentation[] {
   ];
 }
 
-export interface TelemetryOptions {
+interface TelemetryOptions {
   env?: Env;
   /** Overrides for tests (in-memory exporters). Production uses OTLP/HTTP for all three. */
   spanExporter?: tracing.SpanExporter;
@@ -128,7 +125,7 @@ export interface Telemetry {
 }
 
 /** Builds (does not start) the SDK: batch processors, scrubbing exporters, resource. */
-export function createTelemetry(options: TelemetryOptions = {}): Telemetry {
+function createTelemetry(options: TelemetryOptions = {}): Telemetry {
   const env = options.env ?? process.env;
   // Exporters read the endpoint and headers from the environment. The timeout is only
   // shortened when OTEL_EXPORTER_OTLP_TIMEOUT does not set one: a slow collector
@@ -174,7 +171,7 @@ export function createTelemetry(options: TelemetryOptions = {}): Telemetry {
 }
 
 /** `process.memory.usage` and `process.cpu.time`, the process half of the metrics contract. */
-export function registerProcessMetrics(): void {
+function registerProcessMetrics(): void {
   const meter = metricsApi.getMeter(METER_NAME);
   meter
     .createObservableGauge('process.memory.usage', { description: 'Resident set size', unit: 'By' })

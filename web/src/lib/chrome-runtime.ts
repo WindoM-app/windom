@@ -43,11 +43,3 @@ export async function sendToBackground<T>(message: TabCommand | OverlayRequest):
 export function sendTabCommand(command: TabCommand): void {
   void sendToBackground(command);
 }
-
-/** Subscribes to runtime messages; returns the unsubscribe function. */
-export function onRuntimeMessage(
-  listener: (message: unknown, sender: chrome.runtime.MessageSender) => void,
-): () => void {
-  chrome.runtime.onMessage.addListener(listener);
-  return () => chrome.runtime.onMessage.removeListener(listener);
-}

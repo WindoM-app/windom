@@ -10,7 +10,7 @@ import {
 } from '../lib/spotify-oauth';
 import { useOAuthConnection, type OAuthConnectionConfig } from './useOAuthConnection';
 
-export type SpotifySetupState = 'loading' | 'no-client-id' | 'saved-not-connected' | 'connected';
+type SpotifySetupState = 'loading' | 'no-client-id' | 'saved-not-connected' | 'connected';
 
 /**
  * Which of Spotify's three settings screens to show: no client ID yet, a saved

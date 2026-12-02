@@ -6,9 +6,9 @@ import { GITHUB_API } from '../types/constants.js';
 import type { Result } from '../types/auth.types.js';
 import { fetchWithTimeout } from '../lib/external-fetch.js';
 
-export type GitHubError = 'NOT_CONNECTED' | 'INVALID_PAT' | 'GITHUB_API_ERROR';
+type GitHubError = 'NOT_CONNECTED' | 'INVALID_PAT' | 'GITHUB_API_ERROR';
 
-export interface GitHubSummary {
+interface GitHubSummary {
   notificationCount: number;
   reviewRequested: number;
   assignedIssues: number;
@@ -28,10 +28,6 @@ const githubCache = new Map<string, { data: Result<GitHubSummary, GitHubError>; 
 
 export function invalidateGithubCache(userId: string): void {
   githubCache.delete(userId);
-}
-
-export function clearGithubCacheForTest(): void {
-  githubCache.clear();
 }
 
 export async function storePat(userId: string, rawPat: string): Promise<Result<{ username: string }, GitHubError>> {

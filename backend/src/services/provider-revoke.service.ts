@@ -7,9 +7,9 @@ import { logger } from '../lib/logger.js';
 
 export const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 /** Revocation is a courtesy to the user; it must never hold up a disconnect or delete. */
-export const REVOKE_TIMEOUT_MS = 3_000;
+const REVOKE_TIMEOUT_MS = 3_000;
 
-export interface RevocableAccount {
+interface RevocableAccount {
   provider: string;
   accessTokenEnc: string;
   refreshTokenEnc: string | null;

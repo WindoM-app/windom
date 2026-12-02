@@ -9,9 +9,9 @@ import type { Result } from '../types/auth.types.js';
 import type { OAuthError } from '../types/oauth.types.js';
 import { fetchWithTimeout } from '../lib/external-fetch.js';
 
-export type GmailError = OAuthError | 'NOT_CONNECTED' | 'INSUFFICIENT_SCOPES' | 'GMAIL_API_FORBIDDEN';
+type GmailError = OAuthError | 'NOT_CONNECTED' | 'INSUFFICIENT_SCOPES' | 'GMAIL_API_FORBIDDEN';
 
-export interface GmailMessage {
+interface GmailMessage {
   id: string;
   from: string;
   subject: string;
@@ -19,7 +19,7 @@ export interface GmailMessage {
   date: string;
 }
 
-export interface GmailSummary {
+interface GmailSummary {
   unreadCount: number;
   messages: GmailMessage[];
 }

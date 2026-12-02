@@ -84,15 +84,6 @@ export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
   };
 }
 
-/**
- * Extracts `localBackground` from a legacy flat settings object.
- * Returns null if absent or empty - callers should write it to chrome.storage.local.
- */
-export function extractLocalBackground(legacy: LegacySettings): string | null {
-  const bg = legacy.localBackground;
-  return typeof bg === 'string' && bg.length > 0 ? bg : null;
-}
-
 // ─── Private validators ───────────────────────────────────────────────────────
 
 function isValidSearchEngine(v: unknown): v is LegacySettings['searchEngine'] {

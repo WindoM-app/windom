@@ -154,7 +154,7 @@ function filterSettings(data: unknown): Record<string, unknown> {
   return out;
 }
 
-export interface UserExport {
+interface UserExport {
   exportedAt: string;
   format: 'windom-export/1';
   profile: Record<string, unknown> | null;

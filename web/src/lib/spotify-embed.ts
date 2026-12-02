@@ -6,7 +6,7 @@
 import { localStore } from './chrome-storage';
 import { parseSpotifyLink, toSpotifyUri, type SpotifyItem } from './spotify-uri';
 
-export const SPOTIFY_EMBED_ORIGIN = 'https://open.spotify.com';
+const SPOTIFY_EMBED_ORIGIN = 'https://open.spotify.com';
 const STORAGE_KEY = 'windom_spotify_embed';
 
 export const embedSrc = ({ type, id }: SpotifyItem) => `${SPOTIFY_EMBED_ORIGIN}/embed/${type}/${id}`;

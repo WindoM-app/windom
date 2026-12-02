@@ -9,7 +9,7 @@ import { invalidateGmailCache } from './gmail.service.js';
 import { loadRevocableAccounts, revokeAccounts } from './provider-revoke.service.js';
 import { config } from '../config.js';
 
-export interface IntegrationsStatus {
+interface IntegrationsStatus {
   google: { connected: boolean; scopes: string[] };
   spotify: { connected: boolean; scopes: string[] };
   github: { connected: boolean };

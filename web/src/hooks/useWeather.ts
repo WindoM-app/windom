@@ -8,7 +8,7 @@ import { startVisibleInterval } from '../lib/visible-interval';
 
 const CACHE_EXPIRY = 30 * 60 * 1000;
 
-export type WeatherState =
+type WeatherState =
   | { status: 'loading' }
   // needsLocation: no city typed and location not granted - the widget offers "Set your city".
   | { status: 'placeholder'; message: string; needsLocation?: boolean }

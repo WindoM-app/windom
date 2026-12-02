@@ -189,7 +189,7 @@ const asRecord = (value: unknown): Record<string, unknown> =>
  * `integrations` holds one object per provider, so it is merged one level deeper:
  * a client that sends only some of a provider's keys must not erase the others.
  */
-export function mergeSections(
+function mergeSections(
   existing: Record<string, unknown>,
   incomingSections: Record<string, unknown>,
 ): Record<string, unknown> {

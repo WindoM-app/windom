@@ -19,7 +19,7 @@ export interface GridItem {
 }
 
 export type Align = 'start' | 'center' | 'end';
-export const ALIGNS: readonly Align[] = ['start', 'center', 'end'];
+const ALIGNS: readonly Align[] = ['start', 'center', 'end'];
 
 export interface LayoutSettings {
   v: 1;
@@ -76,7 +76,7 @@ export function isOptional(id: string): id is OptionalWidgetId {
 
 type Place = Omit<GridItem, 'i' | 'a'>;
 
-export interface WidgetSpec {
+interface WidgetSpec {
   label: string;
   minW: number;
   minH: number;
@@ -217,9 +217,9 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
 export const BIG_COLS = 32;
 export const SMALL_COLS = 16;
 /** Narrowest a column may get before the 16-column layout takes over. */
-export const MIN_COL_WIDTH = 24;
+const MIN_COL_WIDTH = 24;
 /** Shortest a row may get before the grid drops from 18 rows to 16. */
-export const MIN_ROW_HEIGHT = 32;
+const MIN_ROW_HEIGHT = 32;
 export const GRID_GAP = 8;
 export const GRID_PADDING = 16;
 
@@ -372,7 +372,7 @@ export function mirror(layout: GridItem[], cols: number): GridItem[] {
 /** Layouts are stored in 18-row coordinates; a 16-row window shows them scaled. */
 export const STORED_ROWS = 18;
 
-export function scaleRows(layout: GridItem[], from: number, to: number): GridItem[] {
+function scaleRows(layout: GridItem[], from: number, to: number): GridItem[] {
   if (from === to) return layout;
   // Map both edges, so widgets that touched still touch and none that were apart overlap.
   const edge = (row: number) => Math.round((row * to) / from);
@@ -392,7 +392,7 @@ export function layoutFor(stored: LayoutSettings, shape: GridShape, hidden: Read
 }
 
 /** What a save must carry over untouched: the stored places of hidden widgets, and hidden pins. */
-export interface Kept {
+interface Kept {
   items: GridItem[];
   pinned: OptionalWidgetId[];
 }
@@ -437,7 +437,7 @@ export function resizeWidget(
 }
 
 /** A layout drawn at `shape` in the coordinates it is stored in. */
-export function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
+function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
   // Only what is drawn: a core widget missing here is hidden, not to be put back at its default.
   const absent = new Set<string>(CORE_WIDGET_IDS.filter((i) => !layout.some((g) => g.i === i)));
   return sanitizeLayout(
@@ -482,7 +482,7 @@ export function placeWidget(
 export const pinWidget = (layout: GridItem[], id: OptionalWidgetId, shape: GridShape) => placeWidget(layout, id, shape);
 
 /** How near the middle, in cells, a dropped tile is pulled onto it. */
-export const SNAP_CELLS = 1;
+const SNAP_CELLS = 1;
 
 /**
  * A tile dropped near the middle of the grid, put exactly on it. A tile can

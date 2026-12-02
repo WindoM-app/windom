@@ -5,7 +5,7 @@
  */
 type Values = Record<string, unknown>;
 
-export interface CoalescedWriter {
+interface CoalescedWriter {
   /** Resolves with the outcome of the write that carries these values. */
   write: (values: Values) => Promise<boolean>;
   /** Send anything still waiting now (the page is going away). */

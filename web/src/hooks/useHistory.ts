@@ -8,7 +8,7 @@ import {
   searchHistory,
 } from '../lib/history-permission';
 
-export interface HistoryItem {
+interface HistoryItem {
   url: string;
   title: string;
   lastVisitTime: number;

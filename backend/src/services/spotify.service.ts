@@ -14,10 +14,10 @@ export type SpotifyError =
 
 export type PlaybackCommand = 'play' | 'pause' | 'next' | 'previous';
 
-export const VALID_TIME_RANGES = ['short_term', 'medium_term', 'long_term'] as const;
-export type TimeRange = (typeof VALID_TIME_RANGES)[number];
+const VALID_TIME_RANGES = ['short_term', 'medium_term', 'long_term'] as const;
+type TimeRange = (typeof VALID_TIME_RANGES)[number];
 
-export interface SpotifyTrack {
+interface SpotifyTrack {
   name: string;
   artist: string;
   album: string;
@@ -26,7 +26,7 @@ export interface SpotifyTrack {
   url: string;
 }
 
-export interface NowPlayingResult {
+interface NowPlayingResult {
   isPlaying: boolean;
   progressMs?: number;
   track: SpotifyTrack | null;
@@ -321,7 +321,7 @@ export async function sendPlaybackCommand(
 // ── Your music ─────────────────────────────────────────────────────────────
 
 /** A playlist or album from the user's own library, reduced to what a card shows. */
-export interface LibraryItem {
+interface LibraryItem {
   id: string;
   uri: string;
   name: string;
@@ -331,20 +331,20 @@ export interface LibraryItem {
   tracks: number | null;
 }
 
-export interface LibraryPage {
+interface LibraryPage {
   items: LibraryItem[];
   /** The offset of the next page, or null at the end. */
   next: number | null;
   total: number;
 }
 
-export interface LikedSummary {
+interface LikedSummary {
   uri: string;
   total: number;
   image: string | null;
 }
 
-export const LIBRARY_PAGE_SIZE = 24;
+const LIBRARY_PAGE_SIZE = 24;
 
 type Images = Array<{ url: string }> | null | undefined;
 

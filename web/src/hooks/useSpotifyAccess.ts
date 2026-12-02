@@ -4,7 +4,7 @@ import { localStore } from '../lib/chrome-storage';
 import { SPOTIFY_DEVICE_KEY, loadDeviceConnection } from '../lib/spotify-device';
 import type { SpotifySource } from '../lib/spotify-source';
 
-export interface SpotifyDeviceState {
+interface SpotifyDeviceState {
   connected: boolean;
   player: boolean;
   clientId: string;

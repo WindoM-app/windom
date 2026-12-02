@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 }
 
-export function WidgetError({ name, onRetry }: { name: string; onRetry?: () => void }) {
+function WidgetError({ name, onRetry }: { name: string; onRetry?: () => void }) {
   return (
     <div className="widget-error" role="status">
       <span>{name} couldn’t load.</span>

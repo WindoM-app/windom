@@ -63,7 +63,7 @@ async function pushSections(
   await clearDirty(sent);
 }
 
-export interface SettingsBackendSync {
+interface SettingsBackendSync {
   /** Reconcile `localSettings` with the backend; `backendWins` on login. */
   syncWithBackend: (localSettings: Settings, backendWins?: boolean) => Promise<void>;
   /** Queue sections for the debounced upload. */

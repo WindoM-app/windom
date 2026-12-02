@@ -29,7 +29,7 @@ export const FILTERED = '[Filtered]';
 const MAX_SCRUBBED_CHARS = 16_384;
 
 /** Keys whose values never leave the process, matched at any depth of a log record. */
-export const SENSITIVE_KEY =
+const SENSITIVE_KEY =
   /authorization|cookie|passw|secret|token|email|e-mail|api[-_]?key|credential|^ip$|ip_?address|remote_?addr|x-forwarded-for|^body$|^data$|refresh|^code$/i;
 
 // Starts only where a run of address characters starts: without the lookbehind the engine
@@ -42,7 +42,7 @@ const BEARER_PATTERN = /\b(Bearer|Basic)\s+[\w.~+/=-]+/gi;
 const QUERY_PATTERN = /\?[^\s"'<>)]+/g;
 
 /** Removes emails, JWTs and bearer/basic credentials from text, leaving the rest intact. */
-export function scrubSecrets(value: string): string {
+function scrubSecrets(value: string): string {
   // Scrubbed whole, then cut: cutting first could split a secret into a piece no pattern
   // recognises. Every pattern here is linear, so the length costs time, not blocking.
   const scrubbed = value
