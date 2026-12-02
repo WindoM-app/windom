@@ -79,6 +79,7 @@ export function migrateFlatToSectioned(legacy: LegacySettings): Settings {
       gmail: { ...d.integrations.gmail },
       github: { ...d.integrations.github },
     },
+    layout: d.layout,
   };
 }
 

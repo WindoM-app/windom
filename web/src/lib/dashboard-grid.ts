@@ -1,0 +1,265 @@
+/**
+ * The dashboard grid (#591): where each widget sits, as cells of a grid that
+ * fills the window. Pure functions only; react-grid-layout draws it.
+ *
+ * Positions are stored left-to-right. Whether a widget shows is still decided
+ * by its own setting (weather.show, widgets.showFocus, ...); the layout only
+ * says where it goes.
+ */
+
+export interface GridItem {
+  /** Widget id. */
+  i: WidgetId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface LayoutSettings {
+  v: 1;
+  /** The 32-column layout. */
+  items: GridItem[];
+  /** The 16-column layout for narrow windows; empty until the user edits it. */
+  small: GridItem[];
+  /** The template the layout came from, if any. */
+  template: string;
+}
+
+export const WIDGET_IDS = ['weather', 'links', 'spotify', 'clock', 'finance', 'focus', 'quote', 'player'] as const;
+export type WidgetId = (typeof WIDGET_IDS)[number];
+
+type Place = Omit<GridItem, 'i'>;
+
+export interface WidgetSpec {
+  label: string;
+  minW: number;
+  minH: number;
+  /** Where the content sits inside its cells. */
+  align: 'start' | 'center' | 'end';
+  big: Place;
+  small: Place;
+}
+
+/**
+ * Defaults reproduce the page as it was before the grid. The last row stays
+ * free on the left and right: the settings and sidebar buttons sit there.
+ */
+export const WIDGETS: Record<WidgetId, WidgetSpec> = {
+  weather: {
+    label: 'Weather',
+    minW: 3,
+    minH: 2,
+    align: 'start',
+    big: { x: 0, y: 0, w: 6, h: 2 },
+    small: { x: 0, y: 0, w: 4, h: 2 },
+  },
+  links: {
+    label: 'Quick links',
+    minW: 3,
+    minH: 2,
+    align: 'end',
+    big: { x: 7, y: 0, w: 11, h: 2 },
+    small: { x: 4, y: 0, w: 7, h: 2 },
+  },
+  spotify: {
+    label: 'Spotify controls',
+    minW: 3,
+    minH: 2,
+    align: 'start',
+    big: { x: 18, y: 0, w: 9, h: 2 },
+    small: { x: 11, y: 0, w: 5, h: 2 },
+  },
+  clock: {
+    label: 'Clock and greeting',
+    minW: 6,
+    minH: 3,
+    align: 'center',
+    big: { x: 8, y: 4, w: 16, h: 6 },
+    small: { x: 2, y: 2, w: 12, h: 5 },
+  },
+  finance: {
+    label: 'Finance',
+    minW: 5,
+    minH: 4,
+    align: 'center',
+    big: { x: 1, y: 4, w: 7, h: 9 },
+    small: { x: 11, y: 12, w: 5, h: 5 },
+  },
+  focus: {
+    label: 'Main focus',
+    minW: 8,
+    minH: 3,
+    align: 'center',
+    big: { x: 8, y: 10, w: 16, h: 4 },
+    small: { x: 2, y: 7, w: 12, h: 5 },
+  },
+  quote: {
+    label: 'Quote',
+    minW: 6,
+    minH: 2,
+    align: 'center',
+    big: { x: 8, y: 15, w: 16, h: 3 },
+    small: { x: 1, y: 12, w: 10, h: 3 },
+  },
+  player: {
+    label: 'Spotify player',
+    minW: 6,
+    minH: 2,
+    align: 'start',
+    big: { x: 0, y: 13, w: 8, h: 4 },
+    small: { x: 0, y: 15, w: 8, h: 2 },
+  },
+};
+
+export const BIG_COLS = 32;
+export const SMALL_COLS = 16;
+/** Narrowest a column may get before the 16-column layout takes over. */
+export const MIN_COL_WIDTH = 24;
+/** Shortest a row may get before the grid drops from 18 rows to 16. */
+export const MIN_ROW_HEIGHT = 32;
+export const GRID_GAP = 8;
+export const GRID_PADDING = 16;
+
+export const defaultLayout: LayoutSettings = {
+  v: 1,
+  items: WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
+  small: [],
+  template: '',
+};
+
+export interface GridShape {
+  cols: number;
+  rows: number;
+  colWidth: number;
+  rowHeight: number;
+  small: boolean;
+}
+
+const cellSize = (total: number, count: number) => (total - 2 * GRID_PADDING - (count - 1) * GRID_GAP) / count;
+
+/** 32 columns while each stays at least MIN_COL_WIDTH wide; 18 rows while each stays MIN_ROW_HEIGHT tall. */
+export function gridShape(width: number, height: number): GridShape {
+  const small = cellSize(width, BIG_COLS) < MIN_COL_WIDTH;
+  const cols = small ? SMALL_COLS : BIG_COLS;
+  const rows = cellSize(height, 18) >= MIN_ROW_HEIGHT ? 18 : 16;
+  return { cols, rows, colWidth: cellSize(width, cols), rowHeight: Math.max(1, cellSize(height, rows)), small };
+}
+
+const overlaps = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+function fits(place: Place, taken: Place[], cols: number, rows: number): boolean {
+  return (
+    place.x >= 0 &&
+    place.y >= 0 &&
+    place.x + place.w <= cols &&
+    place.y + place.h <= rows &&
+    !taken.some((t) => overlaps(place, t))
+  );
+}
+
+/** The first free spot of this size, reading the grid row by row; null when none. */
+export function findSpot(w: number, h: number, taken: Place[], cols: number, rows: number): Place | null {
+  for (let y = 0; y + h <= rows; y++) {
+    for (let x = 0; x + w <= cols; x++) {
+      if (fits({ x, y, w, h }, taken, cols, rows)) return { x, y, w, h };
+    }
+  }
+  return null;
+}
+
+function isItem(value: unknown): value is GridItem {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.i === 'string' &&
+    (WIDGET_IDS as readonly string[]).includes(v.i) &&
+    ['x', 'y', 'w', 'h'].every((k) => Number.isInteger(v[k]))
+  );
+}
+
+/**
+ * A usable layout from anything stored: unknown widgets and duplicates dropped,
+ * sizes kept within the widget's minimum and the grid, overlaps resolved by
+ * moving the later widget, and every widget present. A widget that cannot be
+ * placed at its stored spot goes to its default, then to the first free spot,
+ * then shrinks to its minimum; only on a full grid is it left out.
+ */
+export function sanitizeLayout(stored: unknown, cols: number, rows: number, small = cols === SMALL_COLS): GridItem[] {
+  const list = Array.isArray(stored) ? stored.filter(isItem) : [];
+  const seen = new Set<string>();
+  const wanted: GridItem[] = [];
+  for (const item of list) {
+    if (seen.has(item.i)) continue;
+    seen.add(item.i);
+    wanted.push(item);
+  }
+  for (const i of WIDGET_IDS) {
+    if (!seen.has(i)) wanted.push({ i, ...WIDGETS[i][small ? 'small' : 'big'] });
+  }
+
+  const placed: GridItem[] = [];
+  for (const item of wanted) {
+    const spec = WIDGETS[item.i];
+    const w = Math.min(cols, Math.max(spec.minW, item.w));
+    const h = Math.min(rows, Math.max(spec.minH, item.h));
+    const clamped = { x: Math.min(Math.max(0, item.x), cols - w), y: Math.min(Math.max(0, item.y), rows - h), w, h };
+    const fallback = WIDGETS[item.i][small ? 'small' : 'big'];
+    const place =
+      [clamped, fallback].find((p) => fits(p, placed, cols, rows)) ??
+      findSpot(w, h, placed, cols, rows) ??
+      findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
+    if (place) placed.push({ i: item.i, ...place });
+  }
+  return placed;
+}
+
+/**
+ * Move `id` to `to`. A widget whose spot it lands on, if exactly one, swaps
+ * into the moved widget's old spot when it fits there; otherwise the move is
+ * refused and null returned.
+ */
+export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: number, rows: number): GridItem[] | null {
+  const moving = layout.find((g) => g.i === id);
+  if (!moving) return null;
+  const others = layout.filter((g) => g.i !== id);
+  if (to.x < 0 || to.y < 0 || to.x + to.w > cols || to.y + to.h > rows) return null;
+  const hit = others.filter((g) => overlaps(g, to));
+  if (hit.length === 0) return layout.map((g) => (g.i === id ? { i: id, ...to } : g));
+  if (hit.length > 1) return null;
+  const [other] = hit;
+  const rest = others.filter((g) => g.i !== other.i);
+  // First the other widget takes the moved one's old place at its own size.
+  const swapped = { x: moving.x, y: moving.y, w: other.w, h: other.h };
+  if (fits(swapped, [...rest, { i: id, ...to }], cols, rows)) {
+    return layout.map((g) => (g.i === id ? { i: id, ...to } : g.i === other.i ? { i: other.i, ...swapped } : g));
+  }
+  // Otherwise the two exchange their cells outright, when each meets the other's minimum.
+  const fitsSpec = (w: WidgetId, p: Place) => p.w >= WIDGETS[w].minW && p.h >= WIDGETS[w].minH;
+  const mine = { x: moving.x, y: moving.y, w: moving.w, h: moving.h };
+  const theirs = { x: other.x, y: other.y, w: other.w, h: other.h };
+  if (!fitsSpec(id, theirs) || !fitsSpec(other.i, mine)) return null;
+  return layout.map((g) => (g.i === id ? { i: id, ...theirs } : g.i === other.i ? { i: other.i, ...mine } : g));
+}
+
+/** Left-to-right coordinates shown right-to-left, and back (the same operation). */
+export function mirror(layout: GridItem[], cols: number): GridItem[] {
+  return layout.map((g) => ({ ...g, x: cols - g.x - g.w }));
+}
+
+/** Layouts are stored in 18-row coordinates; a 16-row window shows them scaled. */
+export const STORED_ROWS = 18;
+
+export function scaleRows(layout: GridItem[], from: number, to: number): GridItem[] {
+  if (from === to) return layout;
+  // Map both edges, so widgets that touched still touch and none that were apart overlap.
+  const edge = (row: number) => Math.round((row * to) / from);
+  return layout.map((g) => ({ ...g, y: edge(g.y), h: Math.max(WIDGETS[g.i].minH, edge(g.y + g.h) - edge(g.y)) }));
+}
+
+/** What to draw for a window of this shape, from what is stored. */
+export function layoutFor(stored: LayoutSettings, shape: GridShape): GridItem[] {
+  const source = shape.small ? stored.small : stored.items;
+  const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small);
+  return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small);
+}

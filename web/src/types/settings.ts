@@ -1,3 +1,6 @@
+import type { LayoutSettings } from '../lib/dashboard-grid';
+import { defaultLayout } from '../lib/dashboard-grid';
+
 // ─── Shared sub-types ────────────────────────────────────────────────────────
 
 export interface QuickLink {
@@ -110,6 +113,8 @@ export interface Settings {
   /** Stored under chrome.storage.local key (windom_focus) - device-local, never synced. */
   focus: FocusSettings;
   integrations: IntegrationsSettings;
+  /** Where each widget sits on the dashboard grid (#591). */
+  layout: LayoutSettings;
 }
 
 /** Schema version - increment whenever the shape changes incompatibly. */
@@ -214,6 +219,7 @@ export const defaultSettings: Settings = {
     gmail: { connected: false, show: true },
     github: { connected: false, show: true },
   },
+  layout: defaultLayout,
 };
 
 export const defaultLegacySettings: LegacySettings = {
