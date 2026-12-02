@@ -4,7 +4,7 @@
  */
 import catalog from '../data/spotify-catalog.json';
 
-export interface MusicCategory {
+interface MusicCategory {
   id: string;
   label: string;
   playlists: string[];

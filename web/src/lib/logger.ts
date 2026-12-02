@@ -13,9 +13,9 @@
  * `VITE_DEBUG=true`.
  */
 
-export const DEBUG: boolean = import.meta.env.DEV || import.meta.env.VITE_DEBUG === 'true';
+const DEBUG: boolean = import.meta.env.DEV || import.meta.env.VITE_DEBUG === 'true';
 
-export interface Logger {
+interface Logger {
   debug: (...args: unknown[]) => void;
   info: (...args: unknown[]) => void;
   warn: (...args: unknown[]) => void;

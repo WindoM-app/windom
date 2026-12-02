@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/background/index.ts",
+    "src/content/index.ts",
+    "src/offscreen/spotify.ts",
+    "scripts/*.mjs"
+  ],
+  "ignore": [
+    ".stryker-tmp/**"
+  ],
+  "ignoreDependencies": [
+    "@types/chrome"
+  ]
+}

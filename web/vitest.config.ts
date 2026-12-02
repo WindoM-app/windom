@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // Stryker's sandboxes are copies of src/; a leftover one must not run twice.
+    exclude: ['**/node_modules/**', '.stryker-tmp/**'],
   },
 });

@@ -60,19 +60,19 @@ export interface FocusSettings {
   completed: boolean;
 }
 
-export interface CalendarIntegration {
+interface CalendarIntegration {
   days: 7 | 14 | 30;
   /** Derived from OAuth state - excluded from backend sync. */
   connected: boolean;
 }
 
-export interface SpotifyIntegration {
+interface SpotifyIntegration {
   /** Derived from OAuth state - excluded from backend sync. */
   connected: boolean;
   showTopTracks: boolean;
 }
 
-export interface FinanceIntegration {
+interface FinanceIntegration {
   watchlistTickers: string[];
   cryptoWatchlist: string[];
   showStocks: boolean;
@@ -80,14 +80,14 @@ export interface FinanceIntegration {
   connected: boolean;
 }
 
-export interface GmailIntegration {
+interface GmailIntegration {
   /** Derived from OAuth state - excluded from backend sync. */
   connected: boolean;
   /** Whether to show the Gmail widget in the sidebar. */
   show: boolean;
 }
 
-export interface GitHubIntegration {
+interface GitHubIntegration {
   /** Derived from PAT existence - excluded from backend sync. */
   connected: boolean;
   /** Whether to show the GitHub widget in the sidebar. */
@@ -118,9 +118,6 @@ export interface Settings {
   /** The user's own templates (#599): its own section, so each stays under sync storage's 8 KB per item. */
   templates: { saved: SavedTemplate[] };
 }
-
-/** Schema version - increment whenever the shape changes incompatibly. */
-export const SETTINGS_VERSION = 2;
 
 // ─── Legacy flat type (kept for migration only) ───────────────────────────────
 

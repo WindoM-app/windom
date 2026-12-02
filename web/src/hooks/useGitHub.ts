@@ -4,7 +4,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import { GITHUB_POLL_INTERVAL_MS } from '../lib/timing-constants';
 import { startVisibleInterval } from '../lib/visible-interval';
 
-export interface GitHubSummary {
+interface GitHubSummary {
   notificationCount: number;
   reviewRequested: number;
   assignedIssues: number;

@@ -25,7 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 let lastPurgeAt = 0;
 
-export interface AuditEntry {
+interface AuditEntry {
   /** Null when there is no account to attribute the event to (unknown email, deleted account). */
   userId: string | null;
   sessionId?: string | null;
@@ -81,7 +81,7 @@ export async function purgeExpiredAuditLogs(now = new Date()): Promise<number> {
   return deleted.length;
 }
 
-export interface ActivityEntry {
+interface ActivityEntry {
   action: AuditAction;
   createdAt: Date;
   device: string | null;

@@ -43,7 +43,7 @@ export interface SettingsResponse<T> {
 
 export type DirtyMap = Record<string, number>;
 
-export type SyncPlan =
+type SyncPlan =
   /** The server holds nothing: upload every local section. */
   | { kind: 'push-all' }
   /** The server is where we left it: upload only what changed here. */

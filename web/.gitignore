@@ -1,3 +1,7 @@
 
 # tsc incremental build state - regenerated on every build
 tsconfig.tsbuildinfo
+
+# Stryker mutation testing
+.stryker-tmp/
+reports/mutation/

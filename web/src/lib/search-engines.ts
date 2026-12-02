@@ -2,7 +2,7 @@
 import type { GeneralSettings } from '../types/settings';
 import { isValidUrl } from '../utils/url';
 
-export type SearchEngine = GeneralSettings['searchEngine'];
+type SearchEngine = GeneralSettings['searchEngine'];
 
 export const ENGINES: Record<SearchEngine, string> = {
   google: 'https://www.google.com/search?q=',

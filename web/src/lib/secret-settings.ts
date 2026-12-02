@@ -17,7 +17,7 @@ const log = createLogger('secrets');
 export const SECRETS_KEY = 'windom_secrets';
 
 /** Settings fields that hold a key or secret, by section. */
-export const SECRET_FIELDS = {
+const SECRET_FIELDS = {
   background: ['unsplashApiKey'],
 } as const;
 

@@ -6,7 +6,7 @@ const refreshLog = createLogger('auth:refresh');
 
 // Injected at build time via vite.config.ts define
 declare const __BACKEND_URL__: string;
-export const BASE_URL = typeof __BACKEND_URL__ !== 'undefined' ? __BACKEND_URL__ : 'http://localhost:8080';
+const BASE_URL = typeof __BACKEND_URL__ !== 'undefined' ? __BACKEND_URL__ : 'http://localhost:8080';
 
 const ACCESS_TOKEN_KEY = 'windom_access_token';
 const LEGACY_REFRESH_TOKEN_KEY = 'windom_refresh_token';
@@ -85,7 +85,7 @@ const REFRESH_LOCK_KEY = 'windom_refresh_lock';
 let lastRefreshTransient = false;
 
 /** True when the last refresh failed without saying anything about the session: 429, 5xx or no network. */
-export function refreshFailedTransiently(): boolean {
+function refreshFailedTransiently(): boolean {
   return lastRefreshTransient;
 }
 
@@ -107,7 +107,7 @@ export function isProviderRoute(path: string): boolean {
   const route = path.split('?')[0] ?? '';
   return PROVIDER_ROUTES.some((p) => route === p || route.startsWith(`${p}/`));
 }
-export const REFRESH_LOCK_TTL_MS = 45_000; // tolerate slow provider/network responses across tabs
+const REFRESH_LOCK_TTL_MS = 45_000; // tolerate slow provider/network responses across tabs
 const LOCK_POLL_MS = 200;
 /** How long a 401 waits for a tab that won a concurrent refresh to store its token. */
 const ROTATED_COOKIE_WAIT_MS = 250;

@@ -36,7 +36,7 @@ export const GLASS_IOR = 1.5;
  * the rim is reflecting, and reflection is drawn separately as the specular
  * highlight.
  */
-export const MAX_INCIDENCE = (65 * Math.PI) / 180;
+const MAX_INCIDENCE = (65 * Math.PI) / 180;
 
 /**
  * Surface height across the bezel, as a function of depth into the pane.
@@ -117,7 +117,7 @@ export interface GlassSurface {
   ior?: number;
 }
 
-export interface DisplacementField {
+interface DisplacementField {
   /**
    * RGBA bytes: red carries x, green carries y, 128 being no displacement.
    * Pinned to ArrayBuffer rather than the default ArrayBufferLike, because
@@ -341,7 +341,7 @@ export const WOBBLE_PX = 3;
 /** The pointer starts to pull a pane this far outside its edge. */
 export const WOBBLE_REACH_PX = 24;
 
-export interface Wobble {
+interface Wobble {
   /** Scale offsets: 0.01 = 1% wider. */
   sx: number;
   sy: number;

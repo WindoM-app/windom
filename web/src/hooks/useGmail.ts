@@ -5,7 +5,7 @@ import { useGmailAvailable } from './useServerFeatures';
 import { GMAIL_POLL_INTERVAL_MS } from '../lib/timing-constants';
 import { startVisibleInterval } from '../lib/visible-interval';
 
-export interface GmailMessage {
+interface GmailMessage {
   id: string;
   from: string;
   subject: string;
@@ -13,7 +13,7 @@ export interface GmailMessage {
   date: string;
 }
 
-export interface GmailSummary {
+interface GmailSummary {
   unreadCount: number;
   messages: GmailMessage[];
 }

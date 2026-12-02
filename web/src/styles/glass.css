@@ -219,9 +219,6 @@
    legible on it the way it does in the reference - through the shadow it
    already carries, not by drowning everything underneath.
    ───────────────────────────────────────────────────────────────────────── */
-
-.glass-panel::after {
-}
 .glass-panel {
   background-color: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -229,32 +226,20 @@
     0 20px 50px rgba(0, 0, 0, 0.3),
     0 1px 2px rgba(0, 0, 0, 0.12);
 }
-
-.glass-sidebar::after {
-}
 .glass-sidebar {
   background-color: rgba(255, 255, 255, 0.09);
   border-left: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow: -10px 0 34px rgba(0, 0, 0, 0.22);
-}
-
-.glass-quote::after {
 }
 .glass-quote {
   background-color: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
 }
-
-.glass-credit::after {
-}
 .glass-credit {
   background-color: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
-}
-
-.glass-dock::after {
 }
 .glass-dock {
   /* Small chrome needs more material than a panel does.
@@ -488,8 +473,6 @@
 
 .glass-control,
 .settings-input,
-.settings-select,
-.settings-file-input,
 .settings-close,
 .settings-reset-btn,
 .todo-input,
@@ -566,7 +549,6 @@
 /* Focus is a state the keyboard has to be able to see, so it reads as a ring
    rather than a brightness change. */
 .settings-input:focus,
-.settings-select:focus,
 .todo-input:focus,
 .glass-control:focus-visible,
 .glass-input:focus {
@@ -668,7 +650,6 @@ main:focus {
 .editable-name:focus-visible,
 .focus-input:focus-visible,
 .settings-input:focus-visible,
-.settings-select:focus-visible,
 .todo-input:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;

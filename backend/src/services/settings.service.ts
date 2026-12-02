@@ -8,13 +8,13 @@ import { userSettings } from '../db/schema.js';
  * so two writes can never share one. Clients treat it as an opaque token and
  * compare it for equality - never against their own clock.
  */
-export interface SettingsRecord {
+interface SettingsRecord {
   data: Record<string, unknown>;
   /** Server revision in epoch ms. */
   updatedAt: number;
 }
 
-export interface SettingsWriteResult extends SettingsRecord {
+interface SettingsWriteResult extends SettingsRecord {
   /** The revision this write replaced; null when it created the row. */
   previousUpdatedAt: number | null;
 }

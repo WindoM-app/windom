@@ -31,7 +31,7 @@ export const isFlagged = (id: WidgetId): id is FlaggedWidget => (FLAGGED_WIDGETS
 export const canRemove = (id: WidgetId) => id !== 'clock';
 
 /** Whether a flagged widget's own setting has it on. */
-export function flagOn(id: FlaggedWidget, settings: Pick<Settings, 'weather' | 'widgets'>): boolean {
+function flagOn(id: FlaggedWidget, settings: Pick<Settings, 'weather' | 'widgets'>): boolean {
   switch (id) {
     case 'weather':
       return settings.weather.show;

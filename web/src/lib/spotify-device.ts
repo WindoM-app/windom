@@ -10,7 +10,7 @@ import { SPOTIFY_RESUME_KEY } from './spotify-player-protocol';
 import type { SpotifyTokenSource } from './spotify-token';
 
 export const SPOTIFY_DEVICE_KEY = 'windom_spotify';
-export const SPOTIFY_DEVICE_SCOPES = [
+const SPOTIFY_DEVICE_SCOPES = [
   'user-read-currently-playing',
   'user-read-playback-state',
   'user-modify-playback-state',
@@ -24,7 +24,7 @@ export const SPOTIFY_DEVICE_SCOPES = [
  * Asked for only when the user turns on playback inside WindoM. Spotify's player
  * requires the two account scopes; WindoM never reads or stores the email.
  */
-export const SPOTIFY_PLAYER_SCOPES = 'streaming user-read-email user-read-private';
+const SPOTIFY_PLAYER_SCOPES = 'streaming user-read-email user-read-private';
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -33,7 +33,7 @@ const LOCK = 'windom-spotify-token';
 const EXPIRY_MARGIN_MS = 60_000;
 const TOKEN_TIMEOUT_MS = 10_000;
 
-export interface SpotifyDeviceConnection {
+interface SpotifyDeviceConnection {
   v: 1;
   clientId: string;
   scopes: string;

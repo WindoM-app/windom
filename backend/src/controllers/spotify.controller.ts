@@ -102,8 +102,6 @@ export async function getTopTracksController(req: FastifyRequest, reply: Fastify
   void reply.send({ tracks: result.data });
 }
 
-const commandSchema = z.enum(['play', 'pause', 'next', 'previous']);
-
 const playBodySchema = z
   .object({ contextUri: z.string().regex(SPOTIFY_CONTEXT_URI).optional() })
   .strict()
@@ -111,7 +109,7 @@ const playBodySchema = z
   .nullable();
 
 /** Factory: returns a Fastify handler for the given playback command. */
-export function playbackCommandController(
+function playbackCommandController(
   command: PlaybackCommand,
 ): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
@@ -154,12 +152,6 @@ export async function getSpotifyMeController(req: FastifyRequest, reply: Fastify
   }
   // Return minimal connected status (the extension doesn't use full /me data)
   void reply.send({ connected: true });
-}
-
-// Validate that a value is a valid playback command
-export function parsePlaybackCommand(value: string): PlaybackCommand | null {
-  const result = commandSchema.safeParse(value);
-  return result.success ? result.data : null;
 }
 
 const offsetQuerySchema = z.object({ offset: z.coerce.number().int().min(0).max(10_000).default(0) });

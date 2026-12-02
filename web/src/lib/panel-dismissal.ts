@@ -21,7 +21,7 @@
  * The backdrop is included deliberately: it dismisses the app centre through its
  * own handler, and should not take the panel with it.
  */
-export const PANEL_SATELLITE_SELECTOR = '.app-center-panel, .app-center-backdrop';
+const PANEL_SATELLITE_SELECTOR = '.app-center-panel, .app-center-backdrop';
 
 /** The nearest element for a node, so text nodes resolve to their parent. */
 function asElement(target: Node | null): Element | null {

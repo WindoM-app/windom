@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { config } from '../config.js';
+import { ACCESS_TOKEN_TTL } from '../types/constants.js';
 
-const ACCESS_TTL = '15m';
 const accessSecret = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
 export interface AccessTokenPayload {
@@ -24,7 +24,7 @@ export async function signAccessToken(payload: AccessTokenPayload): Promise<stri
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(payload.sub)
     .setIssuedAt()
-    .setExpirationTime(ACCESS_TTL)
+    .setExpirationTime(ACCESS_TOKEN_TTL)
     .setIssuer('windom-api')
     .setAudience('windom-extension')
     .sign(accessSecret);

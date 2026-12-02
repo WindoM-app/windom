@@ -3,14 +3,14 @@ import { useSettings } from '../contexts/SettingsContext';
 import { localStore } from '../lib/chrome-storage';
 import { startVisibleInterval } from '../lib/visible-interval';
 
-export interface StockQuote {
+interface StockQuote {
   symbol: string;
   price: number;
   change: number;
   changePercent: number;
 }
 
-export interface CryptoQuote {
+interface CryptoQuote {
   id: string;
   symbol: string;
   price: number;

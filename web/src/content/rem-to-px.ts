@@ -16,7 +16,7 @@
  * `calc(100% - .5rem)`. One glued to an identifier (`--gap-2rem`, `.mt-1rem`)
  * is left alone.
  */
-export const OVERLAY_ROOT_PX = 16;
+const OVERLAY_ROOT_PX = 16;
 
 const REM_LENGTH = /(?<![\w.-])(-?(?:\d+(?:\.\d*)?|\.\d+))rem(?![\w-])/gi;
 

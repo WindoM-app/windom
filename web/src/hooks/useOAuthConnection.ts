@@ -13,7 +13,7 @@ export interface OAuthConnectionConfig<A> {
   disconnectFailedMessage: string;
 }
 
-export interface OAuthConnection<A> {
+interface OAuthConnection<A> {
   busy: boolean;
   error: string;
   setError: (error: string) => void;

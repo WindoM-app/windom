@@ -10,7 +10,7 @@ import { parseDeviceLabel } from '../lib/device-label.js';
 
 type SessionRow = typeof refreshSessions.$inferSelect;
 
-export interface ActiveSession {
+interface ActiveSession {
   id: string;
   deviceId: string;
   createdAt: Date;
@@ -148,16 +148,6 @@ export async function findReusedSession(rawToken: string, now = Date.now()): Pro
   return live ? session : null;
 }
 
-/** Check whether a session already has a rotated child (token reuse detection). */
-export async function hasChildSession(sessionId: string): Promise<boolean> {
-  const [child] = await db
-    .select({ id: refreshSessions.id })
-    .from(refreshSessions)
-    .where(eq(refreshSessions.rotatedFromId, sessionId))
-    .limit(1);
-  return !!child;
-}
-
 /** Whether a session has hit the renewal cap and must force re-login. */
 export function isRenewalCapReached(renewalCount: number): boolean {
   return renewalCount >= MAX_RENEWALS;
@@ -244,9 +234,9 @@ export async function revokeOwnedSession(userId: string, sessionId: string): Pro
   return revoked.length > 0;
 }
 
-export type SessionRotationError = 'SESSION_NOT_FOUND' | 'SESSION_LIMIT_REACHED' | 'TOKEN_REUSE_DETECTED';
+type SessionRotationError = 'SESSION_NOT_FOUND' | 'SESSION_LIMIT_REACHED' | 'TOKEN_REUSE_DETECTED';
 
-export type SessionRotationResult =
+type SessionRotationResult =
   { ok: true; rawRefreshToken: string; sessionId: string } | { ok: false; error: SessionRotationError };
 
 /**

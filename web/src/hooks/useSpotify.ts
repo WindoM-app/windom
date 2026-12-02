@@ -33,8 +33,6 @@ import {
   type SpotifyTrack,
 } from '../lib/spotify-api';
 
-export type { SpotifyTrack } from '../lib/spotify-api';
-
 export type SpotifyProblem =
   | { kind: 'starting' }
   | { kind: SpotifyFailure; source: 'poll' }

@@ -3,7 +3,7 @@ import { pool } from '../db/client.js';
 import { logger } from '../lib/logger.js';
 
 /** Outcome of probing the database for reachability and write capability. */
-export interface DbProbe {
+interface DbProbe {
   /** 'up' = reachable and writable, 'read-only' = reachable but rejects writes, 'down' = unreachable. */
   status: 'up' | 'read-only' | 'down';
   /** Round-trip time of the probe query in milliseconds. */
@@ -22,7 +22,7 @@ export interface DbProbe {
  * enables read-only mode on its own once a volume passes 90% usage, so this is a
  * recurring state rather than a one-off.
  */
-export async function probeDb(): Promise<DbProbe> {
+async function probeDb(): Promise<DbProbe> {
   const startedAt = Date.now();
   try {
     const result = await pool.query<{ read_only: string }>('select current_setting($1) as read_only', [

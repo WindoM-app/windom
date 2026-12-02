@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useCallback, useRef, useEffect, ty
 //   idle → entering (UI fades out) → entering-overlay (overlay fades in) → active
 //   active → exiting-overlay (overlay fades out) → exiting (UI fades in) → idle
 // Background zoom spans the full enter/exit duration (3s).
-export type FocusPhase = 'idle' | 'entering' | 'entering-overlay' | 'active' | 'exiting-overlay' | 'exiting';
+type FocusPhase = 'idle' | 'entering' | 'entering-overlay' | 'active' | 'exiting-overlay' | 'exiting';
 
 interface FocusTimerContextValue {
   phase: FocusPhase;

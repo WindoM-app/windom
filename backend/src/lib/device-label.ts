@@ -11,7 +11,7 @@
  * User-Agent strings are identical.
  */
 
-export interface ClientHints {
+interface ClientHints {
   /** Raw `Sec-CH-UA` header, e.g. `"Chromium";v="130", "Brave";v="130"`. */
   brands?: string;
   /** Raw `Sec-CH-UA-Platform` header, e.g. `"Windows"`. */
