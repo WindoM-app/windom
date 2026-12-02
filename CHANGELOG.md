@@ -34,6 +34,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   fade with reduced motion) on the dark glass of WindoM's other panes. Escape,
   the backdrop and × all close it the same way, and focus returns to what
   opened it.
+- The sidebar has tabs: History, Tasks, Calendar, Top tracks, Gmail and
+  GitHub each get one, and only the chosen section shows instead of one long
+  scroll. A section that is pinned to the grid, switched off or not connected
+  gets no tab; with one section left there are no tabs at all. Arrow keys,
+  Home and End move between tabs, opening the sidebar focuses the current
+  one, and each device remembers the last tab picked.
 
 ## [1.11.0] - 2026-12-02
 
