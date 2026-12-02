@@ -5420,26 +5420,28 @@ a.spotify-dock-track-name:hover {
    Guide Button & Panel
    ============================================================ */
 .guide-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  /* The same 42px dark glass pill as the settings and sidebar buttons. */
+  width: 42px;
+  height: 42px;
+  padding: 0;
   border-radius: var(--r-pill);
-  width: 34px;
-  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.6);
+  color: white;
   cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    transform 0.2s;
+  opacity: 0.8;
   flex-shrink: 0;
+  transition: opacity var(--dur-sm) var(--ease-out);
 }
-.guide-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: rgba(255, 255, 255, 0.95);
-  transform: scale(1.08);
+.guide-btn:hover,
+.guide-btn[aria-expanded='true'] {
+  opacity: 1;
+}
+.guide-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .guide-panel {
@@ -5450,10 +5452,6 @@ a.spotify-dock-track-name:hover {
   width: min(360px, calc(100vw - 32px));
   max-height: min(480px, calc(100vh - 80px));
   border-radius: var(--r-card);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -5462,6 +5460,11 @@ a.spotify-dock-track-name:hover {
 
 /* Focus lands on the panel itself when it opens, so a screen reader reads its
    name; the container is not a control and needs no ring. */
+/* Dark glass, like the settings sheet: a veil strong enough for small text.
+   Two classes, so it outranks glass.css (loaded later) for the fill. */
+.guide-panel.glass-panel {
+  background-color: rgba(20, 20, 23, 0.86);
+}
 .guide-panel:focus {
   outline: none;
 }

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   GLASS_IOR,
   Spring,
+  STILL,
+  WOBBLE_PX,
+  WOBBLE_REACH_PX,
+  wobbleToward,
   buildDisplacementField,
   refractionOffset,
   roundedRectDistance,
@@ -205,5 +209,44 @@ describe('spring', () => {
     s.snap(7);
     expect(s.value).toBe(7);
     expect(s.step(1 / 60)).toBe(false);
+  });
+});
+
+describe('wobbleToward', () => {
+  const box = { left: 100, top: 100, width: 200, height: 50 };
+
+  it('is still when the pointer is far away', () => {
+    expect(wobbleToward(box, 0, 0)).toBe(STILL);
+  });
+
+  it('stretches toward a pointer at an edge and narrows across it', () => {
+    const w = wobbleToward(box, 300, 125);
+    expect(w.sx).toBeGreaterThan(0);
+    expect(w.sy).toBeLessThan(0);
+  });
+
+  it('gives the same number of pixels whatever the size', () => {
+    const small = wobbleToward({ left: 0, top: 0, width: 42, height: 42 }, 42, 21);
+    const big = wobbleToward({ left: 0, top: 0, width: 520, height: 520 }, 520, 21 * (520 / 42));
+    expect(small.sx * 42).toBeCloseTo(WOBBLE_PX, 5);
+    expect(big.sx * 520).toBeCloseTo(WOBBLE_PX, 5);
+  });
+
+  it('starts within reach of the edge, not only inside', () => {
+    expect(wobbleToward(box, 300 + WOBBLE_REACH_PX - 1, 125)).not.toBe(STILL);
+    expect(wobbleToward(box, 300 + WOBBLE_REACH_PX + 5, 125)).toBe(STILL);
+  });
+
+  it('never gives more than the cap', () => {
+    for (const [x, y] of [
+      [100, 100],
+      [300, 150],
+      [200, 125],
+      [320, 170],
+    ]) {
+      const w = wobbleToward(box, x!, y!);
+      expect(Math.abs(w.sx * box.width)).toBeLessThanOrEqual(WOBBLE_PX + 1e-9);
+      expect(Math.abs(w.sy * box.height)).toBeLessThanOrEqual(WOBBLE_PX + 1e-9);
+    }
   });
 });
