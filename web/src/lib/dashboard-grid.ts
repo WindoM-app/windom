@@ -111,7 +111,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 3,
     align: 'center',
     big: { x: 8, y: 4, w: 16, h: 6 },
-    small: { x: 2, y: 2, w: 12, h: 5 },
+    small: { x: 2, y: 2, w: 12, h: 4 },
   },
   finance: {
     label: 'Finance',
@@ -119,7 +119,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 4,
     align: 'center',
     big: { x: 1, y: 4, w: 7, h: 9 },
-    small: { x: 11, y: 12, w: 5, h: 5 },
+    small: { x: 11, y: 10, w: 5, h: 7 },
   },
   focus: {
     label: 'Main focus',
@@ -127,7 +127,7 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 3,
     align: 'center',
     big: { x: 8, y: 10, w: 16, h: 4 },
-    small: { x: 2, y: 7, w: 12, h: 5 },
+    small: { x: 2, y: 6, w: 12, h: 4 },
   },
   quote: {
     label: 'Quote',
@@ -135,15 +135,16 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 2,
     align: 'center',
     big: { x: 8, y: 15, w: 16, h: 3 },
-    small: { x: 1, y: 12, w: 10, h: 3 },
+    small: { x: 0, y: 10, w: 11, h: 3 },
   },
   player: {
     label: 'Spotify player',
     minW: 6,
-    minH: 2,
+    // Spotify's smallest frame is 80px: two rows are shorter than that.
+    minH: 3,
     align: 'start',
     big: { x: 0, y: 13, w: 8, h: 4 },
-    small: { x: 0, y: 15, w: 8, h: 2 },
+    small: { x: 0, y: 13, w: 8, h: 4 },
   },
   search: {
     label: 'Search',
