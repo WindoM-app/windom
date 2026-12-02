@@ -4,6 +4,7 @@ import { useSettings } from '../../contexts/SettingsContext';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { useSpotifyAccess } from '../../hooks/useSpotifyAccess';
 import { ENGINE_LABELS, destinationFor } from '../../lib/search-engines';
+import { sectionShown } from '../../lib/sidebar-sections';
 import { TodoSection } from '../sidebar/TodoSection';
 import { CalendarSection } from '../sidebar/CalendarSection';
 import { HistorySection } from '../sidebar/HistorySection';
@@ -28,7 +29,7 @@ function GridCard({ children }: { children: ReactNode }) {
 
 export function TodoCard() {
   const { settings } = useSettings();
-  return settings.general.showTodo ? (
+  return sectionShown('todo', settings) ? (
     <GridCard>
       <TodoSection />
     </GridCard>
@@ -36,16 +37,17 @@ export function TodoCard() {
 }
 
 export function CalendarCard() {
-  return (
+  const { settings } = useSettings();
+  return sectionShown('calendar', settings) ? (
     <GridCard>
       <CalendarSection />
     </GridCard>
-  );
+  ) : null;
 }
 
 export function HistoryCard() {
   const { settings } = useSettings();
-  return settings.general.showHistory ? (
+  return sectionShown('history', settings) ? (
     <GridCard>
       <HistorySection />
     </GridCard>
@@ -55,7 +57,7 @@ export function HistoryCard() {
 export function TopTracksCard() {
   const { settings } = useSettings();
   const spotify = useSpotifyAccess();
-  return spotify.source !== null && settings.integrations.spotify.showTopTracks ? (
+  return sectionShown('toptracks', settings, spotify.source) ? (
     <GridCard>
       <SpotifyTopTracks />
     </GridCard>
@@ -64,8 +66,7 @@ export function TopTracksCard() {
 
 export function GmailCard() {
   const { settings } = useSettings();
-  const { connected, show } = settings.integrations.gmail;
-  return connected && show ? (
+  return sectionShown('gmail', settings) ? (
     <GridCard>
       <GmailWidget />
     </GridCard>
@@ -74,8 +75,7 @@ export function GmailCard() {
 
 export function GitHubCard() {
   const { settings } = useSettings();
-  const { connected, show } = settings.integrations.github;
-  return connected && show ? (
+  return sectionShown('github', settings) ? (
     <GridCard>
       <GitHubWidget />
     </GridCard>
