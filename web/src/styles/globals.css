@@ -959,14 +959,90 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   width: min(1040px, calc(100vw - 48px));
   height: min(720px, calc(100vh - 48px));
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--r-card);
-  background: rgba(16, 16, 20, 0.96);
   color: var(--ink-primary);
   overflow: hidden;
+
+  /* Arrives over --dur-lg, leaves over --dur-lg-out; both collapse to one
+     short fade under reduced motion (below). */
+  --music-in: var(--dur-lg);
+  --music-out: var(--dur-lg-out);
+
+  /* The closed state is the end of the exit. The base rule owns the leaving
+     transition; [open] owns the arriving one. */
+  opacity: 0;
+  transition-property: opacity, translate, scale, display, overlay;
+  transition-duration: var(--music-out);
+  transition-timing-function: var(--ease-in);
+  transition-behavior: allow-discrete;
 }
+/* Dark glass: the panel material with a veil dense enough that covers and
+   titles read over any wallpaper - the near-solid look this pane always had.
+   Two classes, because glass.css loads later and its .glass-panel ground
+   would otherwise win the tie. */
+.music-library.glass-panel {
+  background-color: rgba(16, 16, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.music-library[open] {
+  opacity: 1;
+  transition-duration: var(--music-in);
+  transition-timing-function: var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
+/* Leaving: still open (and in the top layer) while it fades, then the
+   component calls close(). No presses land on a pane on its way out. */
+.music-library[open][data-closing] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--music-out);
+  transition-timing-function: var(--ease-in);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .music-library,
+  .music-library[open][data-closing] {
+    translate: 0 20px;
+    scale: 0.97;
+  }
+  .music-library[open] {
+    translate: 0 0;
+    scale: 1;
+    @starting-style {
+      translate: 0 20px;
+      scale: 0.97;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .music-library {
+    --music-in: var(--dur-fade);
+    --music-out: var(--dur-fade);
+  }
+}
+/* The scrim fades as a whole, blur included, on the pane's own timing. */
 .music-library::backdrop {
   background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(var(--scrim-blur));
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: var(--music-out);
+  transition-timing-function: var(--ease-in);
+  transition-behavior: allow-discrete;
+}
+.music-library[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--music-in);
+  transition-timing-function: var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
+.music-library[open][data-closing]::backdrop {
+  opacity: 0;
+  transition-duration: var(--music-out);
+  transition-timing-function: var(--ease-in);
 }
 .music-library-body {
   display: flex;

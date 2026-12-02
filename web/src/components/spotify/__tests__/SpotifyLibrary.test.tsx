@@ -11,6 +11,10 @@ const { saveEmbedItem, removeEmbedItem, playInWindom, access, lookUp } = vi.hois
 vi.mock('../../../lib/spotify-embed', () => ({ saveEmbedItem, removeEmbedItem }));
 vi.mock('../../../lib/spotify-player', () => ({ playInWindom }));
 vi.mock('../../../lib/spotify-playlist-info', () => ({ lookUpPlaylist: lookUp }));
+vi.mock('../../../hooks/useLiquidGlass', () => ({
+  useLiquidGlass: () => ({ current: null }),
+  remeasureGlass: vi.fn(),
+}));
 vi.mock('../../../hooks/useSpotifyAccess', () => ({ useSpotifyAccess: () => access }));
 vi.mock('../../../lib/spotify-catalog', () => ({
   MUSIC_CATEGORIES: [
@@ -23,11 +27,19 @@ import { SpotifyLibraryDialog } from '../SpotifyLibraryDialog';
 
 const flush = () => act(async () => {});
 const onClose = vi.fn();
+let reduced = false;
 
 beforeEach(() => {
+  // jsdom has neither; close() fires its event asynchronously, as browsers do.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    setTimeout(() => this.dispatchEvent(new Event('close')));
+  };
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') && reduced, media: query }));
+  reduced = false;
   access.source = null;
   access.player = false;
   lookUp.mockImplementation(async (id: string) => (id === 'removed' ? 'gone' : { title: `Name ${id}`, cover: null }));
@@ -63,6 +75,8 @@ describe('music library', () => {
     await click('Name pop1');
     expect(saveEmbedItem).toHaveBeenCalledWith({ type: 'playlist', id: 'pop1' });
     expect(playInWindom).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog').hasAttribute('data-closing')).toBe(true);
+    fireEvent.transitionEnd(screen.getByRole('dialog'), { propertyName: 'opacity' });
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -86,5 +100,88 @@ describe('music library', () => {
     expect(onClose).not.toHaveBeenCalled();
     await click("Use Spotify's player");
     expect(saveEmbedItem).toHaveBeenCalledWith({ type: 'playlist', id: 'pop1' });
+  });
+
+  describe('closing', () => {
+    const dialog = () => screen.getByRole('dialog') as HTMLDialogElement;
+
+    it('stays open through the exit, then closes and tells its parent', async () => {
+      await open();
+      const pane = dialog();
+      await click('Close music');
+      expect(pane.hasAttribute('data-closing')).toBe(true);
+      expect(pane.open).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      // A child's transition and a different property do not end it.
+      fireEvent.transitionEnd(screen.getByText('Music'), { propertyName: 'opacity' });
+      fireEvent.transitionEnd(pane, { propertyName: 'translate' });
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(pane, { propertyName: 'opacity' });
+      expect(pane.open).toBe(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      // The close event that follows close() does not report it twice.
+      await act(async () => new Promise((r) => setTimeout(r)));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('animates Escape instead of letting the browser close at once', async () => {
+      await open();
+      const cancel = new Event('cancel', { cancelable: true });
+      act(() => void dialog().dispatchEvent(cancel));
+      expect(cancel.defaultPrevented).toBe(true);
+      expect(dialog().hasAttribute('data-closing')).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      fireEvent.transitionEnd(dialog(), { propertyName: 'opacity' });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('animates a press on the backdrop, but not one inside the pane', async () => {
+      await open();
+      fireEvent.click(screen.getByText('Music'));
+      expect(dialog().hasAttribute('data-closing')).toBe(false);
+      fireEvent.click(dialog());
+      expect(dialog().hasAttribute('data-closing')).toBe(true);
+      fireEvent.transitionEnd(dialog(), { propertyName: 'opacity' });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes after the exit duration when no transitionend arrives', async () => {
+      vi.useFakeTimers();
+      try {
+        await open();
+        await click('Close music');
+        act(() => vi.advanceTimersByTime(330));
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => vi.advanceTimersByTime(20));
+        expect(onClose).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('waits only for the short fade under reduced motion', async () => {
+      reduced = true;
+      vi.useFakeTimers();
+      try {
+        await open();
+        await click('Close music');
+        act(() => vi.advanceTimersByTime(240));
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => vi.advanceTimersByTime(20));
+        expect(onClose).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('closes at once when the browser has already closed it', async () => {
+      await open();
+      const pane = dialog();
+      act(() => {
+        pane.open = false;
+        pane.dispatchEvent(new Event('close'));
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 });

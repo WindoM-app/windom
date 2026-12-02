@@ -30,6 +30,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - The Spotify controls in the top bar take their tile's width: in a wide
   tile the track, cover and progress show all the time instead of on hover.
   The top-bar controls and the card share one connection to Spotify.
+- The music library opens and closes with a short slide and fade (a plain
+  fade with reduced motion) on the dark glass of WindoM's other panes. Escape,
+  the backdrop and × all close it the same way, and focus returns to what
+  opened it.
 
 ## [1.11.0] - 2026-12-02
 

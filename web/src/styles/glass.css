@@ -743,6 +743,7 @@ input[type='checkbox']::before {
   .sidebar-container,
   .dock-form-panel,
   .dock-menu,
+  .music-library,
   .search-overlay-input-row,
   .onboarding-modal,
   .app-center-panel {
