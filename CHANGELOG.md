@@ -21,6 +21,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   on the grid as well as choosing which show and how the clock looks, and its
   card shows a picture of that layout. Save your own arrangement as a
   template (up to 8, synced with your settings) and apply or delete it later.
+- Sidebar sections on the dashboard: while arranging, **Add a widget** puts
+  Tasks, Calendar, Recently visited, Spotify top tracks, Gmail or GitHub on the
+  grid as a card of its own; remove it (× or Delete) and it goes back to the
+  sidebar. A window too small for a pinned section shows it in the sidebar.
+- A search box widget: type an address to open it, or anything else to search
+  with your chosen engine. Off until you add it.
 
 ### Changed
 

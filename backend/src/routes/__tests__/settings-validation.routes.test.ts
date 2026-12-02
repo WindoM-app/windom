@@ -169,6 +169,24 @@ describe('settings dashboard layout', () => {
   const put = (layout: unknown) =>
     app.inject({ method: 'PUT', url: '/settings', headers: { authorization }, payload: { layout } });
 
+  it.each([
+    [{ saved: [{ id: 't', name: '', items: [], settings: {} }] }],
+    [{ saved: [{ id: 't', name: 'x', items: [], settings: { clock: { size: 9000 } } }] }],
+  ])('refuses a malformed saved template %#', async (templates) => {
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/settings',
+      headers: { authorization },
+      payload: { templates },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('stores the pinned widgets', async () => {
+    expect((await put({ pinned: ['todo', 'calendar'] })).statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { pinned: ['todo', 'calendar'] } });
+  });
+
   it('stores the grid and replaces the whole list on the next save', async () => {
     stored = { layout: { v: 1, items: [{ i: 'clock', x: 8, y: 4, w: 16, h: 6 }], template: 'minimal' } };
     const items = [{ i: 'quote', x: 8, y: 15, w: 16, h: 2 }];
@@ -184,15 +202,23 @@ describe('settings dashboard layout', () => {
         items: [{ i: 'clock', x: 8, y: 4, w: 16, h: 6 }],
         settings: { clock: { style: 'outline', size: 140 }, weather: { show: false } },
       }));
-    expect((await put({ saved: saved(8) })).statusCode).toBe(200);
-    const stored = saveSettings.mock.calls[0][1] as { layout: { saved: { name: string }[] } };
-    expect(stored.layout.saved[0].name).toBe('Mine 0');
-    expect((await put({ saved: saved(9) })).statusCode).toBe(400);
+    const putTemplates = (list: unknown) =>
+      app.inject({
+        method: 'PUT',
+        url: '/settings',
+        headers: { authorization },
+        payload: { templates: { saved: list } },
+      });
+    expect((await putTemplates(saved(8))).statusCode).toBe(200);
+    const stored = saveSettings.mock.calls[0][1] as { templates: { saved: { name: string }[] } };
+    expect(stored.templates.saved[0].name).toBe('Mine 0');
+    expect((await putTemplates(saved(9))).statusCode).toBe(400);
+    expect((await putTemplates([{ ...saved(1)[0], pinned: ['todo', 'search'] }])).statusCode).toBe(200);
   });
 
   it.each([
-    { saved: [{ id: 't', name: '', items: [], settings: {} }] },
-    { saved: [{ id: 't', name: 'x', items: [], settings: { clock: { size: 9000 } } }] },
+    { pinned: [''] },
+    { pinned: Array.from({ length: 21 }, (_, n) => `w${n}`) },
     { v: 2, items: [] },
     { v: 1, items: [{ i: '', x: 0, y: 0, w: 1, h: 1 }] },
     { v: 1, items: [{ i: 'a', x: -1, y: 0, w: 1, h: 1 }] },

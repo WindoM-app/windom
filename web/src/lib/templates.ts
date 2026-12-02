@@ -1,7 +1,7 @@
 /**
  * Templates (#591): a whole new tab in one click - where every widget sits on
  * the grid, which widgets show, and how the clock looks. Built-in ones are
- * below; the user's own are stored in settings `layout.saved`.
+ * below; the user's own are stored in settings `templates.saved`.
  */
 import type { Settings } from '../types/settings';
 import {
@@ -13,6 +13,8 @@ import {
   type SavedTemplate,
   type TemplateSettings,
   type WidgetId,
+  type OptionalWidgetId,
+  isOptional,
 } from './dashboard-grid';
 
 export interface SettingsTemplate {
@@ -23,6 +25,8 @@ export interface SettingsTemplate {
   settings: TemplateSettings;
   /** Positions for the wide layout; widgets left out keep their default places where free. */
   layout: GridItem[];
+  /** Optional widgets it puts on the grid (they leave the sidebar). */
+  pinned?: OptionalWidgetId[];
 }
 
 /**
@@ -61,7 +65,10 @@ export const TEMPLATES: SettingsTemplate[] = [
       { i: 'clock', x: 1, y: 3, w: 12, h: 5 },
       { i: 'focus', x: 9, y: 9, w: 14, h: 4 },
       { i: 'finance', x: 24, y: 3, w: 7, h: 10 },
+      { i: 'search', x: 9, y: 13, w: 14, h: 2 },
+      { i: 'todo', x: 1, y: 9, w: 7, h: 7 },
     ],
+    pinned: ['search', 'todo'],
   },
   {
     id: 'inspiration',
@@ -97,7 +104,10 @@ export const TEMPLATES: SettingsTemplate[] = [
       { i: 'focus', x: 8, y: 9, w: 16, h: 4 },
       { i: 'quote', x: 8, y: 14, w: 16, h: 3 },
       { i: 'player', x: 24, y: 12, w: 8, h: 4 },
+      { i: 'todo', x: 24, y: 3, w: 8, h: 5 },
+      { i: 'calendar', x: 24, y: 8, w: 8, h: 4 },
     ],
+    pinned: ['todo', 'calendar'],
   },
   {
     id: 'night',
@@ -133,15 +143,17 @@ export const TEMPLATES: SettingsTemplate[] = [
 
 /** The settings patch that applies a template, built-in or saved. */
 export function applyTemplate(
-  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout'>,
+  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned'>,
   current: LayoutSettings,
 ): Partial<Settings> {
   const patch = Object.fromEntries(Object.entries(template.settings).filter(([, v]) => v)) as Partial<Settings>;
+  const pinned = (template.pinned ?? []).filter(isOptional);
   return {
     ...patch,
     layout: {
       ...current,
-      items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false),
+      items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
+      pinned,
       // Narrow windows take the defaults, arranged afresh.
       small: [],
       template: template.id,
@@ -155,7 +167,8 @@ export function captureTemplate(settings: Settings, name: string, id: string): S
   return {
     id,
     name: name.trim().slice(0, 40),
-    items: sanitizeLayout(settings.layout.items, BIG_COLS, STORED_ROWS, false),
+    items: sanitizeLayout(settings.layout.items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
+    pinned: [...(settings.layout.pinned ?? [])],
     settings: {
       clock: { style, weight, size, showDate, color },
       weather: { show: settings.weather.show },
@@ -170,8 +183,8 @@ export function captureTemplate(settings: Settings, name: string, id: string): S
 }
 
 /** Which widgets a template shows, for its preview. Widgets it does not decide on are left out. */
-export function shownInTemplate(settings: TemplateSettings): Set<WidgetId> {
-  const shown = new Set<WidgetId>(['clock']);
+export function shownInTemplate(settings: TemplateSettings, pinned: readonly WidgetId[] = []): Set<WidgetId> {
+  const shown = new Set<WidgetId>(['clock', ...pinned]);
   if (settings.weather?.show !== false) shown.add('weather');
   if (settings.widgets?.showLinks !== false) shown.add('links');
   if (settings.widgets?.showFocus !== false) shown.add('focus');

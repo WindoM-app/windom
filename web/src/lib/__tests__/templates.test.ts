@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../../types/settings';
-import { BIG_COLS, STORED_ROWS, WIDGET_IDS, WIDGETS, type GridItem } from '../dashboard-grid';
+import {
+  BIG_COLS,
+  OPTIONAL_WIDGET_IDS,
+  STORED_ROWS,
+  CORE_WIDGET_IDS,
+  WIDGETS,
+  sanitizeLayout,
+  type GridItem,
+} from '../dashboard-grid';
 import { MAX_SAVED_TEMPLATES, TEMPLATES, applyTemplate, captureTemplate, shownInTemplate } from '../templates';
 
 const overlap = (a: GridItem, b: GridItem) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -12,7 +20,7 @@ describe('built-in templates', () => {
       const items = applyTemplate(t, defaultSettings.layout).layout!.items;
       // What the template positions is kept as given: it was designed, not cleaned up.
       for (const g of t.layout) expect(items).toContainEqual(g);
-      expect(items.map((g) => g.i).sort()).toEqual([...WIDGET_IDS].sort());
+      expect(items.map((g) => g.i).sort()).toEqual([...CORE_WIDGET_IDS, ...(t.pinned ?? [])].sort());
       for (const a of items) {
         expect(a.x + a.w).toBeLessThanOrEqual(BIG_COLS);
         expect(a.y + a.h).toBeLessThanOrEqual(STORED_ROWS);
@@ -45,19 +53,29 @@ describe('saved templates', () => {
     expect(applyTemplate({ ...t, layout: t.items }, settings.layout).layout!.items).toEqual(t.items);
   });
 
-  it('the fullest layout section fits chrome.storage.sync (8192 bytes per item)', () => {
-    const settings = {
-      ...defaultSettings,
-      clock: { ...defaultSettings.clock, color: 'rgba(255, 255, 255, 0.95)' },
-    };
-    const one = captureTemplate(settings, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
+  // chrome.storage.sync stores each settings section as one item of at most 8,192 bytes
+  // (key + JSON). Measured with every optional widget pinned, the longest names and ids.
+  const pinnedAll = [...OPTIONAL_WIDGET_IDS];
+  const settings = {
+    ...defaultSettings,
+    clock: { ...defaultSettings.clock, color: 'rgba(255, 255, 255, 0.95)' },
+    layout: { ...defaultSettings.layout, pinned: pinnedAll },
+  };
+  const itemBytes = (key: string, value: unknown) => new TextEncoder().encode(key + JSON.stringify(value)).length;
+
+  it('the fullest layout section fits sync storage with room to spare', () => {
+    const items = sanitizeLayout([], BIG_COLS, STORED_ROWS, false, pinnedAll);
+    const layout = { ...settings.layout, items, small: items, template: `mine-${'z'.repeat(9)}` };
+    expect(itemBytes('layout', layout)).toBeLessThan(4000);
+  });
+
+  it('the fullest templates section fits sync storage with room to spare', () => {
     const full = {
-      ...defaultSettings.layout,
-      small: defaultSettings.layout.items.map((g) => ({ ...g, x: 10, y: 10 })),
-      template: one.id,
-      saved: Array.from({ length: MAX_SAVED_TEMPLATES }, () => one),
+      ...settings,
+      layout: { ...settings.layout, items: sanitizeLayout([], BIG_COLS, STORED_ROWS, false, pinnedAll) },
     };
-    const bytes = new TextEncoder().encode('layout' + JSON.stringify(full)).length;
-    expect(bytes).toBeLessThan(7000);
+    const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
+    const saved = Array.from({ length: MAX_SAVED_TEMPLATES }, () => one);
+    expect(itemBytes('templates', { saved })).toBeLessThan(7200);
   });
 });

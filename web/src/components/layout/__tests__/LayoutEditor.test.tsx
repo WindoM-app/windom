@@ -51,6 +51,29 @@ describe('LayoutEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDone).toHaveBeenCalled();
-    expect(onSave).toHaveBeenLastCalledWith({ items: defaultLayout.items });
+    expect(onSave).toHaveBeenLastCalledWith({ items: defaultLayout.items, pinned: [] });
+  });
+
+  it('adds a sidebar section from the tray, focuses it, and removes it with Delete', () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a widget' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tasks/ }));
+    act(() => vi.advanceTimersByTime(0));
+    const tile = screen.getByLabelText(/^Tasks:/);
+    expect(document.activeElement).toBe(tile);
+    expect(screen.getByRole('status').textContent).toMatch(/^Tasks: column 25, row 4, 8 by 7\. Added$/);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSave.mock.lastCall?.[0].pinned).toEqual(['todo']);
+
+    fireEvent.keyDown(tile, { key: 'Delete' });
+    expect(screen.queryByLabelText(/^Tasks:/)).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Tasks removed, back in the sidebar');
+  });
+
+  it('does not remove core widgets', () => {
+    setup();
+    fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'Delete' });
+    expect(screen.getByLabelText(/^Quote:/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove Quote' })).toBeNull();
   });
 });

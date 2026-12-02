@@ -125,7 +125,8 @@ export const SETTINGS_EXPORTED: Readonly<Record<string, readonly string[]>> = {
   weather: ['show', 'unit', 'location'],
   widgets: ['showLinks', 'showFocus', 'showQuotes', 'quoteSource', 'quickLinks'],
   integrations: ['calendar', 'spotify', 'gmail', 'finance', 'github'],
-  layout: ['v', 'items', 'small', 'template', 'saved'],
+  layout: ['v', 'items', 'small', 'template', 'pinned'],
+  templates: ['saved'],
 };
 
 export const SETTINGS_WITHHELD: Readonly<Record<string, readonly string[]>> = {

@@ -11,6 +11,7 @@ import { FinanceDashboards } from '../finance/FinanceDashboards';
 import { FocusInput } from '../focus/FocusInput';
 import { FocusPresets } from '../focus/FocusPresets';
 import { QuoteDisplay } from '../quotes/QuoteDisplay';
+import { CalendarCard, GitHubCard, GmailCard, HistoryCard, SearchWidget, TodoCard, TopTracksCard } from './GridWidgets';
 
 /** What each grid widget draws. A new widget adds its content here. */
 export const WIDGET_CONTENT: Record<WidgetId, () => ReactNode> = {
@@ -40,4 +41,11 @@ export const WIDGET_CONTENT: Record<WidgetId, () => ReactNode> = {
   ),
   quote: () => <QuoteDisplay />,
   player: () => <SpotifyEmbed />,
+  search: () => <SearchWidget />,
+  todo: () => <TodoCard />,
+  calendar: () => <CalendarCard />,
+  history: () => <HistoryCard />,
+  toptracks: () => <TopTracksCard />,
+  gmail: () => <GmailCard />,
+  github: () => <GitHubCard />,
 };
