@@ -24,11 +24,22 @@ export function SpotifyPlayer() {
   // Without a sign-in the dock is the way into the music library.
   if (!spotifyConnected) {
     return (
-      <div ref={glassRef} className="spotify-dock glass-dock" role="group" aria-label="Spotify player">
-        <span className="spotify-dock-logo">
+      <div
+        ref={glassRef}
+        className="spotify-dock spotify-dock--signed-out glass-dock"
+        role="group"
+        aria-label="Spotify player"
+      >
+        <button
+          type="button"
+          className="spotify-dock-logo spotify-dock-connect"
+          onClick={() => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_SPOTIFY))}
+          aria-label="Connect Spotify"
+          title="Connect Spotify"
+        >
           <SpotifyLogo />
-        </span>
-        <LibraryButton />
+        </button>
+        <LibraryButton labelled />
       </div>
     );
   }
@@ -211,11 +222,12 @@ export function PauseIcon() {
   );
 }
 
-export function LibraryButton() {
+/** Opens the music library. `labelled`: with the word "Music" beside the note, where the dock has room to say it. */
+export function LibraryButton({ labelled = false }: { labelled?: boolean }) {
   return (
     <button
       type="button"
-      className="spotify-dock-ctrl spotify-dock-library"
+      className={`spotify-dock-ctrl spotify-dock-library${labelled ? ' spotify-dock-library--labelled' : ''}`}
       onClick={() => document.dispatchEvent(new CustomEvent(SPOTIFY_EVENT.OPEN_LIBRARY))}
       title="Browse music"
       aria-label="Browse music"
@@ -235,6 +247,7 @@ export function LibraryButton() {
         <circle cx="6" cy="18" r="3" />
         <circle cx="18" cy="16" r="3" />
       </svg>
+      {labelled && <span className="spotify-dock-library-text">Music</span>}
     </button>
   );
 }

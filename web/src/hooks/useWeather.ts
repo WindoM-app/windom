@@ -10,7 +10,7 @@ const CACHE_EXPIRY = 30 * 60 * 1000;
 
 export type WeatherState =
   | { status: 'loading' }
-  // needsLocation: no city typed and location not granted - the widget offers "Set location".
+  // needsLocation: no city typed and location not granted - the widget offers "Set your city".
   | { status: 'placeholder'; message: string; needsLocation?: boolean }
   | { status: 'error' }
   | { status: 'ready'; data: WeatherData; displayTemp: number };
@@ -97,7 +97,7 @@ export function useWeather() {
         if (runIdRef.current !== runId) return;
         if (!coords) {
           // Location was not granted (and is never asked for here - see useLocation).
-          setState({ status: 'placeholder', message: 'Set location', needsLocation: true });
+          setState({ status: 'placeholder', message: 'Set your city', needsLocation: true });
           return;
         }
         lat = coords.lat;

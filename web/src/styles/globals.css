@@ -5264,6 +5264,31 @@ body.focus-exiting .sidebar-container {
 .spotify-dock-logo:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+/* Signed out: the logo is the way to connect, and the library says what it is. */
+.spotify-dock--signed-out {
+  width: auto;
+  padding-right: var(--space-1);
+}
+.spotify-dock-connect {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.spotify-dock-connect:focus-visible,
+.spotify-dock-library--labelled:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.spotify-dock-library--labelled {
+  gap: var(--space-1);
+  width: auto;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: var(--text-sm);
+}
 .spotify-dock-toggle {
   width: 32px;
   height: 32px;
