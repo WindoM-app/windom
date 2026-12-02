@@ -1,0 +1,119 @@
+/* ============================================================
+   Photographer Credit
+   ============================================================ */
+.photographer-credit {
+  position: fixed;
+  bottom: 10px;
+  left: 62px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  z-index: var(--z-credit);
+  transition: opacity 0.3s;
+  pointer-events: auto;
+}
+.photographer-credit a {
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+}
+.photographer-credit a:hover {
+  color: rgba(255, 255, 255, 1);
+  text-decoration: underline;
+}
+.photo-credit-like-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    transform 0.2s ease;
+  vertical-align: middle;
+  margin-right: 4px;
+  padding: 0;
+}
+.photo-credit-like-btn:hover {
+  color: rgba(255, 255, 255, 1);
+  transform: scale(1.2);
+}
+.photo-credit-like-btn.liked {
+  color: #ef4444;
+}
+.photo-credit-like-btn.liked:hover {
+  color: #f87171;
+}
+
+/* ============================================================
+   Focus Active - sequential enter/exit animations
+   Enter:  UI fades out (1.5s) → overlay fades in (1.5s)
+   Exit:   overlay fades out (1.5s) → UI fades in (1.5s)
+   Background zoom spans the full 3s of each sequence.
+   ============================================================ */
+.top-bar,
+.dashboard-grid {
+  transition: opacity 1.5s ease;
+}
+/* Settings and sidebar have their own open/close transitions; only slow during focus enter/exit */
+body.focus-entering .settings-container,
+body.focus-exiting .settings-container,
+body.focus-entering .sidebar-container,
+body.focus-exiting .sidebar-container {
+  transition: opacity 1.5s ease;
+}
+
+/* Step 1 of enter: UI fades out */
+body.focus-entering .top-bar,
+body.focus-entering .dashboard-grid,
+body.focus-entering .sidebar-container,
+body.focus-entering .settings-container {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Steps 2+3 of enter and active: UI stays hidden */
+body.focus-entering-overlay .top-bar,
+body.focus-entering-overlay .dashboard-grid,
+body.focus-entering-overlay .sidebar-container,
+body.focus-entering-overlay .settings-container,
+body.focus-active .top-bar,
+body.focus-active .dashboard-grid,
+body.focus-active .sidebar-container,
+body.focus-active .settings-container {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+/* Step 1 of exit (overlay fading out): UI stays hidden */
+body.focus-exiting-overlay .top-bar,
+body.focus-exiting-overlay .dashboard-grid,
+body.focus-exiting-overlay .sidebar-container,
+body.focus-exiting-overlay .settings-container {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+/* Step 2 of exit: UI fades back in */
+body.focus-exiting .top-bar,
+body.focus-exiting .settings-container {
+  opacity: 1;
+  pointer-events: auto;
+}
+body.focus-exiting .dashboard-grid {
+  opacity: 1;
+}
+/* Sidebar fades back to its closed state (30%), not full opacity */
+body.focus-exiting .sidebar-container {
+  opacity: 0.3;
+  pointer-events: none;
+}

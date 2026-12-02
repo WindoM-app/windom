@@ -1,0 +1,198 @@
+/* ============================================================
+   Design tokens - radius, spacing, ink, glass, motion, ...
+
+   Declared on `:host` as well as `:root`: the content script
+   (src/content/mount.tsx) injects this sheet into a shadow root,
+   where `:root` matches nothing. Custom properties set on the
+   shadow host inherit into the tree, so the search overlay on an
+   ordinary web page resolves the same tokens as the new tab.
+   Before #440 only the --z-* block below did this, and every
+   other `var(--...)` in the overlay was invalid at computed-value
+   time - square corners, no blur, no motion durations.
+   ============================================================ */
+:root,
+:host {
+  /* Native controls (colour, range, file, checkbox, autofill) draw dark too. */
+  color-scheme: dark;
+  /* Keyboard focus ring: two-tone, because the wallpaper is any photograph
+     the user picks. White alone vanishes on a white sky, dark alone on a night
+     one. The white outline sits 2px out; the halo is a dark spread wider than
+     outline + offset, so it shows as a dark band either side of the white. */
+  --focus-ring: 2px solid rgba(255, 255, 255, 0.9);
+  --focus-halo: 0 0 0 6px rgba(0, 0, 0, 0.55);
+
+  /* Overshoot. Reserved for small elements under direct manipulation - a
+     dropdown springing open reads as responsive, the same curve on a 520px
+     panel reads as wobble. Large surfaces use --ease-out below. */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* full bounce   */
+  --spring-gentle: cubic-bezier(0.34, 1.28, 0.64, 1); /* subtle bounce */
+  --snap-out: cubic-bezier(0.4, 0, 0.6, 1); /* crisp close   */
+
+  /* Open sizes for the two morphing panels.
+     Each of these was written twice - once on the container and again on the
+     inner element that has to match it - so changing one without the other
+     broke the panel. One definition now. */
+  --settings-w: min(520px, 90vw);
+  --settings-h: min(76vh, calc(100vh - 20px));
+  --sidebar-w: 340px;
+  --sidebar-h: calc(66vh - 20px);
+
+  /* ── Shape ──────────────────────────────────────────────────────────────
+     The app had 21 distinct numeric radii plus `50%` plus per-corner pairs,
+     in four clusters that each wanted to be one value: 6/7/8/9, 10/11/12,
+     14/16/18/20, 22/24/26/28. Nothing was deciding whether a thing was a pill
+     or a card, so every component picked for itself.
+
+     Four roles now. Pills for compact chrome that holds a single value, cards
+     for anything holding structured content.
+
+     --r-pill is 999px rather than 50% or height/2 on purpose: the app used all
+     three idioms for "circle", and the other two drift the moment an element
+     resizes. This one cannot. */
+  --r-pill: 999px;
+  --r-card: 20px;
+  --r-control: 12px;
+  --r-inner: 8px;
+  /* Progress bars, scrollbar thumbs, favicons - things only a few pixels tall,
+     where --r-inner would round them away entirely. */
+  --r-xs: 3px;
+  --r-art: 4px; /* Spotify cover art (their design rules) */
+
+  /* ── Spacing ────────────────────────────────────────────────────────────
+     Roughly 52 distinct padding values existed, using every integer from 1 to
+     10 as a horizontal pad somewhere. Six steps. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* ── Controls ───────────────────────────────────────────────────────────
+     No text control in the app had an explicit height - they were all
+     emergent from padding plus font-size, which is why `.todo-add-btn` (36px)
+     sat a pixel short of the `.todo-input` beside it, and `.link-remove-btn`
+     (36px) a pixel proud of its input. One height fixes those by
+     construction. --control-h-sm is for the compact icon buttons. */
+  --control-h: 40px;
+  --control-h-sm: 32px;
+
+  /* ── Type ───────────────────────────────────────────────────────────────
+     There were no type tokens and 46 distinct font sizes across two unit
+     systems, so a legibility pass had nowhere to land.
+
+     Weights stop at 600 and 700 deliberately. This is a system font stack
+     with no webfont, and on a Linux fallback 500 may snap to 400 - so the
+     nineteen selectors set to 500 could have been rendering as body text all
+     along. 600 is the lightest weight that is reliably heavier. */
+  --weight-body: 400;
+  --weight-medium: 600;
+  --weight-strong: 700;
+
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+
+  /* The floor for text over glass. Anything below this disappears the moment
+     the wallpaper is bright, and `opacity` must not be stacked on top of it -
+     the nav's locked state combined 0.35 opacity with 0.4 alpha and landed at
+     an effective 14% white. */
+  --ink-primary: rgba(255, 255, 255, 1);
+  --ink-secondary: rgba(255, 255, 255, 0.82);
+  --ink-tertiary: rgba(255, 255, 255, 0.66);
+
+  /* Error and brand colours that components set inline. Reference them as
+     `var(--error-ink)` in a style prop rather than repeating the literal. */
+  --error-solid: #f87171; /* red-400, full strength   */
+  --error-ink: rgba(248, 113, 113, 0.9); /* error text in a notice   */
+  --error-edge: rgba(248, 113, 113, 0.4); /* border of an error notice */
+  --brand-gmail-tint: rgba(234, 67, 53, 0.12); /* Gmail icon tile          */
+  --brand-spotify: #1db954;
+  --tile-neutral: rgba(255, 255, 255, 0.08); /* icon tile with no brand  */
+
+  /* ── Glass ──────────────────────────────────────────────────────────────
+     Twenty surfaces blurred their backdrop independently of the glass system,
+     anywhere from 4px to 40px, so a dropdown could land 40px of blur on top of
+     a pane doing 5px. Two values: one for things you look *through*, one for
+     full-screen scrims you look *past*. */
+  /* Surfaces no longer blur at all - see the backdrop note in glass.css. The
+     token stays because fifteen non-glass surfaces still reference it, and
+     zero is the value they should all now share. */
+  --glass-blur: 0px;
+  --glass-sat: 112%;
+  --scrim-blur: 8px;
+
+  /* ── Motion ─────────────────────────────────────────────────────────────
+     Nineteen distinct durations existed, chosen per component.
+
+     Duration follows size, because size reads as mass: a toggle that takes as
+     long as a panel feels sluggish, and a panel that moves as fast as a toggle
+     feels weightless. */
+  --dur-sm: 160ms; /* toggles, pills, small buttons */
+  --dur-md: 240ms; /* dropdowns, popovers, cards */
+  --dur-lg: 360ms; /* panels, sidebars, modals */
+
+  /* Leaving is quicker than arriving. An element on its way out has nothing
+     left to say, and matching the two makes dismissal feel reluctant. */
+  --dur-sm-out: 110ms;
+  --dur-md-out: 160ms;
+  --dur-lg-out: 240ms;
+
+  /* Arrives fast and settles slowly, the way something with weight comes to
+     rest. No overshoot: --spring below carries 1.56, which on a 520px panel is
+     a visible bounce rather than a settle. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Leaves decisively. */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+
+  /* Content appears once its container has most of the way there - earlier and
+     the interior is visibly being resized. */
+  --dur-content: 180ms;
+  --delay-content: 200ms;
+
+  /* Under prefers-reduced-motion a pane cross-fades instead of morphing.
+     Short, because it replaces a movement rather than decorating one. See
+     the reduced-motion block in glass.css. */
+  --dur-fade: 150ms;
+}
+
+/* ── Stacking ──────────────────────────────────────────────────────────────
+   Every z-index in globals.css and glass.css reads one of these. The values
+   are the numbers the app already used, kept exactly, so moving to tokens
+   changed no element's stacking: ties stay ties, and nothing swapped order.
+   Add a new layer here rather than a literal in a rule.
+
+   `:host` as well as `:root` because the content script injects this sheet
+   into a shadow root, where `:root` matches nothing; custom properties set on
+   the shadow host inherit into the tree. Without it every `var(--z-*)` there
+   would be invalid and fall back to `auto`.
+
+   Two groups. The local ones order siblings inside a component that is
+   already its own stacking context, so they never compete with a page layer.
+   The page layers order the fixed and floating surfaces against each other. */
+:root,
+:host {
+  /* local: inside one component */
+  --z-below: -1; /* a glass pane's backdrop (::after) */
+  --z-base: 0; /* a glass pane's refracted rim (::before) */
+  --z-raised: 1; /* content over its own pane; a remove badge over its item */
+  --z-popover: 10; /* a small popover inside the search overlay */
+
+  /* page layers, bottom to top */
+  --z-wallpaper: -2; /* the zooming background image */
+  --z-scrim: -1; /* the dimming overlay over the wallpaper */
+  --z-credit: 50; /* photographer credit */
+  --z-chrome: 100; /* top bar, dock row */
+  --z-panel: 200; /* sidebar, the dock's add form, stock search results */
+  --z-dropdown: 300; /* city autocomplete */
+  --z-suggest: 400; /* search suggestions */
+  --z-overlay: 500; /* focus mode; the tab sidebar sits either side of it */
+  --z-search: 800; /* full-screen search overlay */
+  --z-modal: 1000; /* settings panel, and a select's listbox inside it */
+  --z-app-center: 1100;
+  --z-guide: 1201;
+  --z-toast: 1500; /* Spotify notice */
+  --z-onboarding: 2000;
+  --z-loader: 9999; /* first-paint loader, over everything */
+}

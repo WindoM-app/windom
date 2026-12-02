@@ -1,0 +1,755 @@
+/* ============================================================
+   Guide Button & Panel
+   ============================================================ */
+.guide-btn {
+  /* The same 42px dark glass pill as the settings and sidebar buttons. */
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  cursor: pointer;
+  opacity: 0.8;
+  flex-shrink: 0;
+  transition: opacity var(--dur-sm) var(--ease-out);
+}
+.guide-btn:hover,
+.guide-btn[aria-expanded='true'] {
+  opacity: 1;
+}
+.guide-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.guide-panel {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  z-index: var(--z-guide);
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(480px, calc(100vh - 80px));
+  border-radius: var(--r-card);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: onboarding-slide-up 0.25s var(--spring-gentle);
+}
+
+/* Focus lands on the panel itself when it opens, so a screen reader reads its
+   name; the container is not a control and needs no ring. */
+/* Dark glass, like the settings sheet: a veil strong enough for small text.
+   Two classes, so it outranks glass.css (loaded later) for the fill. */
+.guide-panel.glass-panel {
+  background-color: rgba(20, 20, 23, 0.86);
+}
+.guide-panel:focus {
+  outline: none;
+}
+
+.guide-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 13px 15px 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.guide-panel-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.3;
+}
+
+.guide-panel-subtitle {
+  font-size: 0.775rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 2px;
+}
+
+.guide-inline-link {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: inherit;
+  padding: 0;
+  transition: color 0.15s;
+}
+.guide-inline-link:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.guide-panel-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-inner);
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  padding: 3px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.2s,
+    color 0.2s;
+  flex-shrink: 0;
+}
+.guide-panel-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ── Full guide CTA ── */
+.guide-full-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 12px 0;
+  padding: 9px 12px;
+  border-radius: var(--r-control);
+  background: rgba(123, 158, 245, 0.1);
+  border: 1px solid rgba(123, 158, 245, 0.22);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.guide-full-link:hover {
+  background: rgba(123, 158, 245, 0.17);
+  border-color: rgba(123, 158, 245, 0.38);
+}
+.guide-full-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.guide-full-link-title {
+  font-size: 0.855rem;
+  font-weight: 600;
+  color: rgba(123, 158, 245, 0.95);
+}
+.guide-full-link-sub {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.38);
+}
+.guide-full-link-icon {
+  color: rgba(123, 158, 245, 0.7);
+  flex-shrink: 0;
+}
+
+/* ── Fallback divider ── */
+.guide-fallback-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.22);
+  padding: 8px 14px 3px;
+}
+
+/* ── Scrollable body ── */
+.guide-panel-body {
+  overflow-y: auto;
+  padding: 6px 0 12px;
+  display: flex;
+  flex-direction: column;
+}
+.guide-panel-body::-webkit-scrollbar {
+  width: 4px;
+}
+.guide-panel-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.guide-panel-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-xs);
+}
+
+/* ── Collapsible section ── */
+.guide-section {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.guide-section:last-child {
+  border-bottom: none;
+}
+
+.guide-section-header {
+  list-style: none;
+  background: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: background 0.15s;
+}
+.guide-section-header::-webkit-details-marker {
+  display: none;
+}
+.guide-section-header:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.guide-section.open .guide-section-header {
+  background: none;
+}
+
+.guide-section-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.3;
+}
+
+.guide-section-summary {
+  font-size: 0.775rem;
+  color: rgba(255, 255, 255, 0.42);
+  line-height: 1.4;
+}
+
+.guide-section-chevron {
+  color: rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: color 0.15s;
+}
+.guide-section-header:hover .guide-section-chevron {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* ── Section body ── */
+.guide-section-body {
+  padding: 0 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── Numbered steps ── */
+.guide-block-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  counter-reset: guide-step;
+}
+.guide-block-steps li {
+  counter-increment: guide-step;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.5;
+  padding-left: 22px;
+  position: relative;
+}
+.guide-block-steps li::before {
+  content: counter(guide-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-pill);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ── Note callout ── */
+.guide-block-note {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--r-inner);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guide-block-note p {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* ── Tip callout ── */
+.guide-block-tip {
+  background: rgba(255, 220, 100, 0.07);
+  border: 1px solid rgba(255, 220, 100, 0.18);
+  border-radius: var(--r-inner);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guide-block-tip p {
+  font-size: 0.78rem;
+  color: rgba(255, 220, 100, 0.68);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.guide-block-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+.guide-block-tip .guide-block-label {
+  color: rgba(255, 220, 100, 0.5);
+}
+
+/* ── Finance crypto pill grid ── */
+.finance-crypto-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.finance-crypto-pill {
+  cursor: pointer;
+}
+.finance-crypto-label {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.5);
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+  user-select: none;
+}
+.finance-crypto-label.checked {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.9);
+}
+.finance-crypto-label:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* ── History section ── */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: var(--r-inner);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+.history-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.history-favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-xs);
+  flex-shrink: 0;
+}
+.history-title {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.72);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-time {
+  font-size: 0.62rem;
+  color: rgba(255, 255, 255, 0.3);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── Finance dashboards (center screen) ── */
+.finance-dashboards {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: flex-start;
+  margin: 10px auto;
+  max-width: 520px;
+  width: 100%;
+}
+.finance-dashboard {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: var(--r-card);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.finance-dashboard-header {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+.finance-dashboard-title {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+.finance-dashboard-scroll {
+  overflow-y: auto;
+  max-height: 172px;
+  scrollbar-width: none;
+}
+.finance-dashboard-scroll::-webkit-scrollbar {
+  display: none;
+}
+.finance-dashboard-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  transition: background 0.12s;
+}
+.finance-dashboard-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.finance-dashboard-sym {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.9);
+}
+.finance-dashboard-price {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: right;
+}
+.finance-dashboard-change {
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-align: right;
+  min-width: 52px;
+}
+.finance-dashboard-change.positive {
+  color: #4ade80;
+}
+.finance-dashboard-change.negative {
+  color: #f87171;
+}
+.finance-dashboard-empty {
+  padding: 10px 12px;
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.3);
+  text-align: center;
+}
+
+/* ── Stock autocomplete ── */
+.stock-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-pill);
+  padding: 3px 8px 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.88);
+}
+.stock-pill-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.45);
+  padding: 0;
+  line-height: 1;
+  transition: color 0.15s;
+}
+.stock-pill-remove:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+.stock-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: rgba(20, 20, 30, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-control);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  overflow: hidden;
+  z-index: var(--z-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.stock-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+  font-family: inherit;
+}
+.stock-dropdown-item:last-child {
+  border-bottom: none;
+}
+.stock-dropdown-item:hover,
+.stock-dropdown-item.selected,
+.stock-dropdown-item.active {
+  background: rgba(255, 255, 255, 0.08);
+}
+.stock-dropdown-symbol {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.9);
+  width: 54px;
+  flex-shrink: 0;
+}
+.stock-dropdown-name {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stock-dropdown-check {
+  font-size: 0.72rem;
+  color: #4ade80;
+  flex-shrink: 0;
+}
+
+/* ── Gmail Widget ──────────────────────────────────────────────────────────── */
+
+.gmail-widget {
+  padding: 12px 0 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 8px;
+}
+.gmail-widget-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+.gmail-widget-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  flex: 1;
+}
+.gmail-unread-badge {
+  background: #ea4335;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border-radius: var(--r-control);
+  padding: 1px 6px;
+  min-width: 18px;
+  text-align: center;
+  line-height: 1.4;
+}
+.gmail-widget-empty {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.35);
+  text-align: center;
+  padding: 8px 0 12px;
+}
+.gmail-widget-error {
+  font-size: 0.72rem;
+  color: rgba(248, 113, 113, 0.8);
+  padding: 4px 2px 8px;
+}
+.gmail-message-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gmail-message-row {
+  padding: 7px 6px;
+  border-radius: var(--r-inner);
+  cursor: default;
+  transition: background 0.15s;
+}
+.gmail-message-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.gmail-message-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.gmail-message-from {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.gmail-message-date {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+.gmail-message-subject {
+  font-size: 0.73rem;
+  color: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+.gmail-message-snippet {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.38);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── GitHub Widget ─────────────────────────────────────────────────────────── */
+
+.github-widget {
+  padding: 12px 0 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 8px;
+}
+.github-widget-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+.github-widget-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  flex: 1;
+}
+.github-badge {
+  background: rgba(248, 113, 113, 0.85);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--r-control);
+  min-width: 18px;
+  text-align: center;
+}
+.github-widget-empty {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.35);
+  text-align: center;
+  padding: 8px 0 12px;
+}
+.github-widget-error {
+  font-size: 0.72rem;
+  color: rgba(248, 113, 113, 0.8);
+  padding: 4px 2px 8px;
+}
+.github-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.github-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: var(--r-inner);
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.7);
+  transition: background 0.15s;
+}
+.github-stat-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+}
+.github-stat-icon {
+  display: flex;
+  align-items: center;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+.github-stat-label {
+  font-size: 0.75rem;
+  flex: 1;
+}
+.github-stat-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  min-width: 16px;
+  text-align: right;
+}
+
+/* The dock's edit mode and its menus hang below its tile, over later tiles (the clock). */
+.grid-tile:has(.dock-wrapper.editing),
+.grid-tile:has(.dock-form-panel.open),
+.grid-tile:has(.dock-undo) {
+  z-index: var(--z-panel);
+}

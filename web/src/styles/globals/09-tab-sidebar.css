@@ -1,0 +1,170 @@
+/* ============================================================
+   Tab Sidebar (edge-hover, Zen Browser style)
+   ============================================================ */
+
+/* 15px hover trigger zone at screen edge */
+.tab-sidebar-trigger {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: calc(var(--z-overlay) + 2);
+  pointer-events: all;
+}
+
+.tab-sidebar-trigger-left {
+  left: 0;
+}
+.tab-sidebar-trigger-right {
+  right: 0;
+}
+
+/* Thin 2px edge indicator badge */
+.tab-sidebar-edge {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-xs);
+  z-index: calc(var(--z-overlay) - 1);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.tab-sidebar-edge-left {
+  left: 0;
+}
+.tab-sidebar-edge-right {
+  right: 0;
+}
+
+/* Sidebar panel */
+.tab-sidebar-panel {
+  position: fixed;
+  top: 10px;
+  bottom: 10px;
+  width: 220px;
+  z-index: calc(var(--z-overlay) + 1);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px;
+  transition: transform var(--dur-lg) var(--ease-out);
+  border-radius: var(--r-card);
+}
+
+.tab-sidebar-panel-left {
+  left: 10px;
+  /* No scale: a scaled element resamples its own filter, and the
+     refracted rim goes crooked for the length of the transition. */
+  transform: translateX(-110%);
+  transform-origin: left center;
+  border-left: none;
+}
+
+.tab-sidebar-panel-right {
+  right: 10px;
+  transform: translateX(110%);
+  transform-origin: right center;
+  border-right: none;
+}
+
+.tab-sidebar-panel.visible {
+  transform: translateX(0) scaleX(1);
+}
+
+.tab-sidebar-new-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-control);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  margin-bottom: 10px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.35),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.12);
+}
+
+.tab-sidebar-new-tab:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.tab-sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tab-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-inner);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+/* Long tab lists: skip layout and paint for rows that are scrolled out of view. */
+.tab-sidebar-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+
+.tab-sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+}
+
+.tab-sidebar-item.active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: white;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.4),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.15);
+}
+
+.tab-sidebar-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-xs);
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.tab-sidebar-favicon-placeholder {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-xs);
+  background: rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+}
+
+.tab-sidebar-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

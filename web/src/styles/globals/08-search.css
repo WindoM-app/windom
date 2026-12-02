@@ -1,0 +1,342 @@
+/* ============================================================
+   Focus Input
+   ============================================================ */
+.focus-container {
+  margin-top: 48px;
+  padding: 24px 32px;
+}
+
+.focus-label {
+  display: block;
+  font-size: 18px;
+  margin-bottom: 16px;
+  opacity: 0.9;
+}
+
+.focus-input {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+  color: white;
+  font-size: 28px;
+  text-align: center;
+  width: 100%;
+  padding: 10px 0;
+  outline: none;
+  transition: border-color 0.3s;
+}
+.focus-input:focus {
+  border-bottom-color: rgba(255, 255, 255, 0.7);
+}
+.focus-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.focus-display {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  font-size: 28px;
+  text-align: center;
+  cursor: pointer;
+  padding: 10px 0;
+  transition: opacity 0.3s;
+}
+
+.search-bar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  flex-shrink: 0;
+  margin-right: 10px;
+  transition: opacity 0.2s ease;
+}
+
+.search-bar-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: white;
+  font-size: 18px;
+  padding: 14px 0;
+  font-family: inherit;
+}
+
+.search-bar-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.search-bar-submit {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-pill);
+  color: white;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.4),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.15);
+}
+
+.search-bar-submit:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* ── Suggestions dropdown ──────────────────────────────────── */
+.search-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: rgba(18, 18, 18, 0.55);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-top: none;
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  overflow: hidden;
+  z-index: var(--z-suggest);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  padding: 4px 0 8px;
+}
+
+.search-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 18px;
+  background: transparent;
+  border: none;
+  color: white;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.search-suggestion:hover,
+.search-suggestion.active {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.suggestion-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  opacity: 0.55;
+}
+
+.search-suggestion.active .suggestion-icon {
+  opacity: 0.8;
+}
+
+.suggestion-favicon {
+  width: 15px;
+  height: 15px;
+  border-radius: var(--r-xs);
+  object-fit: contain;
+}
+
+.suggestion-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.suggestion-label {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-sub {
+  font-size: 11px;
+  opacity: 0.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-tab-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   Search Overlay (Ctrl+Super+H global shortcut)
+   ============================================================ */
+.search-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(var(--scrim-blur));
+  z-index: var(--z-search);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.search-overlay-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.search-overlay-box {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 20px;
+  position: relative;
+  transform: scale(0.82);
+  transform-origin: center center;
+  transition: transform var(--dur-lg) var(--ease-out);
+}
+.search-overlay-backdrop.open .search-overlay-box {
+  transform: scale(1);
+}
+
+.search-overlay-input-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: rgba(14, 14, 14, 0.72);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-pill);
+  padding: 0 8px 0 18px;
+  box-shadow:
+    0 8px 40px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition:
+    border-radius var(--dur-md) var(--spring),
+    border-color var(--dur-md) var(--ease-out);
+}
+
+.search-overlay-input-row:focus-within {
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow:
+    0 10px 50px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.search-overlay-input-row.dropdown-open {
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.search-overlay-dropdown {
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  background: rgba(14, 14, 14, 0.65);
+  transform-origin: top center;
+  animation: dropdown-spring-in var(--dur-md) var(--spring) both;
+}
+
+@keyframes dropdown-spring-in {
+  from {
+    transform: scaleY(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Engine picker pill */
+.search-engine-pill-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.search-engine-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-pill);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-right: 6px;
+  white-space: nowrap;
+  box-shadow:
+    inset 2px 2px 0px -2px rgba(255, 255, 255, 0.35),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.12);
+}
+
+.search-engine-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: white;
+}
+
+.search-engine-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 6px;
+  background: rgba(16, 16, 16, 0.92);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-control);
+  padding: 4px;
+  z-index: var(--z-popover);
+  min-width: 110px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.search-engine-option {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: var(--r-inner);
+  text-align: left;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.search-engine-option:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+.search-engine-option.active {
+  color: white;
+  background: rgba(255, 255, 255, 0.08);
+}

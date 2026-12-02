@@ -1,0 +1,522 @@
+/* ============================================================
+   Layout: the dashboard grid (#591)
+   One CSS grid over the whole window; --grid-cols/--grid-rows come
+   from lib/dashboard-grid.ts. Tiles are transparent and only align
+   what is inside them.
+   ============================================================ */
+.dashboard-grid {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-chrome);
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 32), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 18), minmax(0, 1fr));
+  gap: 8px;
+  padding: 16px;
+  pointer-events: none;
+}
+.dashboard-grid:focus {
+  outline: none;
+}
+.grid-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+/* Widgets take clicks, except while focus mode hides them. */
+body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting-overlay) .grid-tile > * {
+  pointer-events: auto;
+}
+.grid-tile[data-align='start'] {
+  align-items: flex-start;
+}
+.grid-tile[data-align='center'] {
+  align-items: center;
+  text-align: center;
+}
+.grid-tile[data-align='end'] {
+  align-items: flex-end;
+}
+.grid-tile-focus > * {
+  max-width: 100%;
+}
+/* Edit mode (#591): react-grid-layout places the tiles with left/top. */
+.dashboard-grid-editing {
+  --edit-strip: 56px;
+  display: block;
+  padding: 0;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.25);
+  z-index: var(--z-panel);
+}
+.grid-edit-surface {
+  height: 100%;
+}
+.grid-edit-tile {
+  position: absolute;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.grid-edit-tile:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-tile.react-draggable-dragging {
+  cursor: grabbing;
+  z-index: var(--z-raised);
+  background: rgba(255, 255, 255, 0.12);
+}
+.grid-edit-content {
+  display: contents;
+}
+.grid-edit-label {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  z-index: var(--z-raised);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+.dashboard-grid-editing .react-grid-placeholder {
+  position: absolute;
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.18);
+  transition: none;
+}
+.grid-edit-tile .react-resizable-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-raised);
+  width: 22px;
+  height: 22px;
+  cursor: se-resize;
+}
+.grid-edit-tile .react-resizable-handle::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid rgba(255, 255, 255, 0.85);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+}
+/* Dark glass for panes that carry text: readable over any wallpaper. Two
+   classes, so it outranks glass.css (loaded later) for the fill. */
+.glass-panel.glass-panel--dark {
+  background-color: rgba(20, 20, 23, 0.93);
+}
+
+/* The middle of the grid, shown while a widget is dragged; bright once the
+   widget sits exactly on it. */
+.grid-guide {
+  position: fixed;
+  z-index: var(--z-raised);
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.22);
+  transition:
+    background var(--dur-sm) var(--ease-out),
+    box-shadow var(--dur-sm) var(--ease-out);
+}
+.grid-guide-v {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+}
+.grid-guide-h {
+  left: 0;
+  right: 0;
+  /* The middle of the grid, which in edit mode ends above the toolbar's strip. */
+  top: calc((100% - var(--edit-strip)) / 2 - 0.5px);
+  height: 1px;
+}
+.grid-guide[data-state='near'] {
+  background: rgba(255, 255, 255, 0.5);
+}
+.grid-guide[data-state='on'] {
+  background: var(--ink-primary);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+}
+
+/* Compact, on dark glass, in a strip of its own under the grid: edit mode
+   draws the grid that much shorter (LayoutEditor), so it covers no widget. */
+.grid-edit-toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  translate: -50% 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border-radius: var(--r-pill);
+}
+.grid-edit-help {
+  position: relative;
+}
+.grid-edit-help > summary {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  list-style: none;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.grid-edit-help > summary::-webkit-details-marker {
+  display: none;
+}
+.grid-edit-help > summary:hover,
+.grid-edit-help[open] > summary {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+.grid-edit-help > summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-help-text {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: min(340px, calc(100vw - 32px));
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-card);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.grid-edit-btn {
+  min-height: 32px;
+  white-space: nowrap;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.grid-edit-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.grid-edit-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.grid-edit-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-done {
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+}
+.grid-edit-done:hover:not(:disabled) {
+  background: #fff;
+}
+.grid-edit-add {
+  position: relative;
+}
+.grid-edit-tray {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 280px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--r-card);
+}
+.grid-edit-tray ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid-edit-tray-heading {
+  margin: var(--space-2) 10px var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.grid-edit-tray-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-inner);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.grid-edit-tray-item:hover,
+.grid-edit-tray-item:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+.grid-edit-tray-item > span:first-child {
+  white-space: nowrap;
+}
+.grid-edit-tray-note {
+  opacity: 0.6;
+  white-space: nowrap;
+}
+/* Where the content sits in the tile: start, centre, end. */
+.grid-edit-align {
+  position: absolute;
+  top: 4px;
+  right: 36px;
+  z-index: var(--z-raised);
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+}
+.grid-edit-align button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: none;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.grid-edit-align button:hover {
+  opacity: 1;
+}
+.grid-edit-align button[aria-pressed='true'] {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.18);
+  opacity: 1;
+}
+/* The clock has no remove button: its alignment control takes that corner. */
+.grid-tile-clock .grid-edit-align {
+  right: 6px;
+}
+/* Too small a tile for the control next to its label: show it on hover/focus only. */
+.grid-edit-tile:not(:hover, :focus-within) .grid-edit-align {
+  opacity: 0;
+}
+.grid-edit-remove {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: var(--z-raised);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.grid-edit-remove:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+/* Sidebar sections and the search box on the grid (#599). */
+.grid-tile:has(.grid-card),
+.grid-tile:has(.grid-search) {
+  align-items: stretch;
+  text-align: start;
+}
+.grid-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--r-card);
+}
+.grid-card-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+.grid-card:has(.grid-card-scroll:empty) {
+  display: none;
+}
+.grid-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  max-height: 56px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+}
+.grid-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.grid-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+.grid-search:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Content sizes itself to its tile (container query units): type and spacing
+   are capped by the tile's height (cqb) and width (cqi), never the window's,
+   and secondary bits (the date, the focus presets, quote lines) give way
+   before anything spills out of its cells. */
+.grid-tile-clock,
+.grid-tile-focus,
+.grid-tile-quote,
+.grid-tile-player {
+  container-type: size;
+}
+/* Clock + date + greeting share the tile's height: about 55% + 12% + 25%. */
+.grid-tile .clock {
+  font-size: min(var(--clock-size, 120px), 50cqb, 20cqi);
+  line-height: 1.1;
+  margin-bottom: 0;
+}
+.grid-tile .clock-date {
+  font-size: clamp(var(--text-sm), 10cqb, 18px);
+  margin-top: 0;
+  margin-bottom: min(var(--space-3), 3cqb);
+}
+.grid-tile .greeting {
+  font-size: clamp(var(--text-lg), min(17cqb, 7cqi), 32px);
+  line-height: 1.2;
+}
+@container (max-height: 110px) {
+  .grid-tile .clock-date {
+    display: none;
+  }
+}
+/* The old stacked layout spaced the focus block from the clock; the grid does that now. */
+.grid-tile .focus-container {
+  margin-top: 0;
+  padding-block: 0;
+}
+.grid-tile .focus-label {
+  font-size: clamp(var(--text-base), 14cqb, 18px);
+  margin-bottom: min(var(--space-4), 6cqb);
+}
+.grid-tile .focus-input,
+.grid-tile .focus-display {
+  font-size: clamp(var(--text-lg), 22cqb, 28px);
+  padding-block: min(10px, 4cqb);
+}
+.grid-tile .focus-presets {
+  margin-top: min(var(--space-3), 5cqb);
+}
+/* Too short for the presets as well: the focus itself stays. */
+@container (max-height: 150px) {
+  .grid-tile .focus-presets {
+    display: none;
+  }
+}
+/* A quote shows as many whole lines as its tile has room for. */
+.grid-tile .quote-container {
+  padding: min(var(--space-5), 8cqb) min(var(--space-5), 4cqi);
+}
+.grid-tile .quote-text {
+  font-size: clamp(var(--text-base), 16cqb, 18px);
+  line-height: 1.3;
+  margin-bottom: min(var(--space-2), 4cqb);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+@container (max-height: 140px) {
+  .grid-tile .quote-text {
+    -webkit-line-clamp: 2;
+  }
+}
+@container (max-height: 80px) {
+  .grid-tile .quote-text {
+    -webkit-line-clamp: 1;
+  }
+}
+/* Spotify's frame has two layouts, 80px and 152px tall: take the larger that fits.
+   Hung from the top of its tile, so a corner tile keeps clear of the settings button. */
+.grid-tile-player {
+  justify-content: flex-start;
+}
+.grid-tile-player .spotify-embed {
+  height: 80px;
+}
+@container (min-height: 152px) {
+  .grid-tile-player .spotify-embed {
+    height: 152px;
+  }
+}
+
+/* Spotify's embedded player, filling its grid tile. Their frame is shown
+   as it comes, with the corner radius of their embed code and nothing over it. */
+.spotify-embed {
+  width: 100%;
+  height: 100%;
+}
+.spotify-embed iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 12px;
+  color-scheme: normal;
+}
+.spotify-embed-row .settings-input {
+  flex: 1;
+  min-width: 0;
+}
+.spotify-embed-row .settings-save-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.spotify-embed-remove {
+  display: block;
+  margin-top: var(--space-3);
+}
+.spotify-setup-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+.spotify-setup-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--space-3);
+}

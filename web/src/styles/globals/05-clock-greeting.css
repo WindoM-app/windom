@@ -1,0 +1,189 @@
+/* ============================================================
+   Clock
+   ============================================================ */
+.clock {
+  font-size: var(--clock-size, 120px);
+  font-weight: 200;
+  letter-spacing: -0.04em;
+  margin-bottom: 10px;
+}
+.clock-ampm {
+  font-size: 0.4em;
+  opacity: 0.8;
+  margin-left: 10px;
+}
+
+/* ============================================================
+   Liquid Glass Text Utility
+   Semi-transparent, multi-layer gradient fill that lets the
+   background show through the text - like real frosted glass.
+   Set --glass-tint on the element to drive the tint color from
+   a color picker; defaults to white when not set.
+   ============================================================ */
+.text-liquid-glass {
+  --glass-tint: #ffffff;
+  color: transparent;
+
+  /* Three composited gradient layers, all semi-transparent so the
+     background bleeds through the text characters:
+     1. Specular highlight - primary light-source bloom (upper-left)
+     2. Refracted tint    - transmitted-light wash (lower-right)
+     3. Main glass body   - diagonal sweep with a near-clear center */
+  background:
+    radial-gradient(
+      ellipse 55% 45% at 20% 15%,
+      color-mix(in srgb, var(--glass-tint) 65%, transparent) 0%,
+      color-mix(in srgb, var(--glass-tint) 18%, transparent) 48%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 50% 42% at 82% 82%,
+      color-mix(in srgb, var(--glass-tint) 32%, transparent) 0%,
+      transparent 65%
+    ),
+    linear-gradient(
+      148deg,
+      color-mix(in srgb, var(--glass-tint) 58%, transparent) 0%,
+      color-mix(in srgb, var(--glass-tint) 26%, transparent) 22%,
+      color-mix(in srgb, var(--glass-tint) 7%, transparent) 46%,
+      color-mix(in srgb, var(--glass-tint) 30%, transparent) 68%,
+      color-mix(in srgb, var(--glass-tint) 53%, transparent) 87%,
+      color-mix(in srgb, var(--glass-tint) 40%, transparent) 100%
+    );
+  background-clip: text;
+  -webkit-background-clip: text;
+
+  /* Hair-thin rim in the tint color defines the glass edge */
+  -webkit-text-stroke: 0.5px color-mix(in srgb, var(--glass-tint) 38%, transparent);
+
+  /* Depth shadow + specular edge glow tinted by the chosen color */
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55)) drop-shadow(0 6px 20px rgba(0, 0, 0, 0.28))
+    drop-shadow(0 0 1px color-mix(in srgb, var(--glass-tint) 72%, transparent));
+
+  text-shadow: none;
+}
+
+/* Outline style: stroke only, no fill */
+.clock-outline {
+  text-shadow: none;
+}
+
+/* Date line below the clock */
+.clock-date {
+  font-size: 18px;
+  font-weight: 300;
+  letter-spacing: 0.5px;
+  opacity: 0.65;
+  margin-top: -6px;
+  margin-bottom: 12px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Range slider for clock size */
+.clock-size-slider {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: var(--r-xs);
+  outline: none;
+  cursor: pointer;
+  display: block;
+}
+/* The track is 4px tall under an 18px thumb, so the ring stands further off
+   and the halo is widened to match. `input.` outranks the generic control
+   rule at the end of glass.css. */
+input.clock-size-slider:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 10px;
+  box-shadow: 0 0 0 14px rgba(0, 0, 0, 0.55);
+}
+.clock-size-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+.clock-size-slider::-webkit-slider-thumb:hover {
+  background: white;
+  transform: scale(1.15);
+}
+
+/* Color picker for clock text color */
+.clock-color-input {
+  width: 44px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  display: block;
+}
+.clock-color-input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+.clock-color-input::-webkit-color-swatch {
+  border-radius: var(--r-xs);
+  border: none;
+}
+
+/* ============================================================
+   Greeting
+   ============================================================ */
+.greeting {
+  font-size: 32px;
+  font-weight: 300;
+}
+
+/* ============================================================
+   Editable Name
+   ============================================================ */
+.editable-name {
+  outline: none;
+  border-bottom: 2px solid transparent;
+  transition: border-color 0.3s;
+}
+.editable-name:hover,
+.editable-name:focus {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.editable-name:focus-visible {
+  border-color: rgba(255, 255, 255, 0.85);
+  border-radius: var(--r-xs);
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+/* ── Control sizing ───────────────────────────────────────────────────────
+   Text controls had no height at all - every one was emergent from padding
+   plus font-size, so `.todo-add-btn` (36px) sat a pixel short of the
+   `.todo-input` next to it and `.link-remove-btn` (36px) a pixel proud of
+   `.link-editor-input` (~35px). Declaring the height fixes the alignment by
+   construction rather than by trimming padding until it looks right. */
+.settings-input,
+.glass-select-trigger,
+.todo-input,
+.link-editor-input,
+.auth-google-btn,
+.link-add-btn,
+.auth-signout-btn {
+  height: var(--control-h);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.todo-add-btn,
+.link-remove-btn,
+.settings-close {
+  height: var(--control-h-sm);
+  width: var(--control-h-sm);
+}
