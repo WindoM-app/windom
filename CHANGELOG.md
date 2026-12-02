@@ -11,6 +11,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Server: read-only routes for your own Spotify music, for the library's
+  coming "Your music" view: your playlists and saved albums (24 a page) and
+  Liked Songs, plus playing a playlist, album or Liked Songs on your device.
+  Spotify sign-ins now also ask to read your playlists and saved music;
+  nothing read is stored.
+
+### Added
+
 - A Spotify player card on the grid. Signed in to Spotify, the corner player
   is WindoM's own card: cover art, track and artist, a progress bar with
   times, and previous / play-pause / next, browse music and play in WindoM.

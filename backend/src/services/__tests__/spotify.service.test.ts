@@ -8,7 +8,15 @@ vi.mock('../../config.js', () => ({
 
 import { db } from '../../db/client.js';
 import { getValidAccessToken } from '../token-refresh.service.js';
-import { getNowPlaying, getTopTracks, sendPlaybackCommand, clearNowPlayingCacheForTest } from '../spotify.service.js';
+import {
+  getNowPlaying,
+  getTopTracks,
+  sendPlaybackCommand,
+  clearNowPlayingCacheForTest,
+  getMyPlaylists,
+  getMyAlbums,
+  getLiked,
+} from '../spotify.service.js';
 
 const mockDb = db as unknown as { select: ReturnType<typeof vi.fn> };
 const mockGetToken = getValidAccessToken as ReturnType<typeof vi.fn>;
@@ -495,5 +503,114 @@ describe('what is playing', () => {
     const second = await getNowPlaying('user-1');
 
     expect(second.ok && second.data.track?.name).toBe('New');
+  });
+});
+
+// ── Your music ──────────────────────────────────────────────────────────────
+
+describe('your music', () => {
+  function respond(...bodies: Array<{ status?: number; body: unknown }>): ReturnType<typeof vi.fn> {
+    let i = 0;
+    const fn = vi.fn().mockImplementation(() => {
+      const r = bodies[Math.min(i++, bodies.length - 1)];
+      const status = r.status ?? 200;
+      return Promise.resolve({ status, ok: status < 400, json: () => Promise.resolve(r.body) });
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  beforeEach(() => {
+    dbReturnsAccount({ id: 'acct-1' });
+    mockGetToken.mockResolvedValue({ ok: true, data: 'token' });
+  });
+
+  it('reduces playlists to card fields, reading either track-count field', async () => {
+    const fetch = respond({
+      body: {
+        offset: 0,
+        total: 30,
+        next: 'https://api.spotify.com/v1/me/playlists?offset=24',
+        items: [
+          {
+            id: 'a',
+            uri: 'spotify:playlist:a',
+            name: 'Old',
+            images: [{ url: 'x' }],
+            owner: { display_name: 'Me' },
+            tracks: { total: 5 },
+          },
+          { id: 'b', uri: 'spotify:playlist:b', name: 'New', images: null, owner: {}, items: { total: 7 } },
+          null,
+        ],
+      },
+    });
+    const result = await getMyPlaylists('user-1', 0);
+    expect(String(fetch.mock.calls[0][0])).toContain('/me/playlists?limit=24&offset=0');
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        total: 30,
+        next: 3,
+        items: [
+          { id: 'a', uri: 'spotify:playlist:a', name: 'Old', image: 'x', by: 'Me', tracks: 5 },
+          { id: 'b', uri: 'spotify:playlist:b', name: 'New', image: null, by: '', tracks: 7 },
+        ],
+      },
+    });
+  });
+
+  it('ends paging at the last page', async () => {
+    respond({
+      body: {
+        offset: 24,
+        total: 25,
+        next: null,
+        items: [
+          {
+            album: {
+              id: 'c',
+              uri: 'spotify:album:c',
+              name: 'LP',
+              artists: [{ name: 'A' }, { name: 'B' }],
+              total_tracks: 9,
+            },
+          },
+        ],
+      },
+    });
+    const result = await getMyAlbums('user-1', 24);
+    expect(result.ok && result.data).toEqual({
+      total: 25,
+      next: null,
+      items: [{ id: 'c', uri: 'spotify:album:c', name: 'LP', image: null, by: 'A, B', tracks: 9 }],
+    });
+  });
+
+  it('maps a 403 about scopes to SCOPE_MISSING, other 403s to FORBIDDEN', async () => {
+    respond({ status: 403, body: { error: { status: 403, message: 'Insufficient client scope' } } });
+    expect(await getMyPlaylists('user-1', 0)).toEqual({ ok: false, error: 'SCOPE_MISSING' });
+    respond({
+      status: 403,
+      body: { error: { status: 403, message: 'User not registered in the Developer Dashboard' } },
+    });
+    expect(await getMyPlaylists('user-1', 0)).toEqual({ ok: false, error: 'FORBIDDEN' });
+  });
+
+  it('builds the Liked Songs context from the user id', async () => {
+    respond({ body: { total: 42, items: [{ track: { ...rawTrack } }] } }, { body: { id: 'listener9' } });
+    expect(await getLiked('user-1')).toEqual({
+      ok: true,
+      data: { uri: 'spotify:user:listener9:collection', total: 42, image: 'https://img.example.com/art.jpg' },
+    });
+  });
+
+  it('plays a context on the resolved device', async () => {
+    const fetch = respond({ body: { device: { id: 'dev-1', is_active: false } } }, { status: 204, body: {} });
+    const result = await sendPlaybackCommand('user-1', 'play', { contextUri: 'spotify:album:c' });
+    expect(result.ok).toBe(true);
+    const [url, init] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(url).toContain('/me/player/play?device_id=dev-1');
+    expect(JSON.parse(init.body as string)).toEqual({ context_uri: 'spotify:album:c' });
   });
 });

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import * as spotifyService from '../services/spotify.service.js';
 import type { PlaybackCommand } from '../services/spotify.service.js';
+import { SPOTIFY_CONTEXT_URI } from '../types/constants.js';
 
 interface ErrorReply {
   status: number;
@@ -52,6 +53,12 @@ const ERROR_REPLIES: Partial<Record<spotifyService.SpotifyError, ErrorReply>> = 
     message: 'Spotify is rate limiting requests. Try again shortly.',
     code: 'RATE_LIMITED',
   },
+  SCOPE_MISSING: {
+    status: 403,
+    error: 'Forbidden',
+    message: 'Reconnect Spotify to let WindoM read your playlists and saved music.',
+    code: 'SCOPE_MISSING',
+  },
   TOKEN_REFRESH_REVOKED: RECONNECT,
   TOKEN_REFRESH_FAILED: RECONNECT,
 };
@@ -97,12 +104,31 @@ export async function getTopTracksController(req: FastifyRequest, reply: Fastify
 
 const commandSchema = z.enum(['play', 'pause', 'next', 'previous']);
 
+const playBodySchema = z
+  .object({ contextUri: z.string().regex(SPOTIFY_CONTEXT_URI).optional() })
+  .strict()
+  .optional()
+  .nullable();
+
 /** Factory: returns a Fastify handler for the given playback command. */
 export function playbackCommandController(
   command: PlaybackCommand,
 ): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
   return async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const result = await spotifyService.sendPlaybackCommand(req.user.sub, command);
+    let contextUri: string | undefined;
+    if (command === 'play') {
+      const parsed = playBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        void reply.status(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'contextUri must be a Spotify playlist, album or Liked Songs URI',
+        });
+        return;
+      }
+      contextUri = parsed.data?.contextUri;
+    }
+    const result = await spotifyService.sendPlaybackCommand(req.user.sub, command, { contextUri });
     if (!result.ok) {
       sendSpotifyError(result.error, reply);
       return;
@@ -134,4 +160,38 @@ export async function getSpotifyMeController(req: FastifyRequest, reply: Fastify
 export function parsePlaybackCommand(value: string): PlaybackCommand | null {
   const result = commandSchema.safeParse(value);
   return result.success ? result.data : null;
+}
+
+const offsetQuerySchema = z.object({ offset: z.coerce.number().int().min(0).max(10_000).default(0) });
+
+function libraryController(
+  load: (userId: string, offset: number) => Promise<Awaited<ReturnType<typeof spotifyService.getMyPlaylists>>>,
+): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
+  return async (req, reply) => {
+    const parsed = offsetQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      void reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: 'offset must be 0–10000' });
+      return;
+    }
+    const result = await load(req.user.sub, parsed.data.offset);
+    if (!result.ok) {
+      sendSpotifyError(result.error, reply);
+      return;
+    }
+    reply.header('Cache-Control', 'private, max-age=60');
+    void reply.send(result.data);
+  };
+}
+
+export const myPlaylistsController = libraryController(spotifyService.getMyPlaylists);
+export const myAlbumsController = libraryController(spotifyService.getMyAlbums);
+
+export async function likedController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const result = await spotifyService.getLiked(req.user.sub);
+  if (!result.ok) {
+    sendSpotifyError(result.error, reply);
+    return;
+  }
+  reply.header('Cache-Control', 'private, max-age=60');
+  void reply.send(result.data);
 }

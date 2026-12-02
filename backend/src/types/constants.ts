@@ -48,7 +48,15 @@ export const SPOTIFY_SCOPES = [
   'user-top-read',
   'user-read-playback-state',
   'user-modify-playback-state',
+  // Your music in the library (2026-12): read only, nothing is stored.
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'user-library-read',
 ].join(' ');
+
+/** A context the play endpoint accepts: a playlist, an album, or a user's Liked Songs. */
+export const SPOTIFY_CONTEXT_URI =
+  /^spotify:(?:(?:playlist|album):[A-Za-z0-9]{22}|user:[A-Za-z0-9._-]{1,64}:collection)$/;
 
 export const CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.readonly', 'openid', 'email', 'profile'].join(
   ' ',

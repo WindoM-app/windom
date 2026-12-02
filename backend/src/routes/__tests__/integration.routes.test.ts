@@ -13,6 +13,9 @@ vi.mock('../../services/spotify.service.js', () => ({
   getNowPlaying: vi.fn(),
   getTopTracks: vi.fn(),
   sendPlaybackCommand: vi.fn(),
+  getMyPlaylists: vi.fn(),
+  getMyAlbums: vi.fn(),
+  getLiked: vi.fn(),
 }));
 
 import type { FastifyInstance } from 'fastify';
@@ -181,6 +184,6 @@ describe('integration route adapters', () => {
     vi.mocked(spotifyService.sendPlaybackCommand).mockResolvedValue({ ok: true, data: undefined });
     const response = await app.inject({ method: 'POST', url, headers: { authorization } });
     expect(response.statusCode).toBe(204);
-    expect(spotifyService.sendPlaybackCommand).toHaveBeenCalledWith('user-1', command);
+    expect(spotifyService.sendPlaybackCommand).toHaveBeenCalledWith('user-1', command, { contextUri: undefined });
   });
 });
