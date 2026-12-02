@@ -9,6 +9,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Arranging widgets: drop a widget near the middle and it snaps exactly to
+  the centre, with a centre line shown while you drag (C does the same from
+  the keyboard). Each widget has a small left / centre / right control for
+  where its content sits in its space.
+- Edit mode shows only what the page shows. A widget that is turned off or
+  has nothing to show yet (finance before it is set up, the player before
+  music is picked, an unconnected account) is off the grid and waits in Add
+  a widget under "Hidden", saying why; adding it switches it on or opens its
+  setup, and it returns to where it was. Every widget but the clock can be
+  removed.
+- The arranging toolbar sits in its own strip under the grid, so it no
+  longer covers widgets, and its help is behind an info button. The Add a
+  widget list is on dark glass.
+
 ### Added
 
 - **Your music** in the music library: signed in to Spotify, switch from

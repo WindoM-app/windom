@@ -14,7 +14,12 @@ export interface GridItem {
   y: number;
   w: number;
   h: number;
+  /** Where the content sits in its cells, when the user chose; the widget's own default otherwise. */
+  a?: Align;
 }
+
+export type Align = 'start' | 'center' | 'end';
+export const ALIGNS: readonly Align[] = ['start', 'center', 'end'];
 
 export interface LayoutSettings {
   v: 1;
@@ -26,6 +31,11 @@ export interface LayoutSettings {
   template: string;
   /** Optional widgets (sidebar sections, search) on the grid; core widgets always are. */
   pinned: OptionalWidgetId[];
+  /**
+   * Core widgets taken off the grid that have no setting of their own to turn
+   * off (Spotify controls, finance, the player). Their places stay in `items`.
+   */
+  off?: WidgetId[];
 }
 
 /** The settings a saved template brings with it besides positions. */
@@ -64,14 +74,14 @@ export function isOptional(id: string): id is OptionalWidgetId {
   return (OPTIONAL_WIDGET_IDS as readonly string[]).includes(id);
 }
 
-type Place = Omit<GridItem, 'i'>;
+type Place = Omit<GridItem, 'i' | 'a'>;
 
 export interface WidgetSpec {
   label: string;
   minW: number;
   minH: number;
-  /** Where the content sits inside its cells. */
-  align: 'start' | 'center' | 'end';
+  /** Where the content sits inside its cells, unless the user chose (`GridItem.a`). */
+  align: Align;
   big: Place;
   small: Place;
 }
@@ -271,6 +281,12 @@ function isItem(value: unknown): value is GridItem {
   );
 }
 
+/** The item's alignment, if it is one we know; anything else is dropped. */
+const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.includes(item.a) ? { a: item.a } : {});
+
+/** Where a tile's content sits: the user's choice, else the widget's default. */
+export const alignFor = (item: GridItem): Align => alignOf(item).a ?? WIDGETS[item.i].align;
+
 /**
  * A usable layout from anything stored: unknown widgets and duplicates dropped,
  * sizes kept within the widget's minimum and the grid, overlaps resolved by
@@ -285,8 +301,9 @@ export function sanitizeLayout(
   rows: number,
   small = cols === SMALL_COLS,
   pinned: readonly string[] = [],
+  hidden: ReadonlySet<string> = NONE,
 ): GridItem[] {
-  const onGrid = new Set<string>([...CORE_WIDGET_IDS, ...pinned.filter(isOptional)]);
+  const onGrid = new Set<string>([...CORE_WIDGET_IDS, ...pinned.filter(isOptional)].filter((i) => !hidden.has(i)));
   const list = Array.isArray(stored) ? stored.filter(isItem).filter((g) => onGrid.has(g.i)) : [];
   const seen = new Set<string>();
   const wanted: GridItem[] = [];
@@ -310,10 +327,12 @@ export function sanitizeLayout(
       [clamped, fallback].find((p) => fits(p, placed, cols, rows)) ??
       findSpot(w, h, placed, cols, rows) ??
       findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
-    if (place) placed.push({ i: item.i, ...place });
+    if (place) placed.push({ i: item.i, ...place, ...alignOf(item) });
   }
   return placed;
 }
+
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * Move `id` to `to`. A widget whose spot it lands on, if exactly one, swaps
@@ -326,26 +345,28 @@ export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: nu
   const others = layout.filter((g) => g.i !== id);
   if (to.x < 0 || to.y < 0 || to.x + to.w > cols || to.y + to.h > rows) return null;
   const hit = others.filter((g) => overlaps(g, to));
-  if (hit.length === 0) return layout.map((g) => (g.i === id ? { i: id, ...to } : g));
+  const at = (g: GridItem, p: Place): GridItem => ({ ...g, ...p });
+  if (hit.length === 0) return layout.map((g) => (g.i === id ? at(g, to) : g));
   if (hit.length > 1) return null;
   const [other] = hit;
   const rest = others.filter((g) => g.i !== other.i);
   // First the other widget takes the moved one's old place at its own size.
   const swapped = { x: moving.x, y: moving.y, w: other.w, h: other.h };
   if (fits(swapped, [...rest, { i: id, ...to }], cols, rows)) {
-    return layout.map((g) => (g.i === id ? { i: id, ...to } : g.i === other.i ? { i: other.i, ...swapped } : g));
+    return layout.map((g) => (g.i === id ? at(g, to) : g.i === other.i ? at(g, swapped) : g));
   }
   // Otherwise the two exchange their cells outright, when each meets the other's minimum.
   const fitsSpec = (w: WidgetId, p: Place) => p.w >= WIDGETS[w].minW && p.h >= WIDGETS[w].minH;
   const mine = { x: moving.x, y: moving.y, w: moving.w, h: moving.h };
   const theirs = { x: other.x, y: other.y, w: other.w, h: other.h };
   if (!fitsSpec(id, theirs) || !fitsSpec(other.i, mine)) return null;
-  return layout.map((g) => (g.i === id ? { i: id, ...theirs } : g.i === other.i ? { i: other.i, ...mine } : g));
+  return layout.map((g) => (g.i === id ? at(g, theirs) : g.i === other.i ? at(g, mine) : g));
 }
 
 /** Left-to-right coordinates shown right-to-left, and back (the same operation). */
 export function mirror(layout: GridItem[], cols: number): GridItem[] {
-  return layout.map((g) => ({ ...g, x: cols - g.x - g.w }));
+  const flip: Record<Align, Align> = { start: 'end', center: 'center', end: 'start' };
+  return layout.map((g) => ({ ...g, x: cols - g.x - g.w, ...(g.a ? { a: flip[g.a] } : {}) }));
 }
 
 /** Layouts are stored in 18-row coordinates; a 16-row window shows them scaled. */
@@ -358,12 +379,38 @@ export function scaleRows(layout: GridItem[], from: number, to: number): GridIte
   return layout.map((g) => ({ ...g, y: edge(g.y), h: Math.max(WIDGETS[g.i].minH, edge(g.y + g.h) - edge(g.y)) }));
 }
 
-/** What to draw for a window of this shape, from what is stored. */
-export function layoutFor(stored: LayoutSettings, shape: GridShape): GridItem[] {
+/**
+ * What to draw for a window of this shape, from what is stored. Widgets in
+ * `hidden` (turned off, or nothing to show) are left out, so the others are
+ * placed as if they were not there; their stored places are not touched.
+ */
+export function layoutFor(stored: LayoutSettings, shape: GridShape, hidden: ReadonlySet<string> = NONE): GridItem[] {
   const source = shape.small ? stored.small : stored.items;
   const pinned = stored.pinned ?? [];
-  const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small, pinned);
-  return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small, pinned);
+  const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small, pinned, hidden);
+  return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small, pinned, hidden);
+}
+
+/** What a save must carry over untouched: the stored places of hidden widgets, and hidden pins. */
+export interface Kept {
+  items: GridItem[];
+  pinned: OptionalWidgetId[];
+}
+
+export function keptFor(
+  stored: LayoutSettings,
+  shape: GridShape,
+  drawn: readonly GridItem[],
+  hidden: ReadonlySet<string>,
+): Kept {
+  const source = (shape.small ? stored.small : stored.items) ?? [];
+  // Every widget not drawn keeps its place, hidden or not yet known to be:
+  // switching one off saves before the setting that hides it has arrived.
+  const isDrawn = (i: string) => drawn.some((g) => g.i === i);
+  return {
+    items: (Array.isArray(source) ? source : []).filter((g) => isItem(g) && !isDrawn(g.i)),
+    pinned: (stored.pinned ?? []).filter((i) => hidden.has(i) && !isDrawn(i)),
+  };
 }
 
 /** Resize `id` in place to `size`; null when it would leave the grid, go under its minimum, or cover another widget. */
@@ -391,12 +438,15 @@ export function resizeWidget(
 
 /** A layout drawn at `shape` in the coordinates it is stored in. */
 export function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
+  // Only what is drawn: a core widget missing here is hidden, not to be put back at its default.
+  const absent = new Set<string>(CORE_WIDGET_IDS.filter((i) => !layout.some((g) => g.i === i)));
   return sanitizeLayout(
     scaleRows(layout, shape.rows, STORED_ROWS),
     shape.cols,
     STORED_ROWS,
     shape.small,
     pinnedIn(layout),
+    absent,
   );
 }
 
@@ -406,26 +456,78 @@ export function pinnedIn(layout: GridItem[]): OptionalWidgetId[] {
 }
 
 /**
- * Put an optional widget on the grid: at its usual place if free, else the
- * first free spot at its usual size, else at its minimum. Null when there is no room.
+ * Put a widget on the grid: at `remembered` (its last stored place, in stored
+ * rows) or else its usual place if free, else the first free spot at that
+ * size, else at its minimum. Null when there is no room.
  */
-export function pinWidget(layout: GridItem[], id: OptionalWidgetId, shape: GridShape): GridItem[] | null {
+export function placeWidget(
+  layout: GridItem[],
+  id: WidgetId,
+  shape: GridShape,
+  remembered?: GridItem,
+): GridItem[] | null {
   if (layout.some((g) => g.i === id)) return layout;
   const spec = WIDGETS[id];
-  const usual = spec[shape.small ? 'small' : 'big'];
+  const usual = remembered ?? { i: id, ...spec[shape.small ? 'small' : 'big'] };
   const { cols, rows } = shape;
   const h = Math.max(spec.minH, Math.round((usual.h * rows) / STORED_ROWS));
-  const want = { ...usual, h, y: Math.round((usual.y * rows) / STORED_ROWS) };
+  const want = { x: usual.x, w: Math.min(cols, usual.w), h, y: Math.round((usual.y * rows) / STORED_ROWS) };
   const place = fits(want, layout, cols, rows)
     ? want
     : (findSpot(want.w, want.h, layout, cols, rows) ?? findSpot(spec.minW, spec.minH, layout, cols, rows));
-  return place ? [...layout, { i: id, ...place }] : null;
+  return place ? [...layout, { i: id, ...place, ...alignOf(usual) }] : null;
 }
 
-/** The settings patch that stores `layout` as the one for windows of this shape. */
-export function layoutPatch(layout: GridItem[], shape: GridShape): Partial<LayoutSettings> {
-  const pinned = pinnedIn(layout);
-  return shape.small ? { small: toStored(layout, shape), pinned } : { items: toStored(layout, shape), pinned };
+/** An optional widget onto the grid (#599). */
+export const pinWidget = (layout: GridItem[], id: OptionalWidgetId, shape: GridShape) => placeWidget(layout, id, shape);
+
+/** How near the middle, in cells, a dropped tile is pulled onto it. */
+export const SNAP_CELLS = 1;
+
+/**
+ * A tile dropped near the middle of the grid, put exactly on it. A tile can
+ * only be centred when the cells left over split evenly, so an odd one grows
+ * by a cell (or, when there is no room for that, shrinks by one, never under
+ * the widget's minimum). Each axis is done on its own. `centred` says whether
+ * the horizontal snap happened, so the content can be centred with it.
+ */
+export function snapToCentre(
+  id: WidgetId,
+  place: Place,
+  cols: number,
+  rows: number,
+): { place: Place; centred: boolean; middle: boolean }[] {
+  const spec = WIDGETS[id];
+  const axis = (start: number, size: number, total: number, min: number): number[][] => {
+    if (Math.abs(start + size / 2 - total / 2) > SNAP_CELLS) return [];
+    const sizes = (total - size) % 2 === 0 ? [size] : [size + 1, size - 1];
+    return sizes.filter((n) => n >= min && n <= total).map((n) => [(total - n) / 2, n]);
+  };
+  const xs = axis(place.x, place.w, cols, spec.minW);
+  const ys = axis(place.y, place.h, rows, spec.minH);
+  const options: { place: Place; centred: boolean; middle: boolean }[] = [];
+  // Both axes first, then each alone, so a refused combination still leaves the other.
+  for (const [x, w] of xs)
+    for (const [y, h] of ys) options.push({ place: { x, y, w, h }, centred: true, middle: true });
+  for (const [x, w] of xs) options.push({ place: { ...place, x, w }, centred: true, middle: false });
+  for (const [y, h] of ys) options.push({ place: { ...place, y, h }, centred: false, middle: true });
+  return options;
+}
+
+/**
+ * The settings patch that stores `layout` as the one for windows of this
+ * shape. `kept` (keptFor) carries hidden widgets' places through unchanged,
+ * last, so a widget coming back gives way to the ones placed since.
+ */
+export function layoutPatch(
+  layout: GridItem[],
+  shape: GridShape,
+  kept: Kept = { items: [], pinned: [] },
+): Partial<LayoutSettings> {
+  const drawn = toStored(layout, shape);
+  const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
+  const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];
+  return shape.small ? { small: items, pinned } : { items, pinned };
 }
 
 /** The patch that puts this shape's layout back to the defaults. */

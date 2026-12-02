@@ -5,6 +5,8 @@ export const SETTINGS_EVENT = {
   OPEN_ACCOUNT: 'open-settings-account',
   OPEN_WEATHER: 'open-settings-weather',
   OPEN_SPOTIFY: 'open-settings-spotify',
+  /** Opens one app's settings; `detail` is its AppId. */
+  OPEN_APP: 'open-settings-app',
 } as const;
 
 /** Between the Spotify dock, the music library and settings. */

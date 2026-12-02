@@ -3,20 +3,29 @@ import { useSettings, useSettingsSection } from '../contexts/SettingsContext';
 import {
   defaultLayout,
   gridShape,
+  keptFor,
   layoutFor,
+  layoutPatch,
   type GridItem,
   type GridShape,
-  type LayoutSettings,
 } from '../lib/dashboard-grid';
+import type { HiddenReason } from '../lib/widget-visibility';
+import type { WidgetId } from '../lib/dashboard-grid';
+import { useWidgetVisibility } from './useWidgetVisibility';
 import { LAYOUT_EVENT, SETTINGS_EVENT } from '../lib/settings-events';
 
 function windowSize() {
   return { width: window.innerWidth, height: window.innerHeight };
 }
 
-/** The grid that fits this window and where each widget sits on it (#591). */
-export function useGridLayout(): { shape: GridShape; layout: GridItem[]; width: number } {
+/**
+ * The grid that fits this window and where each widget sits on it (#591).
+ * Widgets with nothing to show are not on it (useWidgetVisibility).
+ */
+export function useGridLayout() {
   const stored = useSettingsSection('layout') ?? defaultLayout;
+  const visibility = useWidgetVisibility();
+  const { hidden } = visibility;
   const [size, setSize] = useState(windowSize);
 
   useEffect(() => {
@@ -26,8 +35,14 @@ export function useGridLayout(): { shape: GridShape; layout: GridItem[]; width: 
   }, []);
 
   const shape = useMemo(() => gridShape(size.width, size.height), [size.width, size.height]);
-  const layout = useMemo(() => layoutFor(stored, shape), [stored, shape]);
-  return { shape, layout, width: size.width };
+  const hiddenIds = useMemo(() => new Set<string>(hidden.keys()), [hidden]);
+  const layout = useMemo(() => layoutFor(stored, shape, hiddenIds), [stored, shape, hiddenIds]);
+  /** The patch that stores `drawn`, carrying hidden widgets' places through. */
+  const patchFor = useCallback(
+    (drawn: GridItem[]) => layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds)),
+    [stored, shape, hiddenIds],
+  );
+  return { shape, layout, width: size.width, height: size.height, stored, patchFor, visibility };
 }
 
 /**
@@ -44,11 +59,17 @@ export function useDashboardLayout(): {
   shape: GridShape;
   layout: GridItem[];
   width: number;
+  height: number;
   editing: boolean;
   stopEditing: () => void;
-  save: (patch: Partial<LayoutSettings>) => void;
+  save: (drawn: GridItem[]) => void;
+  /** The layout's stored places, for putting a widget back where it was. */
+  remembered: (id: WidgetId) => GridItem | undefined;
+  hidden: Map<WidgetId, HiddenReason>;
+  hide: (id: WidgetId) => void;
+  show: (id: WidgetId, reason: HiddenReason) => boolean;
 } {
-  const { shape, layout, width } = useGridLayout();
+  const { shape, layout, width, height, stored, patchFor, visibility } = useGridLayout();
   const { update } = useSettings();
   const [editing, setEditing] = useState(false);
 
@@ -64,8 +85,12 @@ export function useDashboardLayout(): {
   const stopEditing = useCallback(() => setEditing(false), []);
   // A hand-made layout no longer matches the template it came from.
   const save = useCallback(
-    (patch: Partial<LayoutSettings>) => void update('layout', { ...patch, template: '' }),
-    [update],
+    (drawn: GridItem[]) => void update('layout', { ...patchFor(drawn), template: '' }),
+    [update, patchFor],
   );
-  return { shape, layout, width, editing, stopEditing, save };
+  const remembered = useCallback(
+    (id: WidgetId) => (shape.small ? stored.small : stored.items)?.find((g) => g.i === id),
+    [stored, shape.small],
+  );
+  return { shape, layout, width, height, editing, stopEditing, save, remembered, ...visibility };
 }
