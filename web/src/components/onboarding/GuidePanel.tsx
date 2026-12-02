@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { HelpCircle, X, ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { SETTINGS_EVENT } from '../../lib/settings-events';
+import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 
 const GUIDE_URL = 'https://windom.app/guide.html';
 
@@ -304,6 +305,7 @@ export function GuidePanel(): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  useLiquidGlass('panel', triggerRef);
 
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
@@ -347,7 +349,7 @@ export function GuidePanel(): React.ReactElement {
     <>
       <button
         ref={triggerRef}
-        className="guide-btn"
+        className="guide-btn glass-panel"
         onClick={isOpen ? closeAndReturnFocus : open}
         aria-label="Help & Guide"
         aria-expanded={isOpen}
@@ -358,10 +360,10 @@ export function GuidePanel(): React.ReactElement {
 
       {isOpen && (
         <>
-          <div
-            ref={panelRef}
+          <GlassSheet
+            paneRef={panelRef}
             id="guide-panel"
-            className="guide-panel"
+            className="guide-panel glass-panel"
             role="dialog"
             aria-label="WindoM Guide"
             tabIndex={-1}
@@ -399,9 +401,18 @@ export function GuidePanel(): React.ReactElement {
                 <GuideSectionItem key={section.id} section={section} defaultOpen={i === 0} />
               ))}
             </div>
-          </div>
+          </GlassSheet>
         </>
       )}
     </>
   );
+}
+
+/** A div that is a pane of liquid glass from the moment it mounts (the guide opens and closes). */
+function GlassSheet({
+  paneRef,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { paneRef: React.RefObject<HTMLDivElement | null> }) {
+  useLiquidGlass('panel', paneRef);
+  return <div ref={paneRef} {...props} />;
 }

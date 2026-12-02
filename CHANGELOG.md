@@ -21,6 +21,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The glass no longer lights up under the pointer. Instead it gives a little,
+  like liquid: a pane near the pointer stretches toward it by a few pixels
+  and settles back with a small wobble (not with reduced motion).
+- The help button (top right) is the same dark glass button as the settings
+  and sidebar buttons, and its guide opens on dark glass.
+
 - The Spotify controls in the top bar take their tile's width: in a wide
   tile the track, cover and progress show all the time instead of on hover.
   The top-bar controls and the card share one connection to Spotify.
