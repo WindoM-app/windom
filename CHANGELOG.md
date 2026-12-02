@@ -9,6 +9,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A Spotify player card on the grid. Signed in to Spotify, the corner player
+  is WindoM's own card: cover art, track and artist, a progress bar with
+  times, and previous / play-pause / next, browse music and play in WindoM.
+  It works for music playing on any device, and fits its tile: a row in the
+  default size, a large cover on top in a tall tile, the three playback
+  buttons in a small one. A pasted link without playback in WindoM keeps
+  Spotify's own embedded player.
+
+### Changed
+
+- The Spotify controls in the top bar take their tile's width: in a wide
+  tile the track, cover and progress show all the time instead of on hover.
+  The top-bar controls and the card share one connection to Spotify.
+
 ## [1.11.0] - 2026-12-02
 
 The dashboard grid: arrange widgets, real templates, sidebar sections on the

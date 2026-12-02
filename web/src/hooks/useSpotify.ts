@@ -1,4 +1,14 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  createContext,
+  createElement,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
 import {
   SPOTIFY_TICKER_INTERVAL_MS,
   SPOTIFY_POLL_INTERVAL_MS,
@@ -51,7 +61,8 @@ function problemAfterPoll(problem: SpotifyProblem | null, data: NowPlaying): Spo
   return Date.now() - problem.at < SPOTIFY_COMMAND_ERROR_MS ? problem : null;
 }
 
-export function useSpotify() {
+/** The playback state and commands. `active`: poll Spotify (someone is showing it). */
+function useSpotifyState(active: boolean) {
   const { source, player } = useSpotifyAccess();
   const spotifyConnected = source !== null;
   const api = spotifyFor(source ?? 'server');
@@ -107,7 +118,7 @@ export function useSpotify() {
   }, [refresh]);
 
   useEffect(() => {
-    if (!spotifyConnected) return;
+    if (!spotifyConnected || !active) return;
     void refresh();
     const stopPolling = startVisibleInterval(() => void refresh(), SPOTIFY_POLL_INTERVAL_MS);
     const onVisibilityChange = () => {
@@ -125,11 +136,11 @@ export function useSpotify() {
       setProblem(null);
       setBusy(false);
     };
-  }, [spotifyConnected, refresh, refreshIfStale, apply]);
+  }, [spotifyConnected, active, refresh, refreshIfStale, apply]);
 
   // The library started something: show it without waiting for the next poll.
   useEffect(() => {
-    if (!spotifyConnected) return;
+    if (!spotifyConnected || !active) return;
     let timer: ReturnType<typeof setTimeout>;
     const look = () => {
       timer = setTimeout(() => void refresh(), SPOTIFY_CONFIRM_DELAYS_MS[0]);
@@ -139,7 +150,7 @@ export function useSpotify() {
       clearTimeout(timer);
       document.removeEventListener(SPOTIFY_EVENT.CHANGED, look);
     };
-  }, [spotifyConnected, refresh]);
+  }, [spotifyConnected, active, refresh]);
 
   const durationMs = state.track?.durationMs ?? 0;
   useEffect(() => {
@@ -242,6 +253,34 @@ export function useSpotify() {
   const openSpotify = useCallback(() => void openSpotifyWebPlayer({ focus: true }), []);
 
   return { ...state, spotifyConnected, player, problem, busy, control, openSpotify, refreshIfStale };
+}
+
+type SpotifyState = ReturnType<typeof useSpotifyState>;
+const SpotifyContext = createContext<{ state: SpotifyState; register: () => () => void } | null>(null);
+
+/**
+ * One copy of the playback state for the whole new tab, so the top-bar
+ * controls and the player card show the same thing from one poll. It polls
+ * only while at least one of them is on screen.
+ */
+export function SpotifyPlaybackProvider({ children }: { children: ReactNode }) {
+  const [users, setUsers] = useState(0);
+  const state = useSpotifyState(users > 0);
+  const register = useCallback(() => {
+    setUsers((n) => n + 1);
+    return () => setUsers((n) => n - 1);
+  }, []);
+  const value = useMemo(() => ({ state, register }), [state, register]);
+  return createElement(SpotifyContext.Provider, { value }, children);
+}
+
+/** Spotify playback: the shared state under SpotifyPlaybackProvider, else this component's own. */
+export function useSpotify(): SpotifyState {
+  const shared = useContext(SpotifyContext);
+  const own = useSpotifyState(!shared);
+  const register = shared?.register;
+  useEffect(() => register?.(), [register]);
+  return shared ? shared.state : own;
 }
 
 export function useSpotifyTopTracks() {
