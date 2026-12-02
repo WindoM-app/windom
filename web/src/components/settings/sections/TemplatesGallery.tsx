@@ -8,7 +8,6 @@ import {
   type GridItem,
   type WidgetId,
 } from '../../../lib/dashboard-grid';
-import { LAYOUT_EVENT } from '../../../lib/settings-events';
 import {
   MAX_SAVED_TEMPLATES,
   TEMPLATES,
@@ -110,15 +109,6 @@ export function TemplatesGallery() {
 
   return (
     <div className="templates-gallery">
-      <button
-        type="button"
-        className="settings-save-btn template-arrange-btn"
-        onClick={() => document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.EDIT))}
-      >
-        Arrange widgets
-      </button>
-      <p className="settings-hint">Move, resize and swap the widgets on your new tab.</p>
-
       <h3 className="settings-section-heading">Your templates</h3>
       <form className="settings-row-with-btn template-save" onSubmit={save}>
         <input

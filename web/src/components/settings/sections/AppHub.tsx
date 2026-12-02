@@ -170,23 +170,19 @@ export function AppHub({ onOpenApp }: AppHubProps) {
   return (
     <div className="app-hub">
       <p className="settings-hint" style={{ marginBottom: '16px' }}>
-        Click an app to configure it.
+        Choose an app to set it up or turn it off.
       </p>
       <div className="app-hub-grid">
         {apps.map((app) => {
           const isConnected = app.id === 'spotify' ? spotifySignedIn : app.connected(settings);
           return (
-            <button
-              key={app.id}
-              type="button"
-              className="app-hub-card"
-              onClick={() => onOpenApp(app.id)}
-              aria-label={`${app.label} - ${isConnected ? 'enabled' : 'not enabled'}`}
-            >
-              <div className="app-hub-icon">
+            <button key={app.id} type="button" className="app-hub-card" onClick={() => onOpenApp(app.id)}>
+              <div className="app-hub-icon" aria-hidden="true">
                 {app.icon}
-                <span className={`app-hub-dot${isConnected ? ' connected' : ''}`} aria-hidden="true" />
+                <span className={`app-hub-dot${isConnected ? ' connected' : ''}`} />
               </div>
+              <span className="app-hub-name">{app.label}</span>
+              <span className={`app-hub-status${isConnected ? ' connected' : ''}`}>{isConnected ? 'On' : 'Off'}</span>
             </button>
           );
         })}

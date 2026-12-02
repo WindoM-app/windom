@@ -4832,6 +4832,24 @@ body.focus-exiting .sidebar-container {
   box-shadow: 0 0 5px rgba(74, 222, 128, 0.7);
   border-color: rgba(0, 0, 0, 0.25);
 }
+/* Each tile names its app and says whether it is on: icons alone needed a hover to tell apart. */
+.app-hub-card {
+  flex-direction: column;
+  gap: var(--space-1);
+  aspect-ratio: auto;
+  padding: var(--space-3) var(--space-2);
+}
+.app-hub-name {
+  font-size: var(--text-sm);
+  color: rgba(255, 255, 255, 0.9);
+}
+.app-hub-status {
+  font-size: var(--text-xs);
+  color: rgba(255, 255, 255, 0.55);
+}
+.app-hub-status.connected {
+  color: #4ade80;
+}
 
 /* ============================================================
    App Center Panel
@@ -4916,6 +4934,25 @@ body.focus-exiting .sidebar-container {
 .templates-gallery {
   display: flex;
   flex-direction: column;
+}
+/* Headings follow hints and grids here, not settings-group boxes, so they need their own room above. */
+.templates-gallery .settings-section-heading,
+.layout-settings > .settings-section-heading {
+  margin-top: var(--space-5);
+}
+.layout-settings {
+  display: flex;
+  flex-direction: column;
+}
+.visibility-row-note {
+  display: block;
+  font-size: var(--text-xs);
+  opacity: 0.6;
+}
+/* Inside a tab the tab already names the section. */
+.sidebar-tabpanel .todo-title,
+.sidebar-tabpanel .calendar-title {
+  display: none;
 }
 .templates-grid {
   display: grid;
@@ -6761,4 +6798,8 @@ a.np-title:hover {
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+.settings-group > .settings-hint + .segmented-control {
+  margin-top: var(--space-2);
 }

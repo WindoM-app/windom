@@ -1,4 +1,4 @@
-import { Cloud, Quote, Link2, Target, User, PanelRight, PanelLeft } from 'lucide-react';
+import { PanelRight, PanelLeft } from 'lucide-react';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { useAuth } from '../../../contexts/AuthContext';
 
@@ -9,50 +9,6 @@ interface Props {
 export function GeneralSettings({ onReset }: Props) {
   const { settings, update } = useSettings();
   const { user } = useAuth();
-
-  const widgets: { label: string; Icon: React.ElementType; checked: boolean; onChange: (v: boolean) => void }[] = [
-    {
-      label: 'Weather',
-      Icon: Cloud,
-      checked: settings.weather.show,
-      onChange: (v) => {
-        void update('weather', { show: v });
-      },
-    },
-    {
-      label: 'Quotes',
-      Icon: Quote,
-      checked: settings.widgets.showQuotes,
-      onChange: (v) => {
-        void update('widgets', { showQuotes: v });
-      },
-    },
-    {
-      label: 'Quick Links',
-      Icon: Link2,
-      checked: settings.widgets.showLinks,
-      onChange: (v) => {
-        void update('widgets', { showLinks: v });
-      },
-    },
-    {
-      label: 'Center Bar',
-      Icon: Target,
-      checked: settings.widgets.showFocus,
-      onChange: (v) => {
-        void update('widgets', { showFocus: v });
-      },
-    },
-    {
-      label: 'Greeting',
-      Icon: User,
-      checked: settings.general.showGreeting,
-      onChange: (v) => {
-        void update('general', { showGreeting: v });
-      },
-    },
-  ];
-
   return (
     <div>
       {!user && (
@@ -70,28 +26,9 @@ export function GeneralSettings({ onReset }: Props) {
       )}
 
       <div className="settings-group">
-        <label className="settings-section-heading settings-label">Widget Visibility</label>
-        <div className="visibility-table">
-          {widgets.map(({ label, Icon, checked, onChange }) => (
-            <label key={label} className="visibility-row">
-              <span className="visibility-row-icon">
-                <Icon size={16} strokeWidth={1.8} />
-              </span>
-              <span className="visibility-row-label">{label}</span>
-              <label className="toggle-switch">
-                <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-                <span className="toggle-track">
-                  <span className="toggle-knob" />
-                </span>
-              </label>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div className="settings-group">
-        <label className="settings-section-heading settings-label">Tab Sidebar</label>
-        <div role="group" aria-label="Tab sidebar side" className="segmented-control">
+        <label className="settings-section-heading settings-label">Open tabs panel</label>
+        <p className="settings-hint">A list of your open tabs that slides in from the edge of the window.</p>
+        <div role="group" aria-label="Open tabs panel side" className="segmented-control">
           <button
             className={`segmented-btn${settings.general.sidebarSide === 'left' ? ' active' : ''}`}
             aria-pressed={settings.general.sidebarSide === 'left'}
@@ -109,7 +46,7 @@ export function GeneralSettings({ onReset }: Props) {
             Right
           </button>
         </div>
-        <span className="settings-hint">Hover within 15px of the chosen edge to reveal tabs</span>
+        <span className="settings-hint">Point at that edge of the window to open it.</span>
       </div>
 
       <div className="settings-group">

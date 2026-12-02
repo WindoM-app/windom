@@ -11,6 +11,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Settings → Layout**: one place for what the new tab shows and where: Arrange widgets, a switch for every widget (the same on/off as the grid, with the reason when one is hidden for want of setup), and templates. It replaces General → Widget Visibility and the Templates section. "Center Bar" is now "Main focus", and "Tab Sidebar" is "Open tabs panel", with a line on what it is.
+- **Apps tiles name their app** and say On or Off, instead of icons that needed a hover to tell apart.
+- **Settings and the sidebar are on dark glass when open**, readable on any wallpaper; inside a sidebar tab the section no longer repeats its own heading.
 - Arranging widgets: drop a widget near the middle and it snaps exactly to
   the centre, with a centre line shown while you drag (C does the same from
   the keyboard). Each widget has a small left / centre / right control for
