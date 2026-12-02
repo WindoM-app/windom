@@ -9,8 +9,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Adds the `offscreen` permission (no install warning). No server or schema
-changes.
+## [1.10.0] - 2026-12-02
+
+Spotify for everyone, and music inside WindoM with Premium. Adds the
+`offscreen` permission (no install warning). The server code is unchanged
+apart from the version; no schema changes.
 
 ### Added
 
