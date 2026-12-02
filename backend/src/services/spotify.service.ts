@@ -10,7 +10,7 @@ import type { OAuthError } from '../types/oauth.types.js';
 import { fetchWithTimeout } from '../lib/external-fetch.js';
 
 export type SpotifyError =
-  OAuthError | 'NOT_CONNECTED' | 'NO_DEVICE' | 'PREMIUM_REQUIRED' | 'RESTRICTED' | 'RATE_LIMITED';
+  OAuthError | 'NOT_CONNECTED' | 'NO_DEVICE' | 'PREMIUM_REQUIRED' | 'RESTRICTED' | 'RATE_LIMITED' | 'SCOPE_MISSING';
 
 export type PlaybackCommand = 'play' | 'pause' | 'next' | 'previous';
 
@@ -279,6 +279,7 @@ export async function getTopTracks(
 export async function sendPlaybackCommand(
   userId: string,
   command: PlaybackCommand,
+  options: { contextUri?: string } = {},
 ): Promise<Result<void, SpotifyError>> {
   const tokenResult = await getSpotifyToken(userId);
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
@@ -290,8 +291,14 @@ export async function sendPlaybackCommand(
 
   // An idle device has nothing to resume; transferring playback to it does.
   const { method, endpoint } = COMMAND_CONFIG[command];
-  const res =
-    command === 'play' && !isActive
+  const contextUri = command === 'play' ? options.contextUri : undefined;
+  const res = contextUri
+    ? // Starting something new: play it on that device, active or not.
+      await spotifyFetch(token, `/me/player/play?device_id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ context_uri: contextUri }),
+      })
+    : command === 'play' && !isActive
       ? await spotifyFetch(token, '/me/player', {
           method: 'PUT',
           body: JSON.stringify({ device_ids: [id], play: true }),
@@ -309,4 +316,152 @@ export async function sendPlaybackCommand(
   invalidateNowPlayingCache(userId);
   settlingUntil.set(userId, Date.now() + COMMAND_SETTLE_MS);
   return { ok: true, data: undefined };
+}
+
+// ── Your music ─────────────────────────────────────────────────────────────
+
+/** A playlist or album from the user's own library, reduced to what a card shows. */
+export interface LibraryItem {
+  id: string;
+  uri: string;
+  name: string;
+  image: string | null;
+  /** Playlist owner, or the album's artists. */
+  by: string;
+  tracks: number | null;
+}
+
+export interface LibraryPage {
+  items: LibraryItem[];
+  /** The offset of the next page, or null at the end. */
+  next: number | null;
+  total: number;
+}
+
+export interface LikedSummary {
+  uri: string;
+  total: number;
+  image: string | null;
+}
+
+export const LIBRARY_PAGE_SIZE = 24;
+
+type Images = Array<{ url: string }> | null | undefined;
+
+interface RawPlaylist {
+  id: string;
+  uri: string;
+  name: string;
+  images?: Images;
+  owner?: { display_name?: string | null };
+  // Renamed by Spotify in 2026 (`tracks` -> `items`); read either.
+  tracks?: { total?: number };
+  items?: { total?: number };
+}
+
+interface RawAlbum {
+  id: string;
+  uri: string;
+  name: string;
+  images?: Images;
+  artists?: Array<{ name: string }>;
+  total_tracks?: number;
+}
+
+interface RawPage<T> {
+  items: T[];
+  total: number;
+  offset: number;
+  next: string | null;
+}
+
+/**
+ * A failed library read. 403 is how Spotify reports a token without the
+ * library scopes (a connection made before they were asked for), and that
+ * is the one case the client can fix by reconnecting.
+ */
+async function libraryError(res: Response): Promise<SpotifyError> {
+  if (res.status !== 403) return errorForStatus(res.status);
+  const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+  return /scope/i.test(body?.error?.message ?? '') ? 'SCOPE_MISSING' : 'FORBIDDEN';
+}
+
+async function libraryGet<T>(userId: string, path: string): Promise<Result<T, SpotifyError>> {
+  const tokenResult = await getSpotifyToken(userId);
+  if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
+  const res = await spotifyFetch(tokenResult.data, path);
+  if (!res) return { ok: false, error: 'API_ERROR' };
+  if (!res.ok) return { ok: false, error: await libraryError(res) };
+  return { ok: true, data: (await res.json()) as T };
+}
+
+function pageOf<T>(raw: RawPage<T>, map: (item: T) => LibraryItem | null): LibraryPage {
+  const items = (raw.items ?? []).map(map).filter((i): i is LibraryItem => i !== null);
+  const end = raw.offset + (raw.items?.length ?? 0);
+  return { items, next: raw.next && end < raw.total ? end : null, total: raw.total ?? items.length };
+}
+
+function safeOffset(offset: number): number {
+  return Number.isInteger(offset) && offset >= 0 ? Math.min(offset, 10_000) : 0;
+}
+
+export async function getMyPlaylists(userId: string, offset: number): Promise<Result<LibraryPage, SpotifyError>> {
+  const params = new URLSearchParams({ limit: String(LIBRARY_PAGE_SIZE), offset: String(safeOffset(offset)) });
+  const result = await libraryGet<RawPage<RawPlaylist | null>>(userId, `/me/playlists?${params}`);
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: pageOf(result.data, (p) =>
+      p?.id
+        ? {
+            id: p.id,
+            uri: p.uri,
+            name: p.name,
+            image: p.images?.[0]?.url ?? null,
+            by: p.owner?.display_name ?? '',
+            tracks: p.items?.total ?? p.tracks?.total ?? null,
+          }
+        : null,
+    ),
+  };
+}
+
+export async function getMyAlbums(userId: string, offset: number): Promise<Result<LibraryPage, SpotifyError>> {
+  const params = new URLSearchParams({ limit: String(LIBRARY_PAGE_SIZE), offset: String(safeOffset(offset)) });
+  const result = await libraryGet<RawPage<{ album: RawAlbum | null }>>(userId, `/me/albums?${params}`);
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: pageOf(result.data, ({ album: a }) =>
+      a?.id
+        ? {
+            id: a.id,
+            uri: a.uri,
+            name: a.name,
+            image: a.images?.[0]?.url ?? null,
+            by: (a.artists ?? []).map((x) => x.name).join(', '),
+            tracks: a.total_tracks ?? null,
+          }
+        : null,
+    ),
+  };
+}
+
+/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+export async function getLiked(userId: string): Promise<Result<LikedSummary, SpotifyError>> {
+  const liked = await libraryGet<{ total: number; items: Array<{ track?: RawSpotifyTrack | null }> }>(
+    userId,
+    '/me/tracks?limit=1',
+  );
+  if (!liked.ok) return liked;
+  const me = await libraryGet<{ id: string }>(userId, '/me');
+  if (!me.ok) return me;
+  return {
+    ok: true,
+    data: {
+      uri: `spotify:user:${me.data.id}:collection`,
+      total: liked.data.total ?? 0,
+      image: liked.data.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
+    },
+  };
 }

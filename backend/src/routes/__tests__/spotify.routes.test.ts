@@ -4,6 +4,9 @@ vi.mock('../../services/spotify.service.js', () => ({
   getNowPlaying: vi.fn(),
   getTopTracks: vi.fn(),
   sendPlaybackCommand: vi.fn(),
+  getMyPlaylists: vi.fn(),
+  getMyAlbums: vi.fn(),
+  getLiked: vi.fn(),
 }));
 
 import type { FastifyInstance } from 'fastify';
@@ -87,5 +90,76 @@ describe('GET /spotify/me', () => {
     vi.mocked(spotifyService.getNowPlaying).mockResolvedValue({ ok: true, data: { isPlaying: false, track: null } });
 
     expect((await get('/spotify/me')).json()).toEqual({ connected: true });
+  });
+});
+
+describe('your music', () => {
+  const page = {
+    items: [{ id: 'p1', uri: 'spotify:playlist:p1', name: 'Mine', image: null, by: 'Me', tracks: 3 }],
+    next: 24,
+    total: 30,
+  };
+
+  it('serves a page of playlists from the offset asked for', async () => {
+    vi.mocked(spotifyService.getMyPlaylists).mockResolvedValue({ ok: true, data: page });
+    const res = await get('/spotify/my/playlists?offset=24');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(page);
+    expect(spotifyService.getMyPlaylists).toHaveBeenCalledWith('user-1', 24);
+  });
+
+  it('serves saved albums', async () => {
+    vi.mocked(spotifyService.getMyAlbums).mockResolvedValue({ ok: true, data: page });
+    expect((await get('/spotify/my/albums')).json()).toEqual(page);
+    expect(spotifyService.getMyAlbums).toHaveBeenCalledWith('user-1', 0);
+  });
+
+  it('serves Liked Songs', async () => {
+    const data = { uri: 'spotify:user:abc:collection', total: 12, image: null };
+    vi.mocked(spotifyService.getLiked).mockResolvedValue({ ok: true, data });
+    expect((await get('/spotify/my/liked')).json()).toEqual(data);
+  });
+
+  it('says SCOPE_MISSING when the connection predates the library scopes', async () => {
+    vi.mocked(spotifyService.getMyPlaylists).mockResolvedValue({ ok: false, error: 'SCOPE_MISSING' });
+    const res = await get('/spotify/my/playlists');
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ code: string }>().code).toBe('SCOPE_MISSING');
+  });
+
+  it('refuses a negative offset', async () => {
+    expect((await get('/spotify/my/playlists?offset=-1')).statusCode).toBe(400);
+    expect(spotifyService.getMyPlaylists).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /spotify/play with a context', () => {
+  const play = (body: unknown) =>
+    app.inject({ method: 'POST', url: '/spotify/play', headers: { authorization }, payload: body as object });
+
+  it('passes a playlist context through', async () => {
+    vi.mocked(spotifyService.sendPlaybackCommand).mockResolvedValue({ ok: true, data: undefined });
+    const uri = 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M';
+    expect((await play({ contextUri: uri })).statusCode).toBe(204);
+    expect(spotifyService.sendPlaybackCommand).toHaveBeenCalledWith('user-1', 'play', { contextUri: uri });
+  });
+
+  it('accepts Liked Songs', async () => {
+    vi.mocked(spotifyService.sendPlaybackCommand).mockResolvedValue({ ok: true, data: undefined });
+    expect((await play({ contextUri: 'spotify:user:abc123:collection' })).statusCode).toBe(204);
+  });
+
+  it.each(['spotify:track:37i9dQZF1DXcBWIGoYBM5M', 'https://open.spotify.com/playlist/x', 'spotify:playlist:short'])(
+    'refuses %s',
+    async (contextUri) => {
+      expect((await play({ contextUri })).statusCode).toBe(400);
+      expect(spotifyService.sendPlaybackCommand).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still resumes with no body', async () => {
+    vi.mocked(spotifyService.sendPlaybackCommand).mockResolvedValue({ ok: true, data: undefined });
+    expect((await post('/spotify/play')).statusCode).toBe(204);
+    expect(spotifyService.sendPlaybackCommand).toHaveBeenCalledWith('user-1', 'play', { contextUri: undefined });
   });
 });

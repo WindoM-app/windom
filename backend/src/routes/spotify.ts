@@ -8,6 +8,9 @@ import {
   pauseController,
   nextController,
   previousController,
+  myPlaylistsController,
+  myAlbumsController,
+  likedController,
 } from '../controllers/spotify.controller.js';
 
 const security = [{ bearerAuth: [] }];
@@ -25,7 +28,82 @@ const trackSchema = {
   },
 };
 
+const libraryItemSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'string' },
+    uri: { type: 'string' },
+    name: { type: 'string' },
+    image: { type: ['string', 'null'] },
+    by: { type: 'string' },
+    tracks: { type: ['integer', 'null'] },
+  },
+};
+const libraryPageSchema = {
+  type: 'object',
+  properties: {
+    items: { type: 'array', items: libraryItemSchema },
+    next: { type: ['integer', 'null'] },
+    total: { type: 'integer' },
+  },
+};
+const offsetQuery = {
+  type: 'object',
+  properties: { offset: { type: 'integer', minimum: 0, maximum: 10000 } },
+};
+
 export function spotifyRoutes(app: FastifyInstance): void {
+  app.get(
+    '/my/playlists',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: "The user's own and followed playlists, 24 a page - ?offset",
+        security,
+        querystring: offsetQuery,
+        response: { 200: libraryPageSchema, 401: errorResponse, 403: errorResponse },
+      },
+    },
+    myPlaylistsController,
+  );
+
+  app.get(
+    '/my/albums',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: "The user's saved albums, 24 a page - ?offset",
+        security,
+        querystring: offsetQuery,
+        response: { 200: libraryPageSchema, 401: errorResponse, 403: errorResponse },
+      },
+    },
+    myAlbumsController,
+  );
+
+  app.get(
+    '/my/liked',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: 'Liked Songs: count, a cover, and the context URI that plays them',
+        security,
+        response: {
+          200: {
+            type: 'object',
+            properties: { uri: { type: 'string' }, total: { type: 'integer' }, image: { type: ['string', 'null'] } },
+          },
+          401: errorResponse,
+          403: errorResponse,
+        },
+      },
+    },
+    likedController,
+  );
+
   app.get(
     '/me',
     {
@@ -105,7 +183,7 @@ export function spotifyRoutes(app: FastifyInstance): void {
       preHandler: authenticate,
       schema: {
         tags: ['Spotify'],
-        summary: 'Resume playback',
+        summary: 'Resume playback, or start a playlist/album/Liked Songs with { contextUri }',
         security,
         response: { 200: emptyOk, 401: errorResponse, 403: errorResponse },
       },
