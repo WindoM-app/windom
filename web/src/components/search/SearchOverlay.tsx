@@ -204,7 +204,7 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
           className={`search-overlay-input-row${showDropdown ? ' dropdown-open' : ''}${isCommandMode ? ' command-mode' : ''}`}
         >
           <span className="search-bar-icon" aria-hidden="true">
-            <InputIcon />
+            <InputIcon size={18} strokeWidth={1.8} />
           </span>
           <input
             ref={inputRef}

@@ -4,7 +4,7 @@ import { isValidUrl } from '../utils/url';
 
 type SearchEngine = GeneralSettings['searchEngine'];
 
-export const ENGINES: Record<SearchEngine, string> = {
+const ENGINES: Record<SearchEngine, string> = {
   google: 'https://www.google.com/search?q=',
   bing: 'https://www.bing.com/search?q=',
   duckduckgo: 'https://duckduckgo.com/?q=',
