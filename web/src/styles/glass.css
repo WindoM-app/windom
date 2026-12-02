@@ -395,8 +395,7 @@
 @media (prefers-reduced-motion: reduce) {
   /* Morphing panes: button <-> panel. */
   .settings-container,
-  .sidebar-container,
-  .dock-expandable {
+  .sidebar-container {
     transition:
       width 0s linear var(--dur-fade),
       height 0s linear var(--dur-fade),
@@ -404,8 +403,7 @@
     animation: glass-rm-out calc(var(--dur-fade) * 2) linear;
   }
   .settings-container.open,
-  .sidebar-container.open,
-  .dock-expandable.expanded {
+  .sidebar-container.open {
     transition: none;
     animation: glass-rm-in var(--dur-fade) var(--ease-out);
   }
@@ -414,18 +412,14 @@
      the snap, on open straight away (the pane is fading in from 0 anyway). */
   .settings-inner,
   .sidebar-panel-content,
-  .dock-expand-form,
   .settings-icon,
-  .sidebar-btn-icon,
-  .dock-expand-icon {
+  .sidebar-btn-icon {
     transition: opacity 0s linear var(--dur-fade);
   }
   .settings-container.open .settings-inner,
   .sidebar-container.open .sidebar-panel-content,
-  .dock-expandable.expanded .dock-expand-form,
   .settings-container.open .settings-icon,
-  .sidebar-container.open .sidebar-btn-icon,
-  .dock-expandable.expanded .dock-expand-icon {
+  .sidebar-container.open .sidebar-btn-icon {
     transition: none;
   }
 
@@ -684,7 +678,7 @@ main:focus {
 
 /* Target size (2.5.8, minimum 24x24 CSS px): small controls keep their look
    and get an invisible, larger hit area. */
-.dock-item-remove::before,
+.dock-item-menu::before,
 .todo-item-remove::before,
 .spotify-notice-dismiss::before,
 input[type='checkbox']::before {
@@ -746,7 +740,8 @@ input[type='checkbox']::before {
   .glass-sidebar,
   .settings-container,
   .sidebar-container,
-  .dock-expandable,
+  .dock-form-panel,
+  .dock-menu,
   .search-overlay-input-row,
   .onboarding-modal,
   .app-center-panel {
@@ -758,8 +753,7 @@ input[type='checkbox']::before {
     outline-offset: 2px;
   }
   .settings-icon:focus-visible,
-  .sidebar-btn-icon:focus-visible,
-  .dock-expand-icon:focus-visible {
+  .sidebar-btn-icon:focus-visible {
     outline-offset: -4px;
   }
   input[type='checkbox'] {

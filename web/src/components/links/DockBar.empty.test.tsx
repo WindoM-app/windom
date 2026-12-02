@@ -12,7 +12,7 @@ vi.mock('../../hooks/useLinks', () => ({
 describe('DockBar with no links', () => {
   it('shows an empty state and keeps the add form reachable instead of vanishing', () => {
     render(<DockBar />);
-    expect(screen.getByText('No links yet. Use + below to add one.')).toBeTruthy();
+    expect(screen.getByText('No links yet. Use + to add one.')).toBeTruthy();
     expect(screen.getByLabelText('Link URL')).toBeTruthy();
   });
 });
