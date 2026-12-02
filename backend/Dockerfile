@@ -17,6 +17,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package*.json ./
+# Alpine fixes land before the node image is rebuilt; take them now so the release
+# gate's scan does not stop on packages (openssl, busybox) with fixes available.
+RUN apk upgrade --no-cache
+
 # npm is removed once it has installed the production tree. The runtime only ever runs
 # `node dist/index.js` (via entrypoint.sh), so npm is dead weight at best - and the npm bundled in
 # node:22-alpine ships its own vendored copies of sigstore and picomatch that carry
