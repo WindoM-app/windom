@@ -10,7 +10,7 @@ import * as oauthService from '../services/oauth.service.js';
 const exchangeSchema = z.object({
   code: z.string(),
   state: z.string(),
-  redirectUri: z.string().url(),
+  redirectUri: z.url(),
   codeVerifier: z.string().optional(),
 });
 

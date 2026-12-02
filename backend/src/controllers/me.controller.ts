@@ -15,7 +15,7 @@ const updateMeSchema = z
     newPassword: z.string().min(8).optional(),
   })
   .refine((d) => d.name !== undefined || (d.currentPassword !== undefined && d.newPassword !== undefined), {
-    message: 'Provide name, or both currentPassword and newPassword',
+    error: 'Provide name, or both currentPassword and newPassword',
   });
 
 export async function updateMeController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
@@ -108,7 +108,7 @@ export async function listSessionsController(req: FastifyRequest, reply: Fastify
   void reply.send({ sessions });
 }
 
-const sessionParamsSchema = z.object({ id: z.string().uuid() });
+const sessionParamsSchema = z.object({ id: z.uuid() });
 
 export async function revokeSessionController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const parsed = sessionParamsSchema.safeParse(req.params);

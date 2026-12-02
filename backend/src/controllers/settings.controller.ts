@@ -17,7 +17,7 @@ const quickLinkSchema = z.object({
           return false;
         }
       },
-      { message: 'Only HTTP and HTTPS links are allowed' },
+      { error: 'Only HTTP and HTTPS links are allowed' },
     ),
   icon: z.string().max(2048).optional(),
 });
