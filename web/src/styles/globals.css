@@ -821,26 +821,86 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   }
 }
 
-/* Content sizes itself to its tile (container query units). */
+/* Content sizes itself to its tile (container query units): type and spacing
+   are capped by the tile's height (cqb) and width (cqi), never the window's,
+   and secondary bits (the date, the focus presets, quote lines) give way
+   before anything spills out of its cells. */
 .grid-tile-clock,
+.grid-tile-focus,
+.grid-tile-quote,
 .grid-tile-player {
   container-type: size;
 }
+/* Clock + date + greeting share the tile's height: about 55% + 12% + 25%. */
 .grid-tile .clock {
-  font-size: min(var(--clock-size, 120px), 55cqh);
+  font-size: min(var(--clock-size, 120px), 50cqb, 20cqi);
+  line-height: 1.1;
   margin-bottom: 0;
+}
+.grid-tile .clock-date {
+  font-size: clamp(var(--text-sm), 10cqb, 18px);
+  margin-top: 0;
+  margin-bottom: min(var(--space-3), 3cqb);
+}
+.grid-tile .greeting {
+  font-size: clamp(var(--text-lg), min(17cqb, 7cqi), 32px);
+  line-height: 1.2;
+}
+@container (max-height: 110px) {
+  .grid-tile .clock-date {
+    display: none;
+  }
 }
 /* The old stacked layout spaced the focus block from the clock; the grid does that now. */
 .grid-tile .focus-container {
   margin-top: 0;
   padding-block: 0;
 }
-.grid-tile .focus-presets {
-  margin-top: 12px;
+.grid-tile .focus-label {
+  font-size: clamp(var(--text-base), 14cqb, 18px);
+  margin-bottom: min(var(--space-4), 6cqb);
 }
-/* Spotify's frame has two layouts, 80px and 152px tall: take the larger that fits. */
+.grid-tile .focus-input,
+.grid-tile .focus-display {
+  font-size: clamp(var(--text-lg), 22cqb, 28px);
+  padding-block: min(10px, 4cqb);
+}
+.grid-tile .focus-presets {
+  margin-top: min(var(--space-3), 5cqb);
+}
+/* Too short for the presets as well: the focus itself stays. */
+@container (max-height: 150px) {
+  .grid-tile .focus-presets {
+    display: none;
+  }
+}
+/* A quote shows as many whole lines as its tile has room for. */
+.grid-tile .quote-container {
+  padding: min(var(--space-5), 8cqb) min(var(--space-5), 4cqi);
+}
+.grid-tile .quote-text {
+  font-size: clamp(var(--text-base), 16cqb, 18px);
+  line-height: 1.3;
+  margin-bottom: min(var(--space-2), 4cqb);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+@container (max-height: 140px) {
+  .grid-tile .quote-text {
+    -webkit-line-clamp: 2;
+  }
+}
+@container (max-height: 80px) {
+  .grid-tile .quote-text {
+    -webkit-line-clamp: 1;
+  }
+}
+/* Spotify's frame has two layouts, 80px and 152px tall: take the larger that fits.
+   Hung from the top of its tile, so a corner tile keeps clear of the settings button. */
 .grid-tile-player {
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 .grid-tile-player .spotify-embed {
   height: 80px;

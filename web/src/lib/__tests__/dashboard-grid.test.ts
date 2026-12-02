@@ -58,6 +58,24 @@ describe('defaults', () => {
       valid(layout, shape.cols, shape.rows);
     }
   });
+  it('leave the last row to the settings and sidebar buttons, and give the player room for its 80px frame', () => {
+    for (const [w, h] of [
+      [1280, 800],
+      [1280, 560],
+      [900, 800],
+      [800, 600],
+    ]) {
+      const shape = gridShape(w, h);
+      const layout = layoutFor(defaultLayout, shape);
+      const corners = [
+        { x: 0, y: shape.rows - 1, w: 2, h: 1 },
+        { x: shape.cols - 2, y: shape.rows - 1, w: 2, h: 1 },
+      ];
+      for (const g of layout) for (const c of corners) expect(overlap(g, { i: g.i, ...c }), g.i).toBe(false);
+      const player = layout.find((g) => g.i === 'player')!;
+      expect(player.h * shape.rowHeight + (player.h - 1) * 8).toBeGreaterThanOrEqual(80);
+    }
+  });
 });
 
 describe('sanitizeLayout', () => {
