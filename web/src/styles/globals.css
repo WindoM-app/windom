@@ -1519,48 +1519,252 @@ input.clock-size-slider:focus-visible {
 }
 
 /* Hovered item scales up */
-.dock-item-wrapper:hover .dock-item {
+.dock-wrapper:not(.editing) .dock-item-wrapper:hover .dock-item {
   transform: scale(1.45);
 }
 
 /* Direct neighbors scale a bit */
-.dock-item-wrapper:has(+ .dock-item-wrapper:hover) .dock-item,
-.dock-item-wrapper:hover + .dock-item-wrapper .dock-item {
+.dock-wrapper:not(.editing) .dock-item-wrapper:has(+ .dock-item-wrapper:hover) .dock-item,
+.dock-wrapper:not(.editing) .dock-item-wrapper:hover + .dock-item-wrapper .dock-item {
   transform: scale(1.2);
 }
 
 /* Two away scale slightly */
-.dock-item-wrapper:has(+ .dock-item-wrapper + .dock-item-wrapper:hover) .dock-item,
-.dock-item-wrapper:hover + .dock-item-wrapper + .dock-item-wrapper .dock-item {
+.dock-wrapper:not(.editing) .dock-item-wrapper:has(+ .dock-item-wrapper + .dock-item-wrapper:hover) .dock-item,
+.dock-wrapper:not(.editing) .dock-item-wrapper:hover + .dock-item-wrapper + .dock-item-wrapper .dock-item {
   transform: scale(1.08);
 }
 
-/* Delete button - top-right badge, stays within the row bounds */
-.dock-item-remove {
+/* Options (⋯) badge, top-right of each icon: shown on hover or focus, always in edit mode. */
+.dock-item-menu {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-  background: rgba(0, 0, 0, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--r-pill);
-  width: 14px;
-  height: 14px;
+  top: -6px;
+  right: -8px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.72);
+  color: rgba(255, 255, 255, 0.9);
   cursor: pointer;
-  color: rgba(255, 255, 255, 0.8);
-  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-sm, 0.15s) ease;
   z-index: var(--z-raised);
 }
-
-.dock-item-wrapper:hover .dock-item-remove,
-.dock-item-wrapper:focus-within .dock-item-remove {
+.dock-item-wrapper:hover .dock-item-menu,
+.dock-item-wrapper:focus-within .dock-item-menu,
+.dock-item-menu[aria-expanded='true'],
+.dock-wrapper.editing .dock-item-menu {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Edit mode: the dock opens to show every row, above the widgets below it. */
+.dock-wrapper.editing {
+  z-index: var(--z-panel);
+  align-items: flex-start;
+}
+.dock-wrapper.editing .dock-done {
+  margin-top: 6px;
+}
+.dock-wrapper.editing .dock-bar {
+  border-radius: var(--r-card);
+  overflow: visible;
+  /* Keep the one-row layout height so the dock does not move (its tile centres it):
+     the extra rows hang below, over the widgets, and the first row stays under the pointer. */
+  margin-bottom: calc((1 - var(--dock-rows, 1)) * 44px);
+}
+/* It hangs over the clock, which clear glass lets through at full strength. The
+   ground goes on the pane's backdrop layer (::after), which paints over the
+   element's own background. */
+.dock-wrapper.editing .dock-bar::after {
+  background-color: rgba(20, 20, 23, 0.94);
+}
+.dock-wrapper.editing .dock-rows {
+  max-height: none;
+  overflow: visible;
+  scroll-snap-type: none;
+}
+.dock-wrapper.editing .dock-item-wrapper {
+  touch-action: none;
+  cursor: grab;
+}
+.dock-wrapper.editing .dock-item {
+  cursor: grab;
+}
+.dock-wrapper.dragging,
+.dock-wrapper.dragging * {
+  cursor: grabbing;
+  user-select: none;
+}
+/* The empty slot a dragged icon will drop into. */
+.dock-item-wrapper.lifted .dock-item,
+.dock-item-wrapper.lifted .dock-item-menu {
+  opacity: 0.25;
+}
+.dock-item-wrapper.lifted .dock-item {
+  outline: 1.5px dashed rgba(255, 255, 255, 0.7);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock-wrapper.editing:not(.dragging) .dock-item {
+    animation: dock-jiggle 0.32s ease-in-out infinite alternate;
+  }
+  .dock-wrapper.editing .dock-row > :nth-child(2n) .dock-item {
+    animation-delay: -0.16s;
+  }
+}
+@keyframes dock-jiggle {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+/* The icon under the pointer while dragging. */
+.dock-ghost {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  translate: -50% -50%;
+  scale: 1.25;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.dock-done,
+.dock-add {
+  flex: none;
+  height: 32px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  font: inherit;
+  font-size: var(--text-sm, 14px);
+  cursor: pointer;
+}
+.dock-done {
+  padding: 0 var(--space-4);
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font-weight: 600;
+}
+.dock-add {
+  width: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+.dock-add:hover,
+.dock-add:focus-visible,
+.dock-add[aria-expanded='true'] {
+  opacity: 0.95;
+}
+
+.dock-undo {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  font-size: var(--text-sm, 14px);
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: var(--z-panel);
+}
+.dock-undo-btn {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  border: 0;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A link's options menu: top layer, under its ⋯ trigger (implicit anchor), flipping to fit. */
+.dock-menu {
+  inset: auto;
+  margin: 6px 0;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  min-width: 168px;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--r-control);
+  background-color: rgba(20, 20, 23, 0.92);
+  color: white;
+}
+.dock-menu [role='menu'] {
+  display: flex;
+  flex-direction: column;
+}
+.dock-menu-item {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm, 14px);
+  text-align: start;
+  cursor: pointer;
+}
+.dock-menu-item:hover,
+.dock-menu-item:focus {
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+.dock-menu-item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.dock-menu-item[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.dock-menu-item.danger {
+  color: #ffb4ab;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock-menu {
+    opacity: 0;
+    translate: 0 -4px;
+    transition: opacity, translate, display, overlay;
+    transition-duration: 0.15s;
+    transition-behavior: allow-discrete;
+  }
+  .dock-menu:popover-open {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.1s;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
 }
 
 /* Row page indicator - vertical dots to the right of the dock bar */
@@ -1610,84 +1814,32 @@ input.clock-size-slider:focus-visible {
   display: none;
 }
 
-/* Dock Expandable - single element that morphs from add button into form */
-.dock-expandable {
+/* The add / edit form: a panel under the dock. */
+.dock-form-panel {
   position: absolute;
   top: calc(100% + 8px);
   left: 50%;
-  transform: translateX(-50%);
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-pill);
-  cursor: pointer;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-panel);
-  opacity: 0.45;
-  transition:
-    width var(--dur-md) var(--ease-out),
-    height var(--dur-md) var(--ease-out),
-    border-radius var(--dur-md) var(--ease-out),
-    opacity 0.25s ease;
-}
-.dock-expandable:hover:not(.expanded) {
-  opacity: 0.9;
-}
-.dock-expandable.expanded {
+  translate: -50% 0;
   width: 280px;
-  height: 200px;
-  border-radius: var(--r-card);
-  opacity: 1;
-  cursor: default;
-  /* The pane opens over the clock, which a clear pane lets through at full strength. */
-  background-color: rgba(20, 20, 23, 0.9);
-}
-
-.dock-expand-icon {
-  /* A real <button> filling the collapsed pill. */
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  align-items: center;
-  justify-content: center;
-  display: flex;
-  color: white;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-.dock-expandable.expanded .dock-expand-icon {
-  opacity: 0;
-  pointer-events: none;
-}
-.dock-expandable .dock-expand-icon:focus-visible {
-  outline-offset: -3px;
-}
-
-.dock-expand-form {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 280px;
-  height: 200px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 34px 20px 20px;
+  border-radius: var(--r-card);
+  /* The pane opens over the clock, which a clear pane lets through at full strength. */
+  background-color: rgba(20, 20, 23, 0.9);
+  z-index: var(--z-panel);
+  visibility: hidden;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease 0.2s;
+  transition:
+    opacity 0.2s ease,
+    visibility 0s linear 0.2s;
 }
-.dock-expandable.expanded .dock-expand-form {
+.dock-form-panel.open {
+  visibility: visible;
   opacity: 1;
-  pointer-events: auto;
+  transition: opacity 0.2s ease;
 }
 
 .dock-form-close {
@@ -6022,4 +6174,11 @@ a.spotify-dock-track-name:hover {
   color: rgba(255, 255, 255, 0.55);
   min-width: 16px;
   text-align: right;
+}
+
+/* The dock's edit mode and its menus hang below its tile, over later tiles (the clock). */
+.grid-tile:has(.dock-wrapper.editing),
+.grid-tile:has(.dock-form-panel.open),
+.grid-tile:has(.dock-undo) {
+  z-index: var(--z-panel);
 }

@@ -25,6 +25,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Tasks, Calendar, Recently visited, Spotify top tracks, Gmail or GitHub on the
   grid as a card of its own; remove it (× or Delete) and it goes back to the
   sidebar. A window too small for a pinned section shows it in the sidebar.
+- Quick links: a ⋯ button on each icon (in place of the ×) opens Edit, Move
+  left, Move right, Rearrange links and Delete. A deleted link can be put back
+  with Undo for a few seconds. **Hold an icon** to rearrange: the dock opens to
+  show every row and you drag icons into place (or move the focused icon with
+  the arrow keys) until you press Done or Escape, or click elsewhere. The + now
+  sits beside the dock.
 - A search box widget: type an address to open it, or anything else to search
   with your chosen engine. Off until you add it.
 
