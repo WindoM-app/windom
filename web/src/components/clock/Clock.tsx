@@ -11,14 +11,15 @@ export function Clock({ id }: { id?: string }) {
   const color = settings.clock.color;
 
   const inlineStyle = {
-    fontSize: `${settings.clock.size}px`,
+    // The stylesheet reads it, so a grid tile can cap it to the room it has.
+    '--clock-size': `${settings.clock.size}px`,
     fontWeight: settings.clock.weight,
     ...(style === 'outline'
       ? { color: 'transparent', WebkitTextStroke: `2px ${color}` }
       : style === 'glass'
         ? { color: 'transparent', '--glass-tint': color }
         : { color }),
-  } as CSSProperties;
+  } as CSSProperties & Record<'--clock-size', string>;
 
   const className = [
     'clock',

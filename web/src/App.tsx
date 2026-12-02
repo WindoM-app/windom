@@ -8,12 +8,8 @@ import { useOnboarding } from './hooks/useOnboarding';
 import { BackgroundOverlay } from './components/background/BackgroundOverlay';
 import { PhotographerCredit } from './components/background/PhotographerCredit';
 import { TopBar } from './components/layout/TopBar';
-import { DockBar } from './components/links/DockBar';
-import { CenterContent } from './components/layout/CenterContent';
-import { BottomSection } from './components/layout/BottomSection';
+import { DashboardGrid } from './components/layout/DashboardGrid';
 import { RightSidebar } from './components/layout/RightSidebar';
-import { SpotifyPlayer } from './components/spotify/SpotifyPlayer';
-import { SpotifyEmbed } from './components/spotify/SpotifyEmbed';
 import { SpotifyLibrary } from './components/spotify/SpotifyLibrary';
 import { GlassFilters } from './components/GlassFilters';
 import { AppLoader } from './components/AppLoader';
@@ -47,30 +43,13 @@ function Dashboard(): React.ReactElement {
       <GlassFilters />
       <BackgroundOverlay />
       <AppLoader />
-      {/* Each region is its own boundary: one widget throwing must not blank
-          the whole new tab. Regions are absolutely placed, so they fail
-          silently; the widgets inside them carry visible fallbacks. */}
+      {/* Each widget is its own boundary inside the grid: one widget throwing
+          must not blank the whole new tab. */}
       <ErrorBoundary name="Top bar" silent>
         <TopBar />
       </ErrorBoundary>
-      <div className="top-dock-area">
-        <ErrorBoundary name="Links" silent>
-          <DockBar />
-        </ErrorBoundary>
-        <div className="spotify-anchor">
-          <ErrorBoundary name="Spotify" silent>
-            <SpotifyPlayer />
-          </ErrorBoundary>
-        </div>
-      </div>
-      <ErrorBoundary name="Center" silent>
-        <CenterContent />
-      </ErrorBoundary>
-      <ErrorBoundary name="Quote" silent>
-        <BottomSection />
-      </ErrorBoundary>
-      <ErrorBoundary name="Spotify embed" silent>
-        <SpotifyEmbed />
+      <ErrorBoundary name="Dashboard" silent>
+        <DashboardGrid />
       </ErrorBoundary>
       <ErrorBoundary name="Music library" silent>
         <SpotifyLibrary />

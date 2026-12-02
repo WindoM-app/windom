@@ -26,6 +26,16 @@ const quickLinkSchema = z.object({
 // Generous on purpose: exceeding a limit rejects the whole settings upload.
 const watchlistSchema = z.array(z.string().max(100)).max(500);
 
+/** One widget's place on the dashboard grid (#591). Bounds are generous: the client clamps. */
+const gridItemSchema = z.object({
+  i: z.string().min(1).max(32),
+  x: z.number().int().min(0).max(64),
+  y: z.number().int().min(0).max(64),
+  w: z.number().int().min(1).max(64),
+  h: z.number().int().min(1).max(64),
+});
+const gridLayoutSchema = z.array(gridItemSchema).max(40);
+
 export const settingsSectionSchema = z.object({
   general: z
     .object({
@@ -124,6 +134,17 @@ export const settingsSectionSchema = z.object({
         })
         .partial()
         .optional(),
+    })
+    .partial()
+    .optional(),
+
+  /** The dashboard grid: where each widget sits. Whether it shows stays in its own section. */
+  layout: z
+    .object({
+      v: z.literal(1),
+      items: gridLayoutSchema,
+      small: gridLayoutSchema,
+      template: z.string().max(40),
     })
     .partial()
     .optional(),

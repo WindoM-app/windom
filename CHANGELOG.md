@@ -9,6 +9,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The new tab is laid out on a grid that fills the window: 32 columns, 18 rows
+  (16 on short windows), and a 16-column version for narrow windows. Every
+  widget, including Spotify's corner player, has its own cells, so nothing is
+  drawn over anything else any more (#580). The page looks as it did; moving
+  and resizing widgets comes next (#591).
+- Settings gain a `layout` section (where each widget sits), synced and
+  included in the data export. The server must be deployed before the
+  extension that sends it.
+
+### Fixed
+
+- On short windows the focus presets were drawn behind the daily quote (#580).
+
 ## [1.10.0] - 2026-12-02
 
 Spotify for everyone, and music inside WindoM with Premium. Adds the

@@ -51,7 +51,7 @@ web/                               (repo root for the extension)
     │   └── FocusTimerContext.tsx  (focus timer + overlay state)
     ├── hooks/                     (one hook per feature: useClock, useWeather, useLinks, useTodos, useCalendar, etc.)
     ├── components/
-    │   ├── layout/                (TopBar, CenterContent, BottomSection, RightSidebar)
+    │   ├── layout/                (DashboardGrid, TopBar, RightSidebar)
     │   ├── background/            (BackgroundOverlay, PhotographerCredit)
     │   ├── clock/                 (Clock, Greeting, EditableName)
     │   ├── weather/               (WeatherWidget, WeatherIcon)
@@ -84,6 +84,7 @@ web/                               (repo root for the extension)
 - Backend sync (#251) decides conflicts by the server's revision (`updatedAt` on GET/PUT `/settings`), compared for equality, never against `Date.now()`. See `src/lib/settings-sync.ts`; per-device state lives in `chrome.storage.local` (`windom_settings_server_rev`, `windom_settings_dirty`)
 - Weather/background data cached in `chrome.storage.local` (larger quota) rather than sync storage
 - Focus timer uses `body.focus-active` CSS class to hide all UI except the overlay
+- **Dashboard grid** (#591): every widget sits in cells of one CSS grid over the window (`components/layout/DashboardGrid.tsx`). Positions live in settings `layout` and all the rules (grid shape for a window size, defaults, sanitising stored layouts, 18→16 row scaling, swap, RTL mirror) are pure functions in `src/lib/dashboard-grid.ts`. A new widget = an id in `WIDGET_IDS`, a spec in `WIDGETS`, its content in `DashboardGrid`'s `CONTENT`. Content sizes itself to its tile with container query units, not to the window.
 - `SettingsContext` exposes `get()`, `update()`, `updateMultiple()`, and `reset()` methods
 
 ## Publishing

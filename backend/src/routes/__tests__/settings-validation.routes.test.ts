@@ -164,3 +164,27 @@ describe('settings the extension syncs', () => {
     });
   });
 });
+
+describe('settings dashboard layout', () => {
+  const put = (layout: unknown) =>
+    app.inject({ method: 'PUT', url: '/settings', headers: { authorization }, payload: { layout } });
+
+  it('stores the grid and replaces the whole list on the next save', async () => {
+    stored = { layout: { v: 1, items: [{ i: 'clock', x: 8, y: 4, w: 16, h: 6 }], template: 'minimal' } };
+    const items = [{ i: 'quote', x: 8, y: 15, w: 16, h: 2 }];
+    expect((await put({ v: 1, items })).statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 1, items, template: 'minimal' } });
+  });
+
+  it.each([
+    { v: 2, items: [] },
+    { v: 1, items: [{ i: '', x: 0, y: 0, w: 1, h: 1 }] },
+    { v: 1, items: [{ i: 'a', x: -1, y: 0, w: 1, h: 1 }] },
+    { v: 1, items: [{ i: 'a', x: 0, y: 0, w: 0, h: 1 }] },
+    { v: 1, items: [{ i: 'a', x: 0.5, y: 0, w: 1, h: 1 }] },
+    { v: 1, items: Array.from({ length: 41 }, (_, n) => ({ i: `w${n}`, x: 0, y: 0, w: 1, h: 1 })) },
+  ])('refuses a malformed layout %#', async (layout) => {
+    expect((await put(layout)).statusCode).toBe(400);
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+});

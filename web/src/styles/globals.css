@@ -544,41 +544,93 @@ input[type='file']::file-selector-button:hover {
 .top-bar {
   position: absolute;
   top: 0;
-  left: 0;
   right: 0;
   display: flex;
-  justify-content: space-between;
   align-items: center;
   padding: 16px;
   z-index: var(--z-chrome);
 }
 
 /* ============================================================
-   Layout: Center Content
+   Layout: the dashboard grid (#591)
+   One CSS grid over the whole window; --grid-cols/--grid-rows come
+   from lib/dashboard-grid.ts. Tiles are transparent and only align
+   what is inside them.
    ============================================================ */
-.center-content {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+.dashboard-grid {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-chrome);
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 32), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 18), minmax(0, 1fr));
+  gap: 8px;
+  padding: 16px;
+  pointer-events: none;
+}
+.dashboard-grid:focus {
+  outline: none;
+}
+.grid-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+/* Widgets take clicks, except while focus mode hides them. */
+body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting-overlay) .grid-tile > * {
+  pointer-events: auto;
+}
+.grid-tile[data-align='start'] {
+  align-items: flex-start;
+}
+.grid-tile[data-align='center'] {
+  align-items: center;
   text-align: center;
-  width: 100%;
-  max-width: 800px;
+}
+.grid-tile[data-align='end'] {
+  align-items: flex-end;
+}
+.grid-tile-quote .quote-display,
+.grid-tile-focus > * {
+  max-width: 100%;
+}
+/* Content sizes itself to its tile (container query units). */
+.grid-tile-clock,
+.grid-tile-player {
+  container-type: size;
+}
+.grid-tile .clock {
+  font-size: min(var(--clock-size, 120px), 55cqh);
+  margin-bottom: 0;
+}
+/* The old stacked layout spaced the focus block from the clock; the grid does that now. */
+.grid-tile .focus-container {
+  margin-top: 0;
+  padding-block: 0;
+}
+.grid-tile .focus-presets {
+  margin-top: 12px;
+}
+/* Spotify's frame has two layouts, 80px and 152px tall: take the larger that fits. */
+.grid-tile-player {
+  justify-content: flex-end;
+}
+.grid-tile-player .spotify-embed {
+  height: 80px;
+}
+@container (min-height: 152px) {
+  .grid-tile-player .spotify-embed {
+    height: 152px;
+  }
 }
 
-.center-content-inner {
-  margin-bottom: 90px;
-}
-
-/* Spotify's embedded player, above the settings button. Their frame is shown
+/* Spotify's embedded player, filling its grid tile. Their frame is shown
    as it comes, with the corner radius of their embed code and nothing over it. */
 .spotify-embed {
-  position: fixed;
-  left: 10px;
-  bottom: 62px;
-  z-index: var(--z-chrome);
-  width: 300px;
-  height: 152px;
+  width: 100%;
+  height: 100%;
 }
 .spotify-embed iframe {
   display: block;
@@ -587,22 +639,6 @@ input[type='file']::file-selector-button:hover {
   border: 0;
   border-radius: 12px;
   color-scheme: normal;
-}
-/* The centred quote narrows rather than running under the player. */
-body:has(.spotify-embed) .bottom-section {
-  max-width: max(380px, min(600px, calc(100vw - 660px)));
-}
-/* Too narrow for both: the player the user asked for wins. */
-@media (max-width: 999px) {
-  body:has(.spotify-embed) .bottom-section {
-    display: none;
-  }
-}
-/* Spotify's compact height where the full one would cover the focus input. */
-@media (max-width: 1220px), (max-height: 760px) {
-  .spotify-embed {
-    height: 80px;
-  }
 }
 .spotify-embed-row .settings-input {
   flex: 1;
@@ -795,22 +831,10 @@ body:has(.spotify-embed) .bottom-section {
 }
 
 /* ============================================================
-   Layout: Bottom Section
-   ============================================================ */
-.bottom-section {
-  position: absolute;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
-  max-width: 600px;
-}
-
-/* ============================================================
    Clock
    ============================================================ */
 .clock {
-  font-size: 120px;
+  font-size: var(--clock-size, 120px);
   font-weight: 200;
   letter-spacing: -0.04em;
   margin-bottom: 10px;
@@ -1147,21 +1171,6 @@ input.clock-size-slider:focus-visible {
 /* glass-dock styles are defined in the Liquid Glass Utilities section above */
 
 /* Shared top row - centers the dock bar; spotify dock grows to the right */
-.top-dock-area {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-chrome);
-  height: 46px;
-}
-
-/* Spotify player anchored right of the dock - grows right without shifting the dock */
-.spotify-anchor {
-  position: absolute;
-  left: calc(100% + 8px);
-  top: 0;
-}
 
 .dock-wrapper {
   position: relative;
@@ -3141,10 +3150,7 @@ input[type='checkbox']:focus-visible {
    Background zoom spans the full 3s of each sequence.
    ============================================================ */
 .top-bar,
-.top-dock-area,
-.bottom-section,
-.spotify-embed,
-.center-content {
+.dashboard-grid {
   transition: opacity 1.5s ease;
 }
 /* Settings and sidebar have their own open/close transitions; only slow during focus enter/exit */
@@ -3157,31 +3163,22 @@ body.focus-exiting .sidebar-container {
 
 /* Step 1 of enter: UI fades out */
 body.focus-entering .top-bar,
-body.focus-entering .top-dock-area,
-body.focus-entering .bottom-section,
-body.focus-entering .spotify-embed,
+body.focus-entering .dashboard-grid,
 body.focus-entering .sidebar-container,
-body.focus-entering .settings-container,
-body.focus-entering .center-content {
+body.focus-entering .settings-container {
   opacity: 0;
   pointer-events: none;
 }
 
 /* Steps 2+3 of enter and active: UI stays hidden */
 body.focus-entering-overlay .top-bar,
-body.focus-entering-overlay .top-dock-area,
-body.focus-entering-overlay .bottom-section,
-body.focus-entering-overlay .spotify-embed,
+body.focus-entering-overlay .dashboard-grid,
 body.focus-entering-overlay .sidebar-container,
 body.focus-entering-overlay .settings-container,
-body.focus-entering-overlay .center-content,
 body.focus-active .top-bar,
-body.focus-active .top-dock-area,
-body.focus-active .bottom-section,
-body.focus-active .spotify-embed,
+body.focus-active .dashboard-grid,
 body.focus-active .sidebar-container,
-body.focus-active .settings-container,
-body.focus-active .center-content {
+body.focus-active .settings-container {
   opacity: 0;
   pointer-events: none;
   transition: none;
@@ -3189,12 +3186,9 @@ body.focus-active .center-content {
 
 /* Step 1 of exit (overlay fading out): UI stays hidden */
 body.focus-exiting-overlay .top-bar,
-body.focus-exiting-overlay .top-dock-area,
-body.focus-exiting-overlay .bottom-section,
-body.focus-exiting-overlay .spotify-embed,
+body.focus-exiting-overlay .dashboard-grid,
 body.focus-exiting-overlay .sidebar-container,
-body.focus-exiting-overlay .settings-container,
-body.focus-exiting-overlay .center-content {
+body.focus-exiting-overlay .settings-container {
   opacity: 0;
   pointer-events: none;
   transition: none;
@@ -3202,13 +3196,12 @@ body.focus-exiting-overlay .center-content {
 
 /* Step 2 of exit: UI fades back in */
 body.focus-exiting .top-bar,
-body.focus-exiting .top-dock-area,
-body.focus-exiting .bottom-section,
-body.focus-exiting .spotify-embed,
-body.focus-exiting .settings-container,
-body.focus-exiting .center-content {
+body.focus-exiting .settings-container {
   opacity: 1;
   pointer-events: auto;
+}
+body.focus-exiting .dashboard-grid {
+  opacity: 1;
 }
 /* Sidebar fades back to its closed state (30%), not full opacity */
 body.focus-exiting .sidebar-container {
