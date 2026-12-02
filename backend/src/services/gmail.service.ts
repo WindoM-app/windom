@@ -1,9 +1,4 @@
-import { eq, and } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { oauthAccounts } from '../db/schema.js';
-import { getValidAccessToken } from './token-refresh.service.js';
-import { googleRefreshStrategy } from './token-refresh.strategies.js';
-import { config } from '../config.js';
+import { googleAccessToken, googleAccount } from './google-account.service.js';
 import { GMAIL_API, GMAIL_MAX_MESSAGES } from '../types/constants.js';
 import type { Result } from '../types/auth.types.js';
 import type { OAuthError } from '../types/oauth.types.js';
@@ -60,11 +55,7 @@ export async function getGmailSummary(userId: string): Promise<Result<GmailSumma
   const cached = gmailCache.get(userId);
   if (cached && Date.now() < cached.expiresAt) return cached.data;
 
-  const [account] = await db
-    .select()
-    .from(oauthAccounts)
-    .where(and(eq(oauthAccounts.userId, userId), eq(oauthAccounts.provider, 'google')))
-    .limit(1);
+  const account = await googleAccount(userId);
 
   if (!account) return { ok: false, error: 'NOT_CONNECTED' };
 
@@ -72,10 +63,7 @@ export async function getGmailSummary(userId: string): Promise<Result<GmailSumma
   const hasGmailScope = account.scopes.some((s) => s.includes('gmail'));
   if (!hasGmailScope) return { ok: false, error: 'INSUFFICIENT_SCOPES' };
 
-  const tokenResult = await getValidAccessToken(
-    account,
-    googleRefreshStrategy({ clientId: config.GOOGLE_CLIENT_ID ?? '', clientSecret: config.GOOGLE_CLIENT_SECRET ?? '' }),
-  );
+  const tokenResult = await googleAccessToken(account);
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
   const accessToken = tokenResult.data;
 

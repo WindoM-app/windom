@@ -39,7 +39,7 @@ export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().default(8080),
-    DATABASE_URL: z.string().url(),
+    DATABASE_URL: z.url(),
     JWT_ACCESS_SECRET: z.string().min(32),
     REFRESH_TOKEN_SECRET: z.string().min(32),
     TOKEN_ENC_KEY_BASE64: z
@@ -53,13 +53,13 @@ export const envSchema = z
             return false;
           }
         },
-        { message: 'TOKEN_ENC_KEY_BASE64 must decode to exactly 32 bytes (AES-256 key)' },
+        { error: 'TOKEN_ENC_KEY_BASE64 must decode to exactly 32 bytes (AES-256 key)' },
       ),
     CHROME_EXTENSION_ID: z.string().optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
-    GOOGLE_REDIRECT_URI: z.string().url().optional(),
-    GOOGLE_OAUTH_REDIRECT_URI: z.string().url().optional(),
+    GOOGLE_REDIRECT_URI: z.url().optional(),
+    GOOGLE_OAUTH_REDIRECT_URI: z.url().optional(),
     // The Gmail widget needs https://www.googleapis.com/auth/gmail.readonly, which
     // Google classes as a RESTRICTED scope. Publishing an app that requests it
     // requires a third-party CASA security assessment at $500-4,500 a year,
@@ -76,10 +76,9 @@ export const envSchema = z
       .transform((v) => v === 'true'),
     SPOTIFY_CLIENT_ID: z.string().optional(),
     SPOTIFY_CLIENT_SECRET: z.string().optional(),
-    SPOTIFY_REDIRECT_URI: z.string().url().optional(),
+    SPOTIFY_REDIRECT_URI: z.url().optional(),
     CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
     EXTENSION_REDIRECT_BASE: z
-      .string()
       .url()
       .refine((value) => {
         try {
@@ -101,8 +100,8 @@ export const envSchema = z
     // address here would reject valid credentials at config load.
     SMTP_USER: z.string().min(1).optional(),
     SMTP_PASS: z.string().optional(),
-    FROM_EMAIL: z.string().email().default('noreply@windom.app'),
-    APP_URL: z.string().url().default('https://windom-api.fly.dev'),
+    FROM_EMAIL: z.email().default('noreply@windom.app'),
+    APP_URL: z.url().default('https://windom-api.fly.dev'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
@@ -110,7 +109,7 @@ export const envSchema = z
         const value = env[key];
         if (value !== undefined && looksLikePlaceholder(value)) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             path: [key],
             message: `${key} is still a placeholder from .env.example; set a real value in production`,
           });
@@ -118,7 +117,7 @@ export const envSchema = z
       }
       if (isUniformKey(env.TOKEN_ENC_KEY_BASE64)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['TOKEN_ENC_KEY_BASE64'],
           message: 'TOKEN_ENC_KEY_BASE64 is a uniform (e.g. all-zero) key; generate 32 random bytes',
         });
@@ -126,7 +125,7 @@ export const envSchema = z
     }
     if (env.NODE_ENV === 'production' && !env.EXTENSION_REDIRECT_BASE) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['EXTENSION_REDIRECT_BASE'],
         message: 'EXTENSION_REDIRECT_BASE is required in production',
       });
@@ -137,7 +136,7 @@ const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
   console.error('❌ Invalid environment variables:');
-  console.error(parsed.error.flatten().fieldErrors);
+  console.error(z.flattenError(parsed.error).fieldErrors);
   process.exit(1);
 }
 

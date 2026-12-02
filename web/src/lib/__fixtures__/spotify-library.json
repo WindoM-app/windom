@@ -1,0 +1,105 @@
+{
+  "$comment": "Raw Spotify library responses and what both copies of the mapping must make of them: web/src/lib/spotify-direct.ts and backend/src/services/spotify.service.ts. Change both copies and this file together.",
+  "playlists": [
+    {
+      "raw": {
+        "id": "p1",
+        "uri": "spotify:playlist:p1",
+        "name": "Mix",
+        "images": [{ "url": "https://i/1" }, { "url": "https://i/2" }],
+        "owner": { "display_name": "Ada" },
+        "items": { "total": 12 }
+      },
+      "expected": {
+        "id": "p1",
+        "uri": "spotify:playlist:p1",
+        "name": "Mix",
+        "image": "https://i/1",
+        "by": "Ada",
+        "tracks": 12
+      }
+    },
+    {
+      "raw": {
+        "id": "p2",
+        "uri": "spotify:playlist:p2",
+        "name": "Old shape",
+        "images": null,
+        "owner": { "display_name": null },
+        "tracks": { "total": 3 }
+      },
+      "expected": {
+        "id": "p2",
+        "uri": "spotify:playlist:p2",
+        "name": "Old shape",
+        "image": null,
+        "by": "",
+        "tracks": 3
+      }
+    },
+    {
+      "raw": {
+        "id": "p3",
+        "uri": "spotify:playlist:p3",
+        "name": "Both, new wins",
+        "items": { "total": 5 },
+        "tracks": { "total": 9 }
+      },
+      "expected": {
+        "id": "p3",
+        "uri": "spotify:playlist:p3",
+        "name": "Both, new wins",
+        "image": null,
+        "by": "",
+        "tracks": 5
+      }
+    },
+    { "raw": null, "expected": null },
+    { "raw": { "id": "", "uri": "", "name": "no id" }, "expected": null }
+  ],
+  "albums": [
+    {
+      "raw": {
+        "album": {
+          "id": "a1",
+          "uri": "spotify:album:a1",
+          "name": "Duets",
+          "images": [{ "url": "https://i/a" }],
+          "artists": [{ "name": "One" }, { "name": "Two" }],
+          "total_tracks": 10
+        }
+      },
+      "expected": {
+        "id": "a1",
+        "uri": "spotify:album:a1",
+        "name": "Duets",
+        "image": "https://i/a",
+        "by": "One, Two",
+        "tracks": 10
+      }
+    },
+    {
+      "raw": { "album": { "id": "a2", "uri": "spotify:album:a2", "name": "Bare" } },
+      "expected": { "id": "a2", "uri": "spotify:album:a2", "name": "Bare", "image": null, "by": "", "tracks": null }
+    },
+    { "raw": { "album": null }, "expected": null },
+    { "raw": null, "expected": null }
+  ],
+  "liked": [
+    {
+      "raw": { "total": 42, "items": [{ "track": { "album": { "images": [{ "url": "https://i/l" }] } } }] },
+      "userId": "ada",
+      "expected": { "uri": "spotify:user:ada:collection", "total": 42, "image": "https://i/l" }
+    },
+    {
+      "raw": {},
+      "userId": "bob",
+      "expected": { "uri": "spotify:user:bob:collection", "total": 0, "image": null }
+    },
+    {
+      "raw": { "total": 1, "items": [{ "track": null }] },
+      "userId": "cy",
+      "expected": { "uri": "spotify:user:cy:collection", "total": 1, "image": null }
+    }
+  ]
+}

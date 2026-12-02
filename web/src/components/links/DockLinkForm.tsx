@@ -65,7 +65,7 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
     };
   }, [open, onClose]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
     const typed = url.trim();
     if (!typed) return;

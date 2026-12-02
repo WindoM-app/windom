@@ -179,7 +179,8 @@ export function SearchOverlay({ defaultOpen = false }: { defaultOpen?: boolean }
   );
 
   const isUrl = !isCommandMode && !!resolveAsUrl(value);
-  const InputIcon = isCommandMode ? Terminal : isUrl ? Globe : Search;
+  let InputIcon = isUrl ? Globe : Search;
+  if (isCommandMode) InputIcon = Terminal;
   const visibleSuggestions = isCommandMode ? commands : suggestions;
   const showDropdown = isCommandMode ? commands.length > 0 : dropdownOpen && suggestions.length > 0;
 

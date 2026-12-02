@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { useSpotifyDeviceState } from '../../../hooks/useSpotifyAccess';
 import { useSpotifyDevice } from '../../../hooks/useSpotifyDevice';
 import { getAuthRedirectUrl } from '../../../lib/oauth-connection';
@@ -44,7 +44,7 @@ function SetUp({ actions }: { actions: Actions }) {
     setTimeout(() => setCopied(false), COPY_CONFIRM_DURATION_MS);
   }
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     const id = clientId.trim();
     if (!CLIENT_ID.test(id)) return setBadId(true);

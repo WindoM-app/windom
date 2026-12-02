@@ -315,7 +315,7 @@ export async function verifyEmailController(req: FastifyRequest, reply: FastifyR
   void reply.type('text/html').send(buildPage({ title: 'Email Verified', body: verifySuccessBody() }));
 }
 
-const forgotSchema = z.object({ email: z.string().email() });
+const forgotSchema = z.object({ email: z.email() });
 
 export async function forgotPasswordController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const parsed = forgotSchema.safeParse(req.body);

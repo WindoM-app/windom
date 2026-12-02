@@ -37,7 +37,7 @@ function EmailVerificationBanner() {
     <div className="verification-banner">
       <span className="verification-banner-text">Please verify your email address. Check your inbox for a link.</span>
       <button className="verification-resend-btn" disabled={sending || sent} onClick={resend}>
-        {sent ? 'Sent!' : sending ? '…' : 'Resend'}
+        {resendLabel(sent, sending)}
       </button>
     </div>
   );
@@ -230,6 +230,11 @@ function SignedInView() {
 }
 
 // ── Root export ────────────────────────────────────────────────────────────
+
+function resendLabel(sent: boolean, sending: boolean): string {
+  if (sent) return 'Sent!';
+  return sending ? '…' : 'Resend';
+}
 
 export function AccountSettings() {
   const { user, authLoading, sessionLimitReached } = useAuth();

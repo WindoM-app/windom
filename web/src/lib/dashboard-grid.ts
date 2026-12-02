@@ -345,22 +345,30 @@ export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: nu
   const others = layout.filter((g) => g.i !== id);
   if (to.x < 0 || to.y < 0 || to.x + to.w > cols || to.y + to.h > rows) return null;
   const hit = others.filter((g) => overlaps(g, to));
-  const at = (g: GridItem, p: Place): GridItem => ({ ...g, ...p });
-  if (hit.length === 0) return layout.map((g) => (g.i === id ? at(g, to) : g));
+  if (hit.length === 0) return layout.map((g) => (g.i === id ? { ...g, ...to } : g));
   if (hit.length > 1) return null;
   const [other] = hit;
   const rest = others.filter((g) => g.i !== other.i);
   // First the other widget takes the moved one's old place at its own size.
   const swapped = { x: moving.x, y: moving.y, w: other.w, h: other.h };
   if (fits(swapped, [...rest, { i: id, ...to }], cols, rows)) {
-    return layout.map((g) => (g.i === id ? at(g, to) : g.i === other.i ? at(g, swapped) : g));
+    return placeTwo(layout, id, to, other.i, swapped);
   }
   // Otherwise the two exchange their cells outright, when each meets the other's minimum.
   const fitsSpec = (w: WidgetId, p: Place) => p.w >= WIDGETS[w].minW && p.h >= WIDGETS[w].minH;
   const mine = { x: moving.x, y: moving.y, w: moving.w, h: moving.h };
   const theirs = { x: other.x, y: other.y, w: other.w, h: other.h };
   if (!fitsSpec(id, theirs) || !fitsSpec(other.i, mine)) return null;
-  return layout.map((g) => (g.i === id ? at(g, theirs) : g.i === other.i ? at(g, mine) : g));
+  return placeTwo(layout, id, theirs, other.i, mine);
+}
+
+/** The layout with two widgets moved, each to its own place. */
+function placeTwo(layout: GridItem[], a: WidgetId, aTo: Place, b: WidgetId, bTo: Place): GridItem[] {
+  return layout.map((g) => {
+    if (g.i === a) return { ...g, ...aTo };
+    if (g.i === b) return { ...g, ...bTo };
+    return g;
+  });
 }
 
 /** Left-to-right coordinates shown right-to-left, and back (the same operation). */

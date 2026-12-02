@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { config } from '../config.js';
 import { SPOTIFY_AUTH_URL, SPOTIFY_SCOPES } from '../types/constants.js';
@@ -6,13 +5,7 @@ import * as oauthService from '../services/oauth.service.js';
 import { extractSessionMeta, isAllowedRedirectUri } from '../lib/request.js';
 import { recordAudit } from '../services/audit.service.js';
 import { replyOAuthExchangeError } from '../lib/oauth-exchange.js';
-
-const exchangeSchema = z.object({
-  code: z.string(),
-  state: z.string(),
-  redirectUri: z.string().url(),
-  codeVerifier: z.string().optional(),
-});
+import { acceptLinkExchange } from './oauth-link-exchange.js';
 
 async function handleSpotifyCodeExchange(
   userId: string,
@@ -110,33 +103,15 @@ export async function startSpotifyOAuthController(req: FastifyRequest, reply: Fa
 }
 
 export async function exchangeSpotifyOAuthController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const parsed = exchangeSchema.safeParse(req.body);
-  if (!parsed.success) {
-    void reply.status(400).send({ error: 'Bad Request', message: parsed.error.issues[0]?.message });
-    return;
-  }
-
   // For PKCE (BYOA) flows, the redirect URI is the user's own extension URL - skip shared-URI validation.
-  const isPkce = parsed.data.codeVerifier !== undefined;
-  if (!isPkce && !isAllowedRedirectUri(parsed.data.redirectUri, config.SPOTIFY_REDIRECT_URI)) {
-    void reply.status(400).send({ error: 'Redirect URI not allowed' });
-    return;
-  }
-
-  const stateResult = await oauthService.verifyAndConsumeOAuthState(parsed.data.state, 'spotify', 'link');
-  // Only the account that started the flow may finish it.
-  if (!stateResult.ok || stateResult.data.userId !== req.user.sub) {
-    void reply.status(400).send({ error: 'Invalid or expired state' });
-    return;
-  }
-
-  const pkceClientId = stateResult.data.clientId ?? undefined;
-  await handleSpotifyCodeExchange(
-    req.user.sub,
-    parsed.data.code,
-    parsed.data.redirectUri,
+  const accepted = await acceptLinkExchange(
+    req,
     reply,
-    parsed.data.codeVerifier,
-    pkceClientId,
+    'spotify',
+    ({ redirectUri, codeVerifier }) =>
+      codeVerifier !== undefined || isAllowedRedirectUri(redirectUri, config.SPOTIFY_REDIRECT_URI),
   );
+  if (!accepted) return;
+  const { code, redirectUri, codeVerifier } = accepted.body;
+  await handleSpotifyCodeExchange(req.user.sub, code, redirectUri, reply, codeVerifier, accepted.clientId);
 }

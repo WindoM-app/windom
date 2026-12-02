@@ -30,6 +30,8 @@ export function componentsOf(file) {
   if (file.startsWith('.github/assets/')) return [];
   if (file.startsWith('.github/') || file === '.gitattributes') return COMPONENTS;
   if (file.startsWith('backend/') || file === 'docker-compose.yml' || file === '.env.example') return ['backend'];
+  // The Spotify library fixture pins both copies of the mapping, so both suites read it.
+  if (file === 'web/src/lib/__fixtures__/spotify-library.json') return COMPONENTS;
   // The hosted Spotify player page is tested from the web suite.
   if (file.startsWith('web/') || file.startsWith('player/')) return ['web'];
   return [];

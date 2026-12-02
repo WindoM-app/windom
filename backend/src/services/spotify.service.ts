@@ -84,6 +84,29 @@ const COMMAND_CONFIG: Record<PlaybackCommand, { method: 'PUT' | 'POST'; endpoint
   previous: { method: 'POST', endpoint: '/me/player/previous' },
 };
 
+/** The request that carries out `command` on a device. */
+function commandRequest(
+  command: PlaybackCommand,
+  deviceId: string,
+  isActive: boolean,
+  contextUri: string | undefined,
+): [path: string, init: RequestInit] {
+  const device = encodeURIComponent(deviceId);
+  // Starting something new: play it on that device, active or not.
+  if (contextUri) {
+    return [
+      `/me/player/play?device_id=${device}`,
+      { method: 'PUT', body: JSON.stringify({ context_uri: contextUri }) },
+    ];
+  }
+  // An idle device has nothing to resume; transferring playback to it does.
+  if (command === 'play' && !isActive) {
+    return ['/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: true }) }];
+  }
+  const { method, endpoint } = COMMAND_CONFIG[command];
+  return [`${endpoint}?device_id=${device}`, { method }];
+}
+
 function normalizeTrack(item: RawSpotifyTrack): SpotifyTrack {
   return {
     name: item.name,
@@ -289,21 +312,8 @@ export async function sendPlaybackCommand(
   if (!device.ok) return device;
   const { id, isActive } = device.data;
 
-  // An idle device has nothing to resume; transferring playback to it does.
-  const { method, endpoint } = COMMAND_CONFIG[command];
   const contextUri = command === 'play' ? options.contextUri : undefined;
-  const res = contextUri
-    ? // Starting something new: play it on that device, active or not.
-      await spotifyFetch(token, `/me/player/play?device_id=${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ context_uri: contextUri }),
-      })
-    : command === 'play' && !isActive
-      ? await spotifyFetch(token, '/me/player', {
-          method: 'PUT',
-          body: JSON.stringify({ device_ids: [id], play: true }),
-        })
-      : await spotifyFetch(token, `${endpoint}?device_id=${encodeURIComponent(id)}`, { method });
+  const res = await spotifyFetch(token, ...commandRequest(command, id, isActive, contextUri));
   if (!res) return { ok: false, error: 'API_ERROR' };
 
   if (!res.ok) {
@@ -346,7 +356,7 @@ interface LikedSummary {
 
 const LIBRARY_PAGE_SIZE = 24;
 
-type Images = Array<{ url: string }> | null | undefined;
+type Images = Array<{ url: string }> | null;
 
 interface RawPlaylist {
   id: string;
@@ -395,6 +405,50 @@ async function libraryGet<T>(userId: string, path: string): Promise<Result<T, Sp
   return { ok: true, data: (await res.json()) as T };
 }
 
+// fromPlaylist, fromAlbum and likedSummary have a twin in the extension's
+// web/src/lib/spotify-direct.ts (used when the user brings their own Spotify
+// app). Both are pinned by one fixture, web/src/lib/__fixtures__/spotify-library.json.
+
+/** A playlist as a library row; null for the gaps Spotify leaves in a page. */
+export const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
+  p?.id
+    ? {
+        id: p.id,
+        uri: p.uri,
+        name: p.name,
+        image: p.images?.[0]?.url ?? null,
+        by: p.owner?.display_name ?? '',
+        tracks: p.items?.total ?? p.tracks?.total ?? null,
+      }
+    : null;
+
+/** A saved album as a library row. */
+export const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | null => {
+  const a = entry?.album;
+  return a?.id
+    ? {
+        id: a.id,
+        uri: a.uri,
+        name: a.name,
+        image: a.images?.[0]?.url ?? null,
+        by: (a.artists ?? []).map((x) => x.name).join(', '),
+        tracks: a.total_tracks ?? null,
+      }
+    : null;
+};
+
+/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+export function likedSummary(
+  liked: { total?: number; items?: Array<{ track?: { album?: { images?: Images } } | null }> },
+  userId: string,
+): LikedSummary {
+  return {
+    uri: `spotify:user:${userId}:collection`,
+    total: liked.total ?? 0,
+    image: liked.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
+  };
+}
+
 function pageOf<T>(raw: RawPage<T>, map: (item: T) => LibraryItem | null): LibraryPage {
   const items = (raw.items ?? []).map(map).filter((i): i is LibraryItem => i !== null);
   const end = raw.offset + (raw.items?.length ?? 0);
@@ -411,18 +465,7 @@ export async function getMyPlaylists(userId: string, offset: number): Promise<Re
   if (!result.ok) return result;
   return {
     ok: true,
-    data: pageOf(result.data, (p) =>
-      p?.id
-        ? {
-            id: p.id,
-            uri: p.uri,
-            name: p.name,
-            image: p.images?.[0]?.url ?? null,
-            by: p.owner?.display_name ?? '',
-            tracks: p.items?.total ?? p.tracks?.total ?? null,
-          }
-        : null,
-    ),
+    data: pageOf(result.data, fromPlaylist),
   };
 }
 
@@ -432,22 +475,11 @@ export async function getMyAlbums(userId: string, offset: number): Promise<Resul
   if (!result.ok) return result;
   return {
     ok: true,
-    data: pageOf(result.data, ({ album: a }) =>
-      a?.id
-        ? {
-            id: a.id,
-            uri: a.uri,
-            name: a.name,
-            image: a.images?.[0]?.url ?? null,
-            by: (a.artists ?? []).map((x) => x.name).join(', '),
-            tracks: a.total_tracks ?? null,
-          }
-        : null,
-    ),
+    data: pageOf(result.data, fromAlbum),
   };
 }
 
-/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+/** Liked Songs, read from the user's library. */
 export async function getLiked(userId: string): Promise<Result<LikedSummary, SpotifyError>> {
   const liked = await libraryGet<{ total: number; items: Array<{ track?: RawSpotifyTrack | null }> }>(
     userId,
@@ -456,12 +488,5 @@ export async function getLiked(userId: string): Promise<Result<LikedSummary, Spo
   if (!liked.ok) return liked;
   const me = await libraryGet<{ id: string }>(userId, '/me');
   if (!me.ok) return me;
-  return {
-    ok: true,
-    data: {
-      uri: `spotify:user:${me.data.id}:collection`,
-      total: liked.data.total ?? 0,
-      image: liked.data.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
-    },
-  };
+  return { ok: true, data: likedSummary(liked.data, me.data.id) };
 }

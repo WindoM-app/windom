@@ -92,7 +92,7 @@ export function spotifySharedAppRefreshStrategy(creds: {
     refreshable: true,
     refreshUrl: SPOTIFY_TOKEN_URL,
     buildHeaders: () => ({
-      Authorization: `Basic ${Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64')}`,
+      Authorization: 'Basic ' + Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64'),
     }),
     buildBody: (refreshToken) => refreshTokenGrant(refreshToken),
     parseResponse: parseStandardTokenResponse,

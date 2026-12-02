@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { envSchema } from '../../config.js';
 import { assertRefreshCookieSecurity, createRefreshCookieOptions } from '../cookies.js';
 import { buildApp, redactUrlQuery, requestLogSerializer } from '../../app.js';
@@ -16,7 +17,7 @@ describe('backend security baseline', () => {
     const result = envSchema.safeParse({ ...validEnv, NODE_ENV: 'production' });
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.flatten().fieldErrors.EXTENSION_REDIRECT_BASE).toContain(
+      expect(z.flattenError(result.error).fieldErrors.EXTENSION_REDIRECT_BASE).toContain(
         'EXTENSION_REDIRECT_BASE is required in production',
       );
     }

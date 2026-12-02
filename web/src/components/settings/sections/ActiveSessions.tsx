@@ -107,7 +107,8 @@ export function ActiveSessions() {
   const hasCurrent = sessions.some((session) => session.current);
   const othersCount = hasCurrent ? sessions.length - 1 : 0;
   const visible = showAll ? sessions : sessions.slice(0, VISIBLE_ROWS);
-  const summary = loading ? 'Loading sessions…' : error && sessions.length === 0 ? 'Unavailable' : summarise(sessions);
+  let summary = error && sessions.length === 0 ? 'Unavailable' : summarise(sessions);
+  if (loading) summary = 'Loading sessions…';
 
   return (
     <section className="settings-group sessions" aria-labelledby="active-sessions-title">

@@ -25,7 +25,7 @@ export function useSpotifyDeviceState(): SpotifyDeviceState | null {
       };
       // Renewing a token rewrites the key; that is no change here.
       setState((prev) =>
-        prev && prev.connected === next.connected && prev.player === next.player && prev.clientId === next.clientId
+        prev?.connected === next.connected && prev.player === next.player && prev.clientId === next.clientId
           ? prev
           : next,
       );

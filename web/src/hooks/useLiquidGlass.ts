@@ -259,7 +259,7 @@ export function useLiquidGlass<T extends HTMLElement>(
       place();
       if (rect.width < 2 || rect.height < 2) return;
 
-      const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      const radius = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
       const surface = registerGlassSurface(key, rect.width, rect.height, radius);
       const field = fieldFor(surface, surface.id);
       if (!field.href) return;

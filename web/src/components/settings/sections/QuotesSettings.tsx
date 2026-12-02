@@ -12,7 +12,7 @@ export function QuotesSettings() {
             checked={settings.widgets.showQuotes}
             onChange={(e) => update('widgets', { showQuotes: e.target.checked })}
           />
-          Show daily quotes
+          {'Show daily quotes'}
         </label>
       </div>
       <p className="settings-hint">

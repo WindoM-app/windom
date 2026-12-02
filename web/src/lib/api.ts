@@ -334,8 +334,14 @@ export async function apiFetch(path: string, options: RequestInit = {}, _retry =
 
 // ── Typed helpers ───────────────────────────────────────────────────────────
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await apiFetch(path);
+/**
+ * One JSON request: the parsed body on success; otherwise an Error carrying the
+ * server's message (or its error code, or the status).
+ */
+async function apiJson<T>(path: string, method: string, body?: unknown): Promise<T> {
+  const init: RequestInit =
+    method === 'GET' ? {} : { method, body: body === undefined ? undefined : JSON.stringify(body) };
+  const res = await apiFetch(path, init);
   if (!res.ok) {
     const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
     throw new Error(payload.message ?? payload.error ?? `Request failed (${res.status})`);
@@ -343,29 +349,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  const res = await apiFetch(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined });
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new Error(payload.message ?? payload.error ?? `Request failed (${res.status})`);
-  }
-  return res.json() as Promise<T>;
-}
-
-export async function apiPut<T>(path: string, body?: unknown): Promise<T> {
-  const res = await apiFetch(path, { method: 'PUT', body: body !== undefined ? JSON.stringify(body) : undefined });
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new Error(payload.message ?? payload.error ?? `Request failed (${res.status})`);
-  }
-  return res.json() as Promise<T>;
-}
-
-export async function apiPatch<T>(path: string, body?: unknown): Promise<T> {
-  const res = await apiFetch(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined });
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new Error(payload.message ?? payload.error ?? `Request failed (${res.status})`);
-  }
-  return res.json() as Promise<T>;
-}
+export const apiGet = <T>(path: string): Promise<T> => apiJson<T>(path, 'GET');
+export const apiPost = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'POST', body);
+export const apiPut = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'PUT', body);
+export const apiPatch = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'PATCH', body);

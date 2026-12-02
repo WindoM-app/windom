@@ -8,9 +8,9 @@ import {
   layoutPatch,
   type GridItem,
   type GridShape,
+  type WidgetId,
 } from '../lib/dashboard-grid';
 import type { HiddenReason } from '../lib/widget-visibility';
-import type { WidgetId } from '../lib/dashboard-grid';
 import { useWidgetVisibility } from './useWidgetVisibility';
 import { LAYOUT_EVENT, SETTINGS_EVENT } from '../lib/settings-events';
 

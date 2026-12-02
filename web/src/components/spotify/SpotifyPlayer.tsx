@@ -45,11 +45,8 @@ export function SpotifyPlayer() {
   }
 
   const pct = track && track.durationMs > 0 ? Math.min(100, (progressMs / track.durationMs) * 100) : 0;
-  const nowPlaying = track
-    ? [track.name, track.artist].filter(Boolean).join(' · ')
-    : isPlaying
-      ? 'Playing'
-      : 'Nothing playing';
+  let nowPlaying = isPlaying ? 'Playing' : 'Nothing playing';
+  if (track) nowPlaying = [track.name, track.artist].filter(Boolean).join(' · ');
   const toggleLabel = isPlaying ? 'Pause' : 'Play';
   // Something the user's click led to stays visible after the pointer leaves.
   const pinned = problem !== null && (problem.kind === 'starting' || problem.source === 'command');
@@ -180,14 +177,12 @@ export function ProblemLine({
   }
 
   const { short, long } = SPOTIFY_FAILURES[problem.kind];
-  const action =
-    problem.kind === 'NO_DEVICE'
-      ? player
-        ? { label: 'Play here', run: onPlayHere }
-        : { label: 'Open Spotify', run: onOpenSpotify }
-      : problem.kind === 'RECONNECT_REQUIRED' || problem.kind === 'NOT_CONNECTED'
-        ? { label: 'Reconnect', run: () => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_SPOTIFY)) }
-        : null;
+  let action: { label: string; run: () => void } | null = null;
+  if (problem.kind === 'NO_DEVICE') {
+    action = player ? { label: 'Play here', run: onPlayHere } : { label: 'Open Spotify', run: onOpenSpotify };
+  } else if (problem.kind === 'RECONNECT_REQUIRED' || problem.kind === 'NOT_CONNECTED') {
+    action = { label: 'Reconnect', run: () => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_SPOTIFY)) };
+  }
 
   if (action) {
     return (

@@ -44,7 +44,7 @@ export function useQuotes() {
   const getDailyQuote = useCallback(async (quotes: Quote[]): Promise<Quote> => {
     const today = new Date().toDateString();
     const cached = await syncStorage.get<DailyQuoteCache | null>('dailyQuote', null);
-    if (cached && cached.date === today) return cached.quote;
+    if (cached?.date === today) return cached.quote;
 
     const seed = hashCode(today);
     const index = Math.abs(seed) % quotes.length;

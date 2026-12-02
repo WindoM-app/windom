@@ -72,13 +72,10 @@ export function WeatherSettings() {
   };
 
   const usingCurrentLocation = !settings.weather.location.trim() && permission === 'granted';
-  const locationHint = locateError
-    ? LOCATION_HINT[locateError]
-    : permission === 'denied' && !settings.weather.location.trim()
-      ? LOCATION_HINT.denied
-      : usingCurrentLocation
-        ? 'Using your current location.'
-        : null;
+  let locationHint: string | null = null;
+  if (locateError) locationHint = LOCATION_HINT[locateError];
+  else if (permission === 'denied' && !settings.weather.location.trim()) locationHint = LOCATION_HINT.denied;
+  else if (usingCurrentLocation) locationHint = 'Using your current location.';
 
   const search = useCallback(async (value: string) => {
     if (value.trim().length < 2) {

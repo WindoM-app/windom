@@ -23,6 +23,47 @@ function ErrorRow() {
   );
 }
 
+interface Row {
+  key: string;
+  symbol: string;
+  price: number;
+  /** Percent change: the day's for a stock, 24 hours for a coin. */
+  change: number;
+}
+
+/** One watchlist's rows, or why there are none. */
+function BoardRows({ rows, loading, failed }: { rows: Row[]; loading: boolean; failed: boolean }) {
+  if (loading) return <LoadingRow />;
+  if (failed && rows.length === 0) return <ErrorRow />;
+  if (rows.length === 0) return <div className="finance-dashboard-empty">No data</div>;
+  return rows.map((r) => {
+    const positive = r.change >= 0;
+    return (
+      <div key={r.key} className="finance-dashboard-row">
+        <span className="finance-dashboard-sym">{r.symbol}</span>
+        <span className="finance-dashboard-price">{fmt(r.price)}</span>
+        <span className={`finance-dashboard-change${positive ? ' positive' : ' negative'}`}>
+          {positive ? '+' : ''}
+          {r.change.toFixed(2)}%
+        </span>
+      </div>
+    );
+  });
+}
+
+function Board({ title, ...body }: { title: string; rows: Row[]; loading: boolean; failed: boolean }) {
+  return (
+    <div className="finance-dashboard">
+      <div className="finance-dashboard-header">
+        <span className="finance-dashboard-title">{title}</span>
+      </div>
+      <div className="finance-dashboard-scroll">
+        <BoardRows {...body} />
+      </div>
+    </div>
+  );
+}
+
 export function FinanceDashboards() {
   const { settings } = useSettings();
   const { finance } = settings.integrations;
@@ -38,65 +79,20 @@ export function FinanceDashboards() {
   return (
     <div className="finance-dashboards">
       {wantsStocks && (
-        <div className="finance-dashboard">
-          <div className="finance-dashboard-header">
-            <span className="finance-dashboard-title">Stocks</span>
-          </div>
-          <div className="finance-dashboard-scroll">
-            {isFirstLoad ? (
-              <LoadingRow />
-            ) : error && stocks.length === 0 ? (
-              <ErrorRow />
-            ) : stocks.length === 0 ? (
-              <div className="finance-dashboard-empty">No data</div>
-            ) : (
-              stocks.map((s) => {
-                const positive = s.changePercent >= 0;
-                return (
-                  <div key={s.symbol} className="finance-dashboard-row">
-                    <span className="finance-dashboard-sym">{s.symbol}</span>
-                    <span className="finance-dashboard-price">{fmt(s.price)}</span>
-                    <span className={`finance-dashboard-change${positive ? ' positive' : ' negative'}`}>
-                      {positive ? '+' : ''}
-                      {s.changePercent.toFixed(2)}%
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        <Board
+          title="Stocks"
+          rows={stocks.map((q) => ({ key: q.symbol, symbol: q.symbol, price: q.price, change: q.changePercent }))}
+          loading={isFirstLoad}
+          failed={!!error}
+        />
       )}
-
       {wantsCrypto && (
-        <div className="finance-dashboard">
-          <div className="finance-dashboard-header">
-            <span className="finance-dashboard-title">Crypto</span>
-          </div>
-          <div className="finance-dashboard-scroll">
-            {isFirstLoad ? (
-              <LoadingRow />
-            ) : error && crypto.length === 0 ? (
-              <ErrorRow />
-            ) : crypto.length === 0 ? (
-              <div className="finance-dashboard-empty">No data</div>
-            ) : (
-              crypto.map((c) => {
-                const positive = c.change24h >= 0;
-                return (
-                  <div key={c.id} className="finance-dashboard-row">
-                    <span className="finance-dashboard-sym">{c.symbol}</span>
-                    <span className="finance-dashboard-price">{fmt(c.price)}</span>
-                    <span className={`finance-dashboard-change${positive ? ' positive' : ' negative'}`}>
-                      {positive ? '+' : ''}
-                      {c.change24h.toFixed(2)}%
-                    </span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        <Board
+          title="Crypto"
+          rows={crypto.map((c) => ({ key: c.id, symbol: c.symbol, price: c.price, change: c.change24h }))}
+          loading={isFirstLoad}
+          failed={!!error}
+        />
       )}
     </div>
   );

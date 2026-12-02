@@ -144,7 +144,7 @@ export async function findReusedSession(rawToken: string, now = Date.now()): Pro
     latest = child;
     id = child.id;
   }
-  const live = latest && latest.revokedAt === null && latest.expiresAt.getTime() > now;
+  const live = latest?.revokedAt === null && latest.expiresAt.getTime() > now;
   return live ? session : null;
 }
 
@@ -267,12 +267,7 @@ export async function rotateSessionAtomically(
       .for('update')
       .limit(1);
 
-    if (
-      !session ||
-      session.userId !== userId ||
-      session.revokedAt !== null ||
-      new Date(session.expiresAt) < new Date()
-    ) {
+    if (session?.userId !== userId || session.revokedAt !== null || new Date(session.expiresAt) < new Date()) {
       return { ok: false, error: 'SESSION_NOT_FOUND' };
     }
 

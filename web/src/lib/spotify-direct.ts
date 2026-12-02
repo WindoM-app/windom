@@ -90,7 +90,7 @@ function failureForStatus(status: number): SpotifyFailure {
 
 const PAGE_SIZE = 24;
 
-type Images = Array<{ url: string }> | null | undefined;
+type Images = Array<{ url: string }> | null;
 
 interface RawPlaylist {
   id: string;
@@ -119,7 +119,13 @@ interface RawPage<T> {
   next?: string | null;
 }
 
-const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
+// fromPlaylist, fromAlbum and likedSummary have a twin in the backend's
+// spotify.service.ts (the extension calls Spotify itself when the user brings
+// their own Spotify app). Both are pinned by one fixture:
+// src/lib/__fixtures__/spotify-library.json, read by both test suites.
+
+/** A playlist as a library row; null for the gaps Spotify leaves in a page. */
+export const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
   p?.id
     ? {
         id: p.id,
@@ -131,7 +137,8 @@ const fromPlaylist = (p: RawPlaylist | null): LibraryItem | null =>
       }
     : null;
 
-const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | null => {
+/** A saved album as a library row. */
+export const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | null => {
   const a = entry?.album;
   return a?.id
     ? {
@@ -144,6 +151,18 @@ const fromAlbum = (entry: { album?: RawAlbum | null } | null): LibraryItem | nul
       }
     : null;
 };
+
+/** Liked Songs: how many, a cover, and the context URI that plays them (it names the user). */
+export function likedSummary(
+  liked: { total?: number; items?: Array<{ track?: { album?: { images?: Images } } | null }> },
+  userId: string,
+): LikedSummary {
+  return {
+    uri: `spotify:user:${userId}:collection`,
+    total: liked.total ?? 0,
+    image: liked.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
+  };
+}
 
 export function createSpotifyClient(tokens: SpotifyTokenSource) {
   /** One request, retried once with a renewed token when Spotify answers 401. */
@@ -313,14 +332,7 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
       const me = await readLibrary<{ id?: string }>('/me');
       if (!me.ok) return me;
       if (!me.data.id) return fail('API_ERROR');
-      return {
-        ok: true,
-        data: {
-          uri: `spotify:user:${me.data.id}:collection`,
-          total: liked.data.total ?? 0,
-          image: liked.data.items?.[0]?.track?.album?.images?.[0]?.url ?? null,
-        },
-      };
+      return { ok: true, data: likedSummary(liked.data, me.data.id) };
     },
 
     /** Start a playlist, album or Liked Songs on the device in use. */

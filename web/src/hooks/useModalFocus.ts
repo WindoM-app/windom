@@ -50,7 +50,7 @@ export function useModalFocus<T extends HTMLElement>(ref: RefObject<T | null>, o
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      if (previous && previous.isConnected) previous.focus();
+      if (previous?.isConnected) previous.focus();
     };
   }, [ref]);
 }

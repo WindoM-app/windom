@@ -5,7 +5,7 @@ import { useOAuthConnection } from '../../../hooks/useOAuthConnection';
 import { GOOGLE_CALENDAR_OAUTH } from '../../../lib/google-oauth';
 import { mapIntegrationError } from '../../../lib/oauth-connection';
 import { GlassSelect } from '../../ui/GlassSelect';
-import { SETTINGS_EVENT } from '../../../lib/settings-events';
+import { ConnectCard, SignInToConnect } from '../ConnectCard';
 
 function GoogleCalendarIcon() {
   return (
@@ -43,59 +43,22 @@ export function CalendarSettings() {
   });
 
   // Not signed in - prompt to log in first
-  if (!user) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className="integration-card">
-          <div className="integration-icon google">
-            <GoogleCalendarIcon />
-          </div>
-          <div className="integration-info">
-            <div className="integration-name">Google Calendar</div>
-            <div className="integration-status">Not connected</div>
-          </div>
-        </div>
-        <div className="auth-required-notice">
-          <p>
-            Sign in to your WindoM account to connect Google Calendar.{' '}
-            <button
-              type="button"
-              className="auth-required-link"
-              onClick={() => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_ACCOUNT))}
-            >
-              Go to Account
-            </button>
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!user) return <SignInToConnect name="Google Calendar" icon={<GoogleCalendarIcon />} iconClass="google" />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* Connection card */}
       <div>
-        <div className="integration-card">
-          <div className="integration-icon google">
-            <GoogleCalendarIcon />
-          </div>
-          <div className="integration-info">
-            <div className="integration-name">Google Calendar</div>
-            <div className={`integration-status${calendar.connected ? ' connected' : ''}`}>
-              {calendar.connected ? 'Connected' : 'Not connected'}
-            </div>
-          </div>
-          {calendar.connected ? (
-            <button className="integration-disconnect-btn" disabled={busy} onClick={() => void disconnectGoogle()}>
-              {busy ? '…' : 'Disconnect'}
-            </button>
-          ) : (
-            <button className="integration-connect-btn" disabled={busy} onClick={() => void connectGoogle()}>
-              {busy ? 'Connecting…' : 'Connect'}
-            </button>
-          )}
-        </div>
-        {error && <p className="integration-error">{error}</p>}
+        <ConnectCard
+          name="Google Calendar"
+          icon={<GoogleCalendarIcon />}
+          iconClass="google"
+          connected={calendar.connected}
+          busy={busy}
+          onConnect={() => void connectGoogle()}
+          onDisconnect={() => void disconnectGoogle()}
+          error={error}
+        />
       </div>
 
       {/* Look-ahead window - only meaningful when connected */}
