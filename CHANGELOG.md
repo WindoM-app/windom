@@ -9,13 +9,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Arrange your widgets: Settings → Templates → Arrange widgets. Drag a widget
+  to move it, drop it on another to swap the two, drag its corner to resize.
+  With the keyboard, arrows move the focused widget and Shift+arrows resize
+  it. Undo, Reset and Done (or Escape). Narrow windows keep their own
+  arrangement. The drag-and-drop code (react-grid-layout, MIT) loads only
+  while arranging (#591).
+
 ### Changed
 
 - The new tab is laid out on a grid that fills the window: 32 columns, 18 rows
   (16 on short windows), and a 16-column version for narrow windows. Every
   widget, including Spotify's corner player, has its own cells, so nothing is
-  drawn over anything else any more (#580). The page looks as it did; moving
-  and resizing widgets comes next (#591).
+  drawn over anything else any more (#580). The page looks as it did (#591).
 - Settings gain a `layout` section (where each widget sits), synced and
   included in the data export. The server must be deployed before the
   extension that sends it.
@@ -61,6 +69,7 @@ schema migrations. No permission changes. Deploying the server alone restores
 "now playing" for installed extensions.
 
 ### Fixed
+
 - **Now playing was always empty.** The server removed the track from its own
   reply, so the player showed "Nothing playing" whatever was playing.
 - Play and pause no longer need a second click. One command runs at a time, an
@@ -84,6 +93,7 @@ schema migrations. No permission changes. Deploying the server alone restores
   a download could turn top tracks off again.
 
 ### Changed
+
 - Spotify cover art is shown square, still and uncovered, beside the Spotify
   logo, as Spotify's design rules require. The spinning disc and the bars over
   it are gone, and play and pause have their own button.
@@ -96,6 +106,7 @@ A security and bug-fix release for the extension and the server. No schema
 migrations. No permission changes.
 
 ### Security
+
 - **Sign-in and accounts.** Google sign-in requires a verified address, and
   signing in to an address that was registered but never verified starts that
   account afresh: password, sessions, connections and settings are removed. A
@@ -107,6 +118,7 @@ migrations. No permission changes.
   on web pages. (#560)
 
 ### Fixed
+
 - **Settings are no longer overwritten** by the server copy when a new tab
   opens, and edits made after the session token expired are uploaded. (#561)
 - Reset no longer deletes tasks and events. A task that cannot be saved stays
@@ -121,6 +133,7 @@ migrations. No permission changes.
 - The add-link form in the dock no longer clips and is readable. (#557, #560)
 
 ### Changed
+
 - Selects, segmented controls and stock search are named for screen readers.
   (#560)
 - Hidden tabs stop polling. The wallpaper loads first. (#560, #561)
@@ -136,6 +149,7 @@ version number. No schema migrations. The extension asks for three host
 permissions fewer.
 
 ### Fixed
+
 - **The extension no longer tells websites about your other tabs.** The
   background worker sent the title and address of every open tab to the
   content script on every web page you had open, on every tab change. Nothing
@@ -151,10 +165,12 @@ permissions fewer.
 - The focus-mode wallpaper zoom respects the reduced-motion setting. (#543)
 
 ### Removed
+
 - Host permissions the code never used: Google's favicon service, Yahoo
   Finance `query2` and `api.github.com`. (#542)
 
 ### Website
+
 - The Privacy Policy's permission table matches the code again (English and
   Hebrew). (#542)
 - The sitemap dates every page from its git history. (#540)
@@ -172,6 +188,7 @@ The extension and the server both change. No schema migrations. The extension
 asks for one permission fewer.
 
 ### Added
+
 - **Keyboard and screen-reader accessibility in the extension.** The settings
   gear, sidebar toggle and add-link control are real buttons; closed panels no
   longer take keyboard focus; dialogs trap focus, close on Escape and return
@@ -187,6 +204,7 @@ asks for one permission fewer.
   Google to revoke the grant. (#497)
 
 ### Changed
+
 - **The Unsplash key stays on your device.** It moves out of synced settings
   and is no longer sent to the WindoM server; an existing key is migrated.
   The unused weather key setting is gone. (#502)
@@ -196,15 +214,18 @@ asks for one permission fewer.
   new Accessibility Statement. (#494)
 
 ### Removed
+
 - **API Quotes.** Its service no longer exists, so the option, its network
   request and the `api.quotable.io` permission are gone. A saved "API Quotes"
   choice becomes the bundled collection. (#499)
 
 ### Fixed
+
 - The backend typechecked and linted again after an OpenTelemetry upgrade
   dropped the namespaces it imported from `sdk-node`. (#497)
 
 ### Website
+
 - The guide is one page per feature in English and Hebrew, plus keyboard
   shortcuts, About and a Hebrew home page; the docs sidebar groups fold; the
   site's own accessibility was audited and fixed. (#489-#496)
@@ -217,6 +238,7 @@ A server-side release. The extension is unchanged apart from its version number.
 No schema migrations.
 
 ### Added
+
 - **Monitoring built on OpenTelemetry**, the open standard. The server can send
   its logs, request traces and metrics to any OpenTelemetry-compatible service,
   so security events (a reused sign-in token), error spikes and database
@@ -225,11 +247,13 @@ No schema migrations.
   anything leaves the server. See `docs/monitoring.md`. (#476)
 
 ### Changed
+
 - **Deploys no longer cut requests off.** On shutdown the server now finishes
   the requests already in progress, closes its database connections and only
   then exits, instead of being killed mid-request on every deploy. (#478)
 
 ### Removed
+
 - The dormant Sentry integration. It was never switched on and is replaced by
   OpenTelemetry. (#476)
 
@@ -245,6 +269,7 @@ sessions and the new `audit_logs` table. Both are backward-compatible with
 1.5.1, so an automatic rollback leaves the database usable.
 
 ### Added
+
 - **Active sessions as a table.** Every signed-in device on one row: browser
   and system (for example "Chrome · Windows", never a version), with a mark on
   the device you are using. Sign out one device, or every device but this one.
@@ -256,6 +281,7 @@ sessions and the new `audit_logs` table. Both are backward-compatible with
   token. Entries expire after 180 days and are deleted with the account.
 
 ### Changed
+
 - **Location is asked for only when you ask.** A new tab never prompts for
   location and never looks up your position from your IP address. Weather
   shows "Set location" until you type a city or press **Use my current
@@ -270,6 +296,7 @@ sessions and the new `audit_logs` table. Both are backward-compatible with
   transition at all.
 
 ### Fixed
+
 - **Settings from one device overwrote another's.** Every new tab on a device
   that had ever changed a setting replaced the copy on your account, because
   the server's timestamp never reached the extension. Settings now sync by a
@@ -288,6 +315,7 @@ sessions and the new `audit_logs` table. Both are backward-compatible with
   and the focus ring is visible on light wallpapers as well as dark ones.
 
 ### Security
+
 - **Request logs no longer contain one-time links.** Password-reset and
   email-verification tokens, and OAuth codes, were written to the server logs
   in full. Every query-string value is now logged as `[redacted]`.
@@ -307,6 +335,7 @@ itself, which also took Spotify and Calendar with it - one fault, several
 symptoms.
 
 ### Fixed
+
 - **Signing in logged you straight back out.** The sign-in itself always
   worked; what followed did not. Calendar, Spotify and Gmail each return 401
   when their own provider grant is stale, every one of those was treated as
@@ -336,6 +365,7 @@ symptoms.
   of a setting saved before the widget was withdrawn.
 
 ### Changed
+
 - A release now confirms what the Chrome Web Store did with it. The upload
   step reports success without saying anything, which is how 1.5.0 reached
   the store and sat there as an unsubmitted draft while CI showed green. The
@@ -356,6 +386,7 @@ decision rather than a product one: reading mail required a Google scope that
 would have cost $500-4,500 a year, every year, to keep publishable.
 
 ### Removed
+
 - **The Gmail widget.** It needed `gmail.readonly`, which Google classes as a
   restricted scope: publishing an extension that requests it requires a
   third-party CASA security assessment, priced per tier and recurring annually,
@@ -373,6 +404,7 @@ would have cost $500-4,500 a year, every year, to keep publishable.
   already reads as "more below".
 
 ### Added
+
 - **Real refraction.** The rim of every pane bends the wallpaper behind it
   through Snell's law, across a quartic squircle profile, with the direction
   taken from a rounded-rectangle distance field and incidence capped at 65
@@ -391,6 +423,7 @@ would have cost $500-4,500 a year, every year, to keep publishable.
   wallpapers instead of a feature grid
 
 ### Changed
+
 - **The glass is a light material.** Legibility comes from grounds underneath
   the text rather than from dimming the pane: chrome is glass, content is paper.
   Earlier attempts to rescue the look by tinting and darkening were
@@ -407,6 +440,7 @@ would have cost $500-4,500 a year, every year, to keep publishable.
   Use statement the Google API Services User Data Policy requires
 
 ### Fixed
+
 - **The refraction was erasing the backdrop instead of bending it.** A
   `feDisplacementMap` fed by `feImage` returns nothing when referenced from
   `backdrop-filter`, so the pane went flat and everything behind it vanished.
@@ -440,6 +474,7 @@ end-user features beyond a GitHub integration; everything else is about
 not breaking again.
 
 ### Security
+
 - Refresh tokens moved out of response bodies into HttpOnly cookies, and
   refresh-session rotation made transactional to close a race window
 - Email-verification and password-reset tokens are now hashed at rest
@@ -460,6 +495,7 @@ not breaking again.
   also pinned to a commit rather than tracking `@master`
 
 ### Fixed
+
 - A read-only Postgres database can no longer crash-loop the API:
   migrations are decoupled from server startup and run once per deploy via
   `release_command`; a new `/health/ready` readiness endpoint and a
@@ -472,6 +508,7 @@ not breaking again.
   and replaced clickable `<div>`s with accessible `<button>` elements
 
 ### Changed
+
 - `npm` removed from the production runtime container image, shrinking
   the attack surface and clearing two unreachable CVEs the image scanner
   was blocking on
@@ -481,6 +518,7 @@ not breaking again.
   running in production
 
 ### Added
+
 - A shared release gate that every tag-triggered workflow (backend
   deploy, Chrome Web Store publish) must pass before anything ships,
   runnable as a manual dry run before tagging; a scheduled job also
@@ -500,6 +538,7 @@ not breaking again.
 ## [1.4.0] - 2026-04-25
 
 ### Added
+
 - Gmail inbox widget showing unread count and recent messages, authorized
   through an expanded Calendar+Gmail OAuth consent
 - Finance dashboard with separate scrollable Stocks and Crypto cards
@@ -517,6 +556,7 @@ not breaking again.
   deploy workflow
 
 ### Changed
+
 - Google Calendar connect/disconnect moved from Account settings into its
   own Apps Hub panel
 - Weather widget collapses to icon + temperature, expanding to show city
@@ -528,6 +568,7 @@ not breaking again.
   constants and shared CSS utility classes
 
 ### Fixed
+
 - Settings deep-merge on load, so schema fields added after a user's last
   save no longer come back `undefined`
 - Finance price fetching stabilized after several Yahoo Finance/Stooq
@@ -544,6 +585,7 @@ not breaking again.
   trap added to the search overlay
 
 ### Security
+
 - Session IP address and user-agent hashed before storage instead of
   kept as plaintext PII
 - Refresh-token bcrypt rounds reduced and the refresh path parallelized;
@@ -556,6 +598,7 @@ not breaking again.
   the extension actually uses
 
 ### Performance
+
 - Debounced calendar refetch on settings changes; new
   `useSettingsSection` hook limits component re-renders to the section
   that actually changed
@@ -567,16 +610,19 @@ not breaking again.
 ## [1.3.5] - 2026-04-19
 
 ### Added
+
 - Scroll-driven corner images to hero section of landing page
 - Responsive sizing for corner images
 
 ### Changed
+
 - Sectioned `Settings` types replacing flat structure; `LegacySettings` kept for migration
 - Migration function from flat `LegacySettings` to sectioned shape
 - All settings consumers migrated to the new sectioned API
 - Updated README and landing page branding with banner image and slogans
 
 ### Fixed
+
 - Settings sync conflict resolved with per-key timestamps (last-write-wins eliminated)
 - Navigation links normalised to root path for consistency
 
@@ -585,6 +631,7 @@ not breaking again.
 ## [1.3.3] - 2026-04-16
 
 ### Added
+
 - Email verification and password reset backend (token-based)
 - Profile management and email verification UI in extension
 - Google Workspace SMTP email service (replaces Resend)
@@ -604,6 +651,7 @@ not breaking again.
 - Scroll-driven animations and SVG icons across all docs pages
 
 ### Fixed
+
 - Anchor Spotify player to right of dock, preventing layout shift
 - Prevent favicon 404 for invalid dock link URLs
 - Validate and cap local background image in settings
@@ -625,6 +673,7 @@ not breaking again.
 - Add ESLint and strict `tsconfig` to extension; lint wired into CI
 
 ### Performance
+
 - Cache-Control headers added to stable API endpoints
 - Spotify now-playing poll interval increased to 60 s
 
@@ -633,12 +682,14 @@ not breaking again.
 ## [1.2.2] - 2026-04-12
 
 ### Added
+
 - Danger zone UI for account deletion in settings
 - `DELETE /me` account deletion endpoint
 - `hasPassword` flag exposed on user record
 - `loginWithTokens` helper and improved token persistence
 
 ### Fixed
+
 - Filter null items before processing Google Calendar response
 - Push only changed setting keys to avoid overwriting unrelated values
 - Log integration sync and disconnect errors properly
@@ -654,6 +705,7 @@ not breaking again.
 ## [1.1.0] - 2026-04-04
 
 ### Added
+
 - Backend settings sync - extension preferences persisted to user account
 - Rolling session window with renewal cap
 - Automated Docker migrations on container startup
@@ -676,6 +728,7 @@ not breaking again.
 - O(1) session lookup via SHA-256 index on `refresh_sessions`
 
 ### Fixed
+
 - Prevent cross-user Spotify OAuth account hijacking
 - Inject production backend URL into extension build
 - Persist refresh token reliably across browser restarts
@@ -702,6 +755,7 @@ not breaking again.
 ## [1.0.0] - 2026-03-19
 
 ### Added
+
 - New tab dashboard with glassmorphism design
 - Clock and personalized greeting
 - Real-time weather widget (OpenWeatherMap)

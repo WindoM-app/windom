@@ -13,3 +13,8 @@ export const SPOTIFY_EVENT = {
   /** Something started playing elsewhere in the page; the dock should look again. */
   CHANGED: 'spotify-changed',
 } as const;
+
+/** The dashboard grid's edit mode (#591). */
+export const LAYOUT_EVENT = {
+  EDIT: 'edit-layout',
+} as const;

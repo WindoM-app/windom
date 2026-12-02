@@ -596,6 +596,126 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-tile-focus > * {
   max-width: 100%;
 }
+/* Edit mode (#591): react-grid-layout places the tiles with left/top. */
+.dashboard-grid-editing {
+  display: block;
+  padding: 0;
+  pointer-events: auto;
+  background: rgba(0, 0, 0, 0.25);
+  z-index: var(--z-panel);
+}
+.grid-edit-surface {
+  height: 100%;
+}
+.grid-edit-tile {
+  position: absolute;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.grid-edit-tile:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-tile.react-draggable-dragging {
+  cursor: grabbing;
+  z-index: var(--z-raised);
+  background: rgba(255, 255, 255, 0.12);
+}
+.grid-edit-content {
+  display: contents;
+}
+.grid-edit-label {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  z-index: var(--z-raised);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+.dashboard-grid-editing .react-grid-placeholder {
+  position: absolute;
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.18);
+  transition: none;
+}
+.grid-edit-tile .react-resizable-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-raised);
+  width: 22px;
+  height: 22px;
+  cursor: se-resize;
+}
+.grid-edit-tile .react-resizable-handle::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid rgba(255, 255, 255, 0.85);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+}
+.grid-edit-toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r-pill);
+}
+.grid-edit-hint {
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+.grid-edit-btn {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.grid-edit-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.grid-edit-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.grid-edit-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-done {
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+}
+.grid-edit-done:hover:not(:disabled) {
+  background: #fff;
+}
+@media (max-width: 900px) {
+  .grid-edit-hint {
+    display: none;
+  }
+}
+
 /* Content sizes itself to its tile (container query units). */
 .grid-tile-clock,
 .grid-tile-player {

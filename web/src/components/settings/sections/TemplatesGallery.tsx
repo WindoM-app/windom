@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { TEMPLATES, type SettingsTemplate } from '../../../lib/templates';
+import { LAYOUT_EVENT } from '../../../lib/settings-events';
 
 function TemplateCard({ template, onApply }: { template: SettingsTemplate; onApply: () => void }) {
   return (
@@ -34,6 +35,16 @@ export function TemplatesGallery() {
 
   return (
     <div className="templates-gallery">
+      <div className="settings-row-with-btn">
+        <p className="settings-hint">Move and resize the widgets on your new tab.</p>
+        <button
+          type="button"
+          className="template-apply-btn"
+          onClick={() => document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.EDIT))}
+        >
+          Arrange widgets
+        </button>
+      </div>
       <p className="settings-hint" style={{ marginBottom: '16px' }}>
         Preset layouts - only overwrites the sections shown. Your links, API keys, and other settings stay.
       </p>
