@@ -14,9 +14,11 @@ function GmailIcon() {
   );
 }
 
+/** `"Ada Lovelace" <ada@example.com>` → `Ada Lovelace`. Sliced, not matched: the sender writes this header. */
 function formatFrom(from: string): string {
-  const match = from.match(/^"?([^"<]+)"?\s*</);
-  return match ? match[1].trim() : from.split('@')[0];
+  const lt = from.indexOf('<');
+  const name = lt > 0 ? from.slice(0, lt).trim().replace(/^"|"$/g, '').trim() : '';
+  return name || from.split('@')[0];
 }
 
 function formatDate(dateStr: string): string {

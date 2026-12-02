@@ -3,6 +3,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { LoginWithGoogle } from './LoginWithGoogle';
 import { apiPost } from '../../lib/api';
 
+// Each part between dots is unambiguous, so a long typed address cannot backtrack.
+const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+
 interface Props {
   onSuccess?: () => void;
 }
@@ -24,7 +27,7 @@ function validateFields(mode: 'login' | 'register', name: string, email: string,
     else if (name.trim().length > 100) errs.name = 'Name must be 100 characters or less';
   }
   if (!email.trim()) errs.email = 'Email is required';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = 'Enter a valid email address';
+  else if (!EMAIL.test(email.trim())) errs.email = 'Enter a valid email address';
   if (!password) errs.password = 'Password is required';
   else if (mode === 'register' && password.length < 8) errs.password = 'Password must be at least 8 characters';
   return errs;
@@ -53,7 +56,7 @@ export function LoginScreen({ onSuccess }: Props) {
     setError('');
 
     if (mode === 'forgot') {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      if (!EMAIL.test(email.trim())) {
         setFieldErrors({ email: 'Enter a valid email address' });
         return;
       }

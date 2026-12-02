@@ -25,11 +25,16 @@ import { redactUrlQuery } from '../lib/redact.js';
 
 export const FILTERED = '[Filtered]';
 
+/** The longest text a span or log record carries out of the process. */
+const MAX_SCRUBBED_CHARS = 16_384;
+
 /** Keys whose values never leave the process, matched at any depth of a log record. */
 export const SENSITIVE_KEY =
   /authorization|cookie|passw|secret|token|email|e-mail|api[-_]?key|credential|^ip$|ip_?address|remote_?addr|x-forwarded-for|^body$|^data$|refresh|^code$/i;
 
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Starts only where a run of address characters starts: without the lookbehind the engine
+// retried the run from every position, quadratic on a long string (#audit V1).
+const EMAIL_PATTERN = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const JWT_PATTERN = /\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g;
 const BEARER_PATTERN = /\b(Bearer|Basic)\s+[\w.~+/=-]+/gi;
 // A query string inside free text (`GET /reset?token=...`): reset, verify and OAuth
@@ -38,10 +43,13 @@ const QUERY_PATTERN = /\?[^\s"'<>)]+/g;
 
 /** Removes emails, JWTs and bearer/basic credentials from text, leaving the rest intact. */
 export function scrubSecrets(value: string): string {
-  return value
+  // Scrubbed whole, then cut: cutting first could split a secret into a piece no pattern
+  // recognises. Every pattern here is linear, so the length costs time, not blocking.
+  const scrubbed = value
     .replace(BEARER_PATTERN, `$1 ${FILTERED}`)
     .replace(JWT_PATTERN, FILTERED)
     .replace(EMAIL_PATTERN, FILTERED);
+  return scrubbed.length > MAX_SCRUBBED_CHARS ? `${scrubbed.slice(0, MAX_SCRUBBED_CHARS)}…[truncated]` : scrubbed;
 }
 
 /**

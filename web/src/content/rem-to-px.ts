@@ -18,7 +18,7 @@
  */
 export const OVERLAY_ROOT_PX = 16;
 
-const REM_LENGTH = /(?<![\w.-])(-?(?:\d+\.?\d*|\.\d+))rem(?![\w-])/gi;
+const REM_LENGTH = /(?<![\w.-])(-?(?:\d+(?:\.\d*)?|\.\d+))rem(?![\w-])/gi;
 
 export function remToPx(css: string, rootPx: number = OVERLAY_ROOT_PX): string {
   return css.replace(REM_LENGTH, (_, n: string) => `${Number((Number(n) * rootPx).toFixed(4))}px`);

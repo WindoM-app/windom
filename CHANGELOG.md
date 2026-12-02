@@ -9,6 +9,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **Long input can no longer stall the server**: the telemetry scrubber's email pattern and the device-name User-Agent parser backtracked quadratically, so a 16 KB header blocked the server for about 150 ms. Both are linear now, User-Agent and client-hint headers are read to 512 characters, and scrubbed telemetry text is capped at 16 KB (after scrubbing, so no secret is ever cut in half). The extension's own email check, Gmail sender parsing and rem conversion got the same treatment.
+- **Disconnecting Google forgets your inbox at once**: the server cleared cached calendar events on disconnect but kept the Gmail summary for up to 45 seconds.
+- **One tab can no longer release another tab's sign-in refresh lock**: the lock now records which attempt took it, and only that attempt releases it.
+
 ### Changed
 
 - **Settings → Layout**: one place for what the new tab shows and where: Arrange widgets, a switch for every widget (the same on/off as the grid, with the reason when one is hidden for want of setup), and templates. It replaces General → Widget Visibility and the Templates section. "Center Bar" is now "Main focus", and "Tab Sidebar" is "Open tabs panel", with a line on what it is.

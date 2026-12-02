@@ -110,3 +110,26 @@ describe('scrubLogAttributes', () => {
     expect(scrubLogAttributes({})).toEqual({});
   });
 });
+
+describe('scrubString on hostile input (audit V1)', () => {
+  const quick = (input: string) => {
+    const start = performance.now();
+    const out = scrubString(input);
+    return { out, ms: performance.now() - start };
+  };
+
+  it('stays linear on long runs that look almost like an email', () => {
+    for (const input of ['a@' + 'a'.repeat(65_536), 'a'.repeat(65_536) + '@', 'a.'.repeat(32_768) + '@x']) {
+      expect(quick(input).ms).toBeLessThan(50);
+    }
+  });
+
+  it('still filters every email, and only then cuts very long text', () => {
+    const input = 'x'.repeat(16_380) + ' someone@example.com ' + 'y'.repeat(100);
+    const { out } = quick(input);
+    expect(out).not.toContain('someone');
+    expect(out).not.toContain('example.com');
+    expect(out.endsWith('…[truncated]')).toBe(true);
+    expect(out.length).toBeLessThan(16_400);
+  });
+});

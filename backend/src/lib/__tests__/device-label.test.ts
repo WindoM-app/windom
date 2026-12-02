@@ -61,3 +61,17 @@ describe('parseDeviceLabel', () => {
     for (const ua of Object.values(UA)) expect(parseDeviceLabel(ua)).not.toMatch(/\d/);
   });
 });
+
+describe('parseDeviceLabel on hostile headers (audit V1)', () => {
+  it('reads a huge User-Agent in constant time and still labels a real one', () => {
+    const start = performance.now();
+    parseDeviceLabel('Version/' + '1'.repeat(65_536));
+    parseDeviceLabel('Version/1 ' + 'x'.repeat(65_536), { brands: '"'.repeat(65_536), platform: 'x'.repeat(65_536) });
+    expect(performance.now() - start).toBeLessThan(50);
+    expect(
+      parseDeviceLabel(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+      ),
+    ).toBe('Safari · macOS');
+  });
+});

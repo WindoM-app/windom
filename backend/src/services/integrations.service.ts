@@ -5,6 +5,7 @@ import type { OAuthProvider } from '../types/oauth.types.js';
 import { invalidateCalendarCache } from './calendar.service.js';
 import { invalidateNowPlayingCache } from './spotify.service.js';
 import { invalidateGithubCache } from './github.service.js';
+import { invalidateGmailCache } from './gmail.service.js';
 import { loadRevocableAccounts, revokeAccounts } from './provider-revoke.service.js';
 import { config } from '../config.js';
 
@@ -45,7 +46,9 @@ export async function unlinkProvider(userId: string, provider: OAuthProvider): P
   await revokeAccounts(toRevoke);
 
   if (provider === 'google') {
+    // One Google account backs both: neither may answer from cache once it is gone.
     invalidateCalendarCache(userId);
+    invalidateGmailCache(userId);
   } else if (provider === 'spotify') {
     invalidateNowPlayingCache(userId);
   } else if (provider === 'github') {
