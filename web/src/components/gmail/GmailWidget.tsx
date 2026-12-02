@@ -1,18 +1,6 @@
 import { useGmail } from '../../hooks/useGmail';
 import { useSettings } from '../../contexts/SettingsContext';
-
-function GmailIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
-        stroke="#EA4335"
-        strokeWidth="1.5"
-      />
-      <polyline points="22,6 12,13 2,6" stroke="#EA4335" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { GmailIcon } from '../ui/app-icons';
 
 /** `"Ada Lovelace" <ada@example.com>` → `Ada Lovelace`. Sliced, not matched: the sender writes this header. */
 function formatFrom(from: string): string {
@@ -41,7 +29,7 @@ export function GmailWidget() {
   return (
     <div className="gmail-widget">
       <div className="gmail-widget-header">
-        <GmailIcon />
+        <GmailIcon size={16} />
         <span className="gmail-widget-title">Gmail</span>
         {summary && summary.unreadCount > 0 && (
           <span className="gmail-unread-badge">{summary.unreadCount > 99 ? '99+' : summary.unreadCount}</span>

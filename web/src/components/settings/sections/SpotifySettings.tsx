@@ -8,6 +8,7 @@ import { SpotifyLogo } from '../../spotify/SpotifyLogo';
 import { SpotifyEmbedSettings } from './SpotifyEmbedSettings';
 import { SpotifyDeviceSettings } from './SpotifyDeviceSettings';
 import { useSpotifyAccess, useSpotifyDeviceState } from '../../../hooks/useSpotifyAccess';
+import { ConnectCard } from '../ConnectCard';
 
 // ── State 1: No client ID saved ─────────────────────────────────────────────
 
@@ -144,24 +145,15 @@ function SavedNotConnectedState({
   return (
     <div className="settings-group">
       <label className="settings-label">Spotify</label>
-      <div className="integration-card">
-        <div className="integration-icon spotify">
-          <SpotifyLogo size={21} />
-        </div>
-        <div className="integration-info">
-          <div className="integration-name">Spotify</div>
-          <div className="integration-status">Not connected</div>
-        </div>
-        <button
-          type="button"
-          className="integration-connect-btn"
-          disabled={busy}
-          onClick={() => void connect(clientId)}
-        >
-          {busy ? '…' : 'Connect'}
-        </button>
-      </div>
-      {error && <p className="integration-error">{error}</p>}
+      <ConnectCard
+        name="Spotify"
+        icon={<SpotifyLogo size={21} />}
+        iconClass="spotify"
+        connected={false}
+        busy={busy}
+        onConnect={() => void connect(clientId)}
+        error={error}
+      />
       <p className="settings-hint" style={{ marginTop: '8px' }}>
         App: <code style={{ fontSize: '12px', opacity: 0.8 }}>{clientId.slice(0, 8)}…</code>{' '}
         <button type="button" className="auth-required-link" onClick={onChangeApp} style={{ fontSize: '12px' }}>
@@ -180,19 +172,15 @@ function ConnectedState({ clientId, onDisconnected }: { clientId: string; onDisc
   return (
     <div className="settings-group">
       <label className="settings-label">Spotify</label>
-      <div className="integration-card">
-        <div className="integration-icon spotify">
-          <SpotifyLogo size={21} />
-        </div>
-        <div className="integration-info">
-          <div className="integration-name">Spotify</div>
-          <div className="integration-status connected">Connected</div>
-        </div>
-        <button type="button" className="integration-disconnect-btn" disabled={busy} onClick={() => void disconnect()}>
-          {busy ? '…' : 'Disconnect'}
-        </button>
-      </div>
-      {error && <p className="integration-error">{error}</p>}
+      <ConnectCard
+        name="Spotify"
+        icon={<SpotifyLogo size={21} />}
+        iconClass="spotify"
+        connected
+        busy={busy}
+        onDisconnect={() => void disconnect()}
+        error={error}
+      />
       <p className="settings-hint" style={{ marginTop: '8px' }}>
         App: <code style={{ fontSize: '12px' }}>{clientId.slice(0, 8)}…</code>
         {clientId && (

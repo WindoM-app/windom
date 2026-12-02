@@ -3,20 +3,8 @@ import { useSettings } from '../../../contexts/SettingsContext';
 import { useOAuthConnection } from '../../../hooks/useOAuthConnection';
 import { GOOGLE_GMAIL_OAUTH } from '../../../lib/google-oauth';
 import { mapIntegrationError } from '../../../lib/oauth-connection';
-import { SETTINGS_EVENT } from '../../../lib/settings-events';
-
-function GmailIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
-        stroke="#EA4335"
-        strokeWidth="1.5"
-      />
-      <polyline points="22,6 12,13 2,6" stroke="#EA4335" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { GmailIcon } from '../../ui/app-icons';
+import { ConnectCard, SignInToConnect } from '../ConnectCard';
 
 export function GmailSettings() {
   const { user } = useAuth();
@@ -41,58 +29,22 @@ export function GmailSettings() {
     disconnectFailedMessage: 'Failed to disconnect Gmail',
   });
 
-  if (!user) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className="integration-card">
-          <div className="integration-icon" style={{ background: 'var(--brand-gmail-tint)' }}>
-            <GmailIcon />
-          </div>
-          <div className="integration-info">
-            <div className="integration-name">Gmail</div>
-            <div className="integration-status">Not connected</div>
-          </div>
-        </div>
-        <div className="auth-required-notice">
-          <p>
-            Sign in to your WindoM account to connect Gmail.{' '}
-            <button
-              type="button"
-              className="auth-required-link"
-              onClick={() => document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.OPEN_ACCOUNT))}
-            >
-              Go to Account
-            </button>
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!user)
+    return <SignInToConnect name="Gmail" icon={<GmailIcon size={20} />} iconBackground="var(--brand-gmail-tint)" />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div>
-        <div className="integration-card">
-          <div className="integration-icon" style={{ background: 'var(--brand-gmail-tint)' }}>
-            <GmailIcon />
-          </div>
-          <div className="integration-info">
-            <div className="integration-name">Gmail</div>
-            <div className={`integration-status${gmail.connected ? ' connected' : ''}`}>
-              {gmail.connected ? 'Connected' : 'Not connected'}
-            </div>
-          </div>
-          {gmail.connected ? (
-            <button className="integration-disconnect-btn" disabled={busy} onClick={() => void disconnectGmail()}>
-              {busy ? '…' : 'Disconnect'}
-            </button>
-          ) : (
-            <button className="integration-connect-btn" disabled={busy} onClick={() => void connectGmail()}>
-              {busy ? 'Connecting…' : 'Connect'}
-            </button>
-          )}
-        </div>
-        {error && <p className="integration-error">{error}</p>}
+        <ConnectCard
+          name="Gmail"
+          icon={<GmailIcon size={20} />}
+          iconBackground="var(--brand-gmail-tint)"
+          connected={gmail.connected}
+          busy={busy}
+          onConnect={() => void connectGmail()}
+          onDisconnect={() => void disconnectGmail()}
+          error={error}
+        />
       </div>
 
       {!gmail.connected && calendar.connected && (
