@@ -24,6 +24,30 @@ export interface LayoutSettings {
   small: GridItem[];
   /** The template the layout came from, if any. */
   template: string;
+  /** Layouts the user saved as their own templates (lib/templates.ts). */
+  saved: SavedTemplate[];
+}
+
+/** The settings a saved template brings with it besides positions. */
+export interface TemplateSettings {
+  clock?: {
+    style?: 'default' | 'glass' | 'outline';
+    weight?: 100 | 200 | 400 | 600;
+    size?: number;
+    showDate?: boolean;
+    color?: string;
+  };
+  weather?: { show?: boolean };
+  widgets?: { showLinks?: boolean; showFocus?: boolean; showQuotes?: boolean };
+  general?: { showGreeting?: boolean };
+}
+
+export interface SavedTemplate {
+  id: string;
+  name: string;
+  /** The wide layout only: narrow windows use their defaults (sync storage holds 8 KB per section). */
+  items: GridItem[];
+  settings: TemplateSettings;
 }
 
 export const WIDGET_IDS = ['weather', 'links', 'spotify', 'clock', 'finance', 'focus', 'quote', 'player'] as const;
@@ -126,6 +150,7 @@ export const defaultLayout: LayoutSettings = {
   items: WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
   small: [],
   template: '',
+  saved: [],
 };
 
 export interface GridShape {

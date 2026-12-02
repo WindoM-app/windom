@@ -1,89 +1,180 @@
+/**
+ * Templates (#591): a whole new tab in one click - where every widget sits on
+ * the grid, which widgets show, and how the clock looks. Built-in ones are
+ * below; the user's own are stored in settings `layout.saved`.
+ */
 import type { Settings } from '../types/settings';
+import {
+  BIG_COLS,
+  STORED_ROWS,
+  sanitizeLayout,
+  type GridItem,
+  type LayoutSettings,
+  type SavedTemplate,
+  type TemplateSettings,
+  type WidgetId,
+} from './dashboard-grid';
 
 export interface SettingsTemplate {
   id: string;
   name: string;
   description: string;
-  thumbnail: string;
   accent: string;
-  settings: DeepPartial<Settings>;
+  settings: TemplateSettings;
+  /** Positions for the wide layout; widgets left out keep their default places where free. */
+  layout: GridItem[];
 }
 
-type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
-};
+/**
+ * At most this many saved templates: the whole layout section must stay under sync
+ * storage's 8 KB per item, with room for more widgets (templates.test.ts measures it).
+ */
+export const MAX_SAVED_TEMPLATES = 8;
 
 export const TEMPLATES: SettingsTemplate[] = [
   {
     id: 'minimal',
     name: 'Minimal',
     description: 'Clean slate - just the clock.',
-    thumbnail: '/templates/minimal.svg',
     accent: '#6366f1',
     settings: {
       clock: { style: 'default', weight: 200, size: 140, showDate: false },
       weather: { show: false },
       widgets: { showLinks: false, showFocus: false, showQuotes: false },
     },
+    layout: [{ i: 'clock', x: 6, y: 5, w: 20, h: 8 }],
   },
   {
     id: 'productivity',
     name: 'Productivity',
-    description: 'Date, links, focus bar - all business.',
-    thumbnail: '/templates/productivity.svg',
+    description: 'Clock in the corner, links and focus up front.',
     accent: '#22d3ee',
     settings: {
-      clock: { style: 'default', weight: 200, size: 120, showDate: true, dateFormat: 'long' },
+      clock: { style: 'default', weight: 200, size: 120, showDate: true },
       weather: { show: true },
       widgets: { showLinks: true, showFocus: true, showQuotes: false },
     },
+    layout: [
+      { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
+      { i: 'links', x: 7, y: 0, w: 11, h: 2 },
+      { i: 'spotify', x: 18, y: 0, w: 9, h: 2 },
+      { i: 'clock', x: 1, y: 3, w: 12, h: 5 },
+      { i: 'focus', x: 9, y: 9, w: 14, h: 4 },
+      { i: 'finance', x: 24, y: 3, w: 7, h: 10 },
+    ],
   },
   {
     id: 'inspiration',
     name: 'Inspiration',
-    description: 'Daily quotes front and center.',
-    thumbnail: '/templates/inspiration.svg',
+    description: 'The daily quote front and center.',
     accent: '#f59e0b',
     settings: {
       clock: { style: 'glass', weight: 100, size: 110, showDate: false },
       weather: { show: true },
-      widgets: { showLinks: false, showFocus: false, showQuotes: true, quoteSource: 'local' },
+      widgets: { showLinks: false, showFocus: false, showQuotes: true },
     },
+    layout: [
+      { i: 'clock', x: 10, y: 1, w: 12, h: 4 },
+      { i: 'quote', x: 4, y: 6, w: 24, h: 6 },
+    ],
   },
   {
     id: 'dashboard',
     name: 'Dashboard',
     description: 'Everything on. Max info density.',
-    thumbnail: '/templates/dashboard.svg',
     accent: '#4ade80',
     settings: {
-      clock: { style: 'default', weight: 400, size: 100, showDate: true, dateFormat: 'long' },
+      clock: { style: 'default', weight: 400, size: 100, showDate: true },
       weather: { show: true },
-      widgets: { showLinks: true, showFocus: true, showQuotes: true, quoteSource: 'local' },
+      widgets: { showLinks: true, showFocus: true, showQuotes: true },
     },
+    layout: [
+      { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
+      { i: 'links', x: 7, y: 0, w: 11, h: 2 },
+      { i: 'spotify', x: 18, y: 0, w: 9, h: 2 },
+      { i: 'clock', x: 8, y: 3, w: 16, h: 5 },
+      { i: 'finance', x: 1, y: 3, w: 7, h: 11 },
+      { i: 'focus', x: 8, y: 9, w: 16, h: 4 },
+      { i: 'quote', x: 8, y: 14, w: 16, h: 3 },
+      { i: 'player', x: 24, y: 12, w: 8, h: 4 },
+    ],
   },
   {
     id: 'night',
     name: 'Night Owl',
     description: 'Bold outline clock, no distractions.',
-    thumbnail: '/templates/night.svg',
     accent: '#a78bfa',
     settings: {
       clock: { style: 'outline', weight: 100, size: 130, showDate: false, color: '#a78bfa' },
       weather: { show: false },
       widgets: { showLinks: false, showFocus: true, showQuotes: false },
     },
+    layout: [
+      { i: 'clock', x: 6, y: 4, w: 20, h: 8 },
+      { i: 'focus', x: 8, y: 12, w: 16, h: 4 },
+    ],
   },
   {
     id: 'focus-only',
     name: 'Deep Focus',
     description: 'Just your intention for today.',
-    thumbnail: '/templates/focus-only.svg',
     accent: '#fb7185',
     settings: {
       clock: { style: 'default', weight: 200, size: 90, showDate: false },
       weather: { show: false },
       widgets: { showLinks: false, showFocus: true, showQuotes: false },
     },
+    layout: [
+      { i: 'clock', x: 12, y: 1, w: 8, h: 3 },
+      { i: 'focus', x: 6, y: 6, w: 20, h: 6 },
+    ],
   },
 ];
+
+/** The settings patch that applies a template, built-in or saved. */
+export function applyTemplate(
+  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout'>,
+  current: LayoutSettings,
+): Partial<Settings> {
+  const patch = Object.fromEntries(Object.entries(template.settings).filter(([, v]) => v)) as Partial<Settings>;
+  return {
+    ...patch,
+    layout: {
+      ...current,
+      items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false),
+      // Narrow windows take the defaults, arranged afresh.
+      small: [],
+      template: template.id,
+    },
+  };
+}
+
+/** What a saved template keeps of the current settings. */
+export function captureTemplate(settings: Settings, name: string, id: string): SavedTemplate {
+  const { style, weight, size, showDate, color } = settings.clock;
+  return {
+    id,
+    name: name.trim().slice(0, 40),
+    items: sanitizeLayout(settings.layout.items, BIG_COLS, STORED_ROWS, false),
+    settings: {
+      clock: { style, weight, size, showDate, color },
+      weather: { show: settings.weather.show },
+      widgets: {
+        showLinks: settings.widgets.showLinks,
+        showFocus: settings.widgets.showFocus,
+        showQuotes: settings.widgets.showQuotes,
+      },
+      general: { showGreeting: settings.general.showGreeting },
+    },
+  };
+}
+
+/** Which widgets a template shows, for its preview. Widgets it does not decide on are left out. */
+export function shownInTemplate(settings: TemplateSettings): Set<WidgetId> {
+  const shown = new Set<WidgetId>(['clock']);
+  if (settings.weather?.show !== false) shown.add('weather');
+  if (settings.widgets?.showLinks !== false) shown.add('links');
+  if (settings.widgets?.showFocus !== false) shown.add('focus');
+  if (settings.widgets?.showQuotes !== false) shown.add('quote');
+  return shown;
+}

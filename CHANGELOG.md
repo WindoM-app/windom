@@ -17,6 +17,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   it. Undo, Reset and Done (or Escape). Narrow windows keep their own
   arrangement. The drag-and-drop code (react-grid-layout, MIT) loads only
   while arranging (#591).
+- Templates are real layouts now: each built-in template places the widgets
+  on the grid as well as choosing which show and how the clock looks, and its
+  card shows a picture of that layout. Save your own arrangement as a
+  template (up to 8, synced with your settings) and apply or delete it later.
 
 ### Changed
 

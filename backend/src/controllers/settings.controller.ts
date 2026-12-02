@@ -36,6 +36,37 @@ const gridItemSchema = z.object({
 });
 const gridLayoutSchema = z.array(gridItemSchema).max(40);
 
+const clockSchema = z.object({
+  timeFormat: z.enum(['12h', '24h']),
+  showSeconds: z.boolean(),
+  leadingZero: z.boolean(),
+  style: z.enum(['default', 'glass', 'outline']),
+  color: z.string().max(50),
+  size: z.number().int().min(20).max(500),
+  weight: z.union([z.literal(100), z.literal(200), z.literal(400), z.literal(600)]),
+  showDate: z.boolean(),
+  dateFormat: z.enum(['long', 'short', 'numeric']),
+});
+
+/**
+ * A layout the user saved as their own template: where widgets go on wide windows,
+ * which show, and how the clock looks. No narrow layout: the extension keeps the whole
+ * `layout` section under chrome.storage.sync's 8 KB per item.
+ */
+const savedTemplateSchema = z.object({
+  id: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(40),
+  items: gridLayoutSchema,
+  settings: z
+    .object({
+      clock: clockSchema.pick({ style: true, weight: true, size: true, showDate: true, color: true }).partial(),
+      weather: z.object({ show: z.boolean() }).partial(),
+      widgets: z.object({ showLinks: z.boolean(), showFocus: z.boolean(), showQuotes: z.boolean() }).partial(),
+      general: z.object({ showGreeting: z.boolean() }).partial(),
+    })
+    .partial(),
+});
+
 export const settingsSectionSchema = z.object({
   general: z
     .object({
@@ -49,20 +80,7 @@ export const settingsSectionSchema = z.object({
     .partial()
     .optional(),
 
-  clock: z
-    .object({
-      timeFormat: z.enum(['12h', '24h']),
-      showSeconds: z.boolean(),
-      leadingZero: z.boolean(),
-      style: z.enum(['default', 'glass', 'outline']),
-      color: z.string().max(50),
-      size: z.number().int().min(20).max(500),
-      weight: z.union([z.literal(100), z.literal(200), z.literal(400), z.literal(600)]),
-      showDate: z.boolean(),
-      dateFormat: z.enum(['long', 'short', 'numeric']),
-    })
-    .partial()
-    .optional(),
+  clock: clockSchema.partial().optional(),
 
   background: z
     .object({
@@ -145,6 +163,7 @@ export const settingsSectionSchema = z.object({
       items: gridLayoutSchema,
       small: gridLayoutSchema,
       template: z.string().max(40),
+      saved: z.array(savedTemplateSchema).max(8),
     })
     .partial()
     .optional(),
