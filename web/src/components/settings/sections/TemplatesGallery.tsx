@@ -1,61 +1,177 @@
 import { useState } from 'react';
-import { useSettings } from '../../../contexts/SettingsContext';
-import { TEMPLATES, type SettingsTemplate } from '../../../lib/templates';
+import { useSettings, useSettingsSection } from '../../../contexts/SettingsContext';
+import {
+  WIDGETS,
+  sanitizeLayout,
+  BIG_COLS,
+  STORED_ROWS,
+  type GridItem,
+  type WidgetId,
+} from '../../../lib/dashboard-grid';
 import { LAYOUT_EVENT } from '../../../lib/settings-events';
+import {
+  MAX_SAVED_TEMPLATES,
+  TEMPLATES,
+  applyTemplate,
+  captureTemplate,
+  shownInTemplate,
+  type SettingsTemplate,
+} from '../../../lib/templates';
 
-function TemplateCard({ template, onApply }: { template: SettingsTemplate; onApply: () => void }) {
+/** A small picture of the grid: one block per widget the template shows, where it sits. */
+function LayoutPreview({ layout, shown }: { layout: GridItem[]; shown: Set<WidgetId> }) {
+  const items = sanitizeLayout(layout, BIG_COLS, STORED_ROWS, false).filter((g) => shown.has(g.i));
   return (
-    <div className="template-card" style={{ '--template-accent': template.accent } as React.CSSProperties}>
-      <div className="template-thumbnail">
-        <img src={template.thumbnail} alt={template.name} draggable={false} />
-      </div>
+    <div className="template-preview" aria-hidden="true">
+      {items.map((g) => (
+        <span
+          key={g.i}
+          className={`template-preview-block template-preview-${g.i}`}
+          style={{ gridColumn: `${g.x + 1} / span ${g.w}`, gridRow: `${g.y + 1} / span ${g.h}` }}
+          title={WIDGETS[g.i].label}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface CardProps {
+  name: string;
+  description?: string;
+  accent?: string;
+  layout: GridItem[];
+  shown: Set<WidgetId>;
+  active: boolean;
+  onApply: () => void;
+  onDelete?: () => void;
+}
+
+function TemplateCard({ name, description, accent, layout, shown, active, onApply, onDelete }: CardProps) {
+  return (
+    <div className="template-card" style={{ '--template-accent': accent ?? '#ffffff' } as React.CSSProperties}>
+      <LayoutPreview layout={layout} shown={shown} />
       <div className="template-info">
-        <span className="template-name">{template.name}</span>
-        <span className="template-desc">{template.description}</span>
+        <span className="template-name">
+          {name}
+          {active && <span className="template-current"> · in use</span>}
+        </span>
+        {description && <span className="template-desc">{description}</span>}
       </div>
-      <button type="button" className="template-apply-btn" onClick={onApply}>
-        Apply
-      </button>
+      <div className="template-actions">
+        <button type="button" className="template-apply-btn" onClick={onApply} aria-label={`Apply ${name}`}>
+          Apply
+        </button>
+        {onDelete && (
+          <button type="button" className="template-delete-btn" onClick={onDelete} aria-label={`Delete ${name}`}>
+            Delete
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 export function TemplatesGallery() {
-  const { updateMultiple } = useSettings();
-  const [applied, setApplied] = useState<string | null>(null);
+  const { settings, update, updateMultiple } = useSettings();
+  const layout = useSettingsSection('layout');
+  const saved = layout.saved ?? [];
+  const [name, setName] = useState('');
+  const [status, setStatus] = useState('');
 
-  function handleApply(template: SettingsTemplate) {
-    const sectionNames = Object.keys(template.settings).join(', ');
-    if (!confirm(`Apply "${template.name}"? This overwrites your settings for: ${sectionNames}.`)) return;
-
-    void updateMultiple(template.settings as Parameters<typeof updateMultiple>[0]);
-    setApplied(template.id);
-    setTimeout(() => setApplied(null), 2500);
+  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout'>) {
+    if (
+      !confirm(
+        `Apply "${template.name}"? Your widgets move to its places and it sets which widgets show and how the clock looks. Links, keys and accounts stay.`,
+      )
+    )
+      return;
+    void updateMultiple(applyTemplate(template, layout));
+    setStatus(`Applied ${template.name}`);
   }
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || saved.length >= MAX_SAVED_TEMPLATES) return;
+    const id = `mine-${Date.now().toString(36)}`;
+    void update('layout', { saved: [...saved, captureTemplate(settings, trimmed, id)], template: id });
+    setName('');
+    setStatus(`Saved ${trimmed}`);
+  }
+
+  function remove(id: string, label: string) {
+    if (!confirm(`Delete "${label}"? Your new tab stays as it is.`)) return;
+    void update('layout', { saved: saved.filter((t) => t.id !== id) });
+    setStatus(`Deleted ${label}`);
+  }
+
+  const full = saved.length >= MAX_SAVED_TEMPLATES;
 
   return (
     <div className="templates-gallery">
-      <div className="settings-row-with-btn">
-        <p className="settings-hint">Move and resize the widgets on your new tab.</p>
-        <button
-          type="button"
-          className="template-apply-btn"
-          onClick={() => document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.EDIT))}
-        >
-          Arrange widgets
+      <button
+        type="button"
+        className="settings-save-btn template-arrange-btn"
+        onClick={() => document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.EDIT))}
+      >
+        Arrange widgets
+      </button>
+      <p className="settings-hint">Move, resize and swap the widgets on your new tab.</p>
+
+      <h3 className="settings-section-heading">Your templates</h3>
+      <form className="settings-row-with-btn template-save" onSubmit={save}>
+        <input
+          className="settings-input"
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name this layout"
+          aria-label="Template name"
+          disabled={full}
+        />
+        <button type="submit" className="settings-save-btn template-save-btn" disabled={full || !name.trim()}>
+          Save current
         </button>
-      </div>
-      <p className="settings-hint" style={{ marginBottom: '16px' }}>
-        Preset layouts - only overwrites the sections shown. Your links, API keys, and other settings stay.
+      </form>
+      <p className="settings-hint">
+        {full
+          ? `You have ${MAX_SAVED_TEMPLATES}, the most there is room for. Delete one to save another.`
+          : 'Saves where your widgets are, which show, and how the clock looks. It syncs with your settings.'}
       </p>
+      {saved.length > 0 && (
+        <div className="templates-grid">
+          {saved.map((t) => (
+            <TemplateCard
+              key={t.id}
+              name={t.name}
+              layout={t.items}
+              shown={shownInTemplate(t.settings)}
+              active={layout.template === t.id}
+              onApply={() => apply({ ...t, layout: t.items })}
+              onDelete={() => remove(t.id, t.name)}
+            />
+          ))}
+        </div>
+      )}
+
+      <h3 className="settings-section-heading">Built in</h3>
       <div className="templates-grid">
         {TEMPLATES.map((t) => (
-          <div key={t.id} style={{ position: 'relative' }}>
-            <TemplateCard template={t} onApply={() => handleApply(t)} />
-            {applied === t.id && <div className="template-applied-badge">Applied!</div>}
-          </div>
+          <TemplateCard
+            key={t.id}
+            name={t.name}
+            description={t.description}
+            accent={t.accent}
+            layout={t.layout}
+            shown={shownInTemplate(t.settings)}
+            active={layout.template === t.id}
+            onApply={() => apply(t)}
+          />
         ))}
       </div>
+      <p className="sr-only" role="status">
+        {status}
+      </p>
     </div>
   );
 }

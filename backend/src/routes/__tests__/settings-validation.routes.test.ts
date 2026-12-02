@@ -176,7 +176,23 @@ describe('settings dashboard layout', () => {
     expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 1, items, template: 'minimal' } });
   });
 
+  it('stores up to 8 saved templates and refuses a 9th', async () => {
+    const saved = (n: number) =>
+      Array.from({ length: n }, (_, k) => ({
+        id: `t${k}`,
+        name: ` Mine ${k} `,
+        items: [{ i: 'clock', x: 8, y: 4, w: 16, h: 6 }],
+        settings: { clock: { style: 'outline', size: 140 }, weather: { show: false } },
+      }));
+    expect((await put({ saved: saved(8) })).statusCode).toBe(200);
+    const stored = saveSettings.mock.calls[0][1] as { layout: { saved: { name: string }[] } };
+    expect(stored.layout.saved[0].name).toBe('Mine 0');
+    expect((await put({ saved: saved(9) })).statusCode).toBe(400);
+  });
+
   it.each([
+    { saved: [{ id: 't', name: '', items: [], settings: {} }] },
+    { saved: [{ id: 't', name: 'x', items: [], settings: { clock: { size: 9000 } } }] },
     { v: 2, items: [] },
     { v: 1, items: [{ i: '', x: 0, y: 0, w: 1, h: 1 }] },
     { v: 1, items: [{ i: 'a', x: -1, y: 0, w: 1, h: 1 }] },
