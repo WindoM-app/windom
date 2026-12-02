@@ -13,7 +13,7 @@ import { LinksSettings } from './sections/LinksSettings';
 import { AppHub } from './sections/AppHub';
 import { APP_IDS, type AppId } from '../../lib/apps';
 import { AppCenterPanel } from './sections/AppCenterPanel';
-import { TemplatesGallery } from './sections/TemplatesGallery';
+import { LayoutSettings } from './sections/LayoutSettings';
 import { AccountSettings } from './sections/AccountSettings';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { shouldDismissPanel } from '../../lib/panel-dismissal';
@@ -142,7 +142,7 @@ export function SettingsPanel() {
       {/* Single container: gear button when collapsed, full panel when expanded */}
       <div
         ref={glassRef}
-        className={`settings-container glass-panel${isOpen ? ' open' : ''}`}
+        className={`settings-container glass-panel${isOpen ? ' glass-panel--dark open' : ''}`}
         role={isOpen ? 'dialog' : undefined}
         aria-label={isOpen ? 'Settings' : undefined}
       >
@@ -175,7 +175,7 @@ export function SettingsPanel() {
               {activeTab === 'quotes' && <QuotesSettings />}
               {activeTab === 'links' && <LinksSettings />}
               {activeTab === 'apps' && <AppHub onOpenApp={setOpenAppId} />}
-              {activeTab === 'templates' && <TemplatesGallery />}
+              {activeTab === 'layout' && <LayoutSettings />}
               {activeTab === 'account' && <AccountSettings />}
             </div>
           </div>
