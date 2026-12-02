@@ -2,6 +2,8 @@ import { useId } from 'react';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { GlassSelect } from '../../ui/GlassSelect';
 
+const WEIGHT_NAMES = { 100: 'Thin', 200: 'Light', 400: 'Regular', 600: 'Bold' } as const;
+
 export function ClockSettings() {
   const selectLabelId = useId();
   const { settings, update } = useSettings();
@@ -117,7 +119,7 @@ export function ClockSettings() {
               aria-pressed={clockWeight === weight}
               onClick={() => update('clock', { weight })}
             >
-              {weight === 100 ? 'Thin' : weight === 200 ? 'Light' : weight === 400 ? 'Regular' : 'Bold'}
+              {WEIGHT_NAMES[weight]}
             </button>
           ))}
         </div>

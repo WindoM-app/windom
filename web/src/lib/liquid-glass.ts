@@ -333,7 +333,7 @@ export class Spring {
 }
 
 function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
+  return Math.min(1, Math.max(0, v));
 }
 
 /** How far a pane gives under the pointer, in CSS pixels, whatever its size. */

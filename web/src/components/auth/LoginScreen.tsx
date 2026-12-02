@@ -33,6 +33,8 @@ function validateFields(mode: 'login' | 'register', name: string, email: string,
   return errs;
 }
 
+const SUBMIT_LABEL = { login: 'Sign in', register: 'Create account' } as const;
+
 export function LoginScreen({ onSuccess }: Props) {
   const { login, loginWithToken } = useAuth();
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -223,7 +225,7 @@ export function LoginScreen({ onSuccess }: Props) {
         {error && <p className="auth-error">{error}</p>}
 
         <button type="submit" disabled={loading} className="settings-save-btn">
-          {loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
+          {loading ? 'Please wait…' : SUBMIT_LABEL[mode]}
         </button>
       </form>
 

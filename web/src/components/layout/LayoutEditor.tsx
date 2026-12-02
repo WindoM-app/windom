@@ -174,7 +174,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   };
 
   const setAlign = (id: WidgetId, a: Align) =>
-    commit(withAlign(draft, id, a), `${WIDGETS[id].label}: content ${a === 'center' ? 'centred' : `to the ${a}`}`);
+    commit(withAlign(draft, id, a), `${WIDGETS[id].label}: content ${a === 'center' ? 'centred' : 'to the ' + a}`);
 
   /** The keyboard's way to the middle: C centres a widget across the page. */
   const centre = (id: WidgetId) => {

@@ -14,6 +14,12 @@ const MY_SHELVES: Array<{ id: MyShelf; label: string }> = [
   { id: 'albums', label: 'Saved albums' },
 ];
 
+/** The hint above your own library: where a pick will play. */
+function mineHint(inWindom: boolean): string {
+  if (inWindom) return 'Pick something of yours and it plays inside WindoM.';
+  return 'Pick something of yours and it plays on the Spotify device you are using (needs Premium).';
+}
+
 /**
  * How long to wait for the exit transition before closing anyway: the exit's
  * duration (a plain fade under reduced motion) plus a margin. transitionend
@@ -24,7 +30,8 @@ const MY_SHELVES: Array<{ id: MyShelf; label: string }> = [
 function exitTimeout(dialog: HTMLDialogElement): number {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ms = Number.parseFloat(getComputedStyle(dialog).getPropertyValue(reduced ? '--dur-fade' : '--dur-lg-out'));
-  return (Number.isFinite(ms) ? ms : reduced ? 150 : 240) + 100;
+  const fallback = reduced ? 150 : 240;
+  return (Number.isFinite(ms) ? ms : fallback) + 100;
 }
 
 export function SpotifyLibraryDialog({ onClose }: { onClose: () => void }) {
@@ -131,15 +138,9 @@ export function SpotifyLibraryDialog({ onClose }: { onClose: () => void }) {
           </button>
         </header>
         <p className="music-library-hint">
-          {showingMine ? (
-            playMine.inWindom ? (
-              'Pick something of yours and it plays inside WindoM.'
-            ) : (
-              'Pick something of yours and it plays on the Spotify device you are using (needs Premium).'
-            )
-          ) : inWindom ? (
-            'Pick a playlist and it plays inside WindoM.'
-          ) : (
+          {showingMine && mineHint(playMine.inWindom)}
+          {!showingMine && inWindom && 'Pick a playlist and it plays inside WindoM.'}
+          {!showingMine && !inWindom && (
             <>
               Pick a playlist, then press play in Spotify&apos;s player in the bottom corner.{' '}
               <button type="button" className="auth-required-link" onClick={openPremiumSetup}>

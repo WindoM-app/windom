@@ -64,7 +64,7 @@ export function LinksSettings() {
                 type="button"
                 onClick={() => removeLink(i)}
                 className="link-remove-btn"
-                aria-label={`Remove link ${i + 1}${link.name ? `: ${link.name}` : ''}`}
+                aria-label={`Remove link ${i + 1}${link.name ? ': ' + link.name : ''}`}
               >
                 &times;
               </button>

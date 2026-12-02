@@ -32,7 +32,7 @@ export function ConnectCard({
     <>
       <div className="integration-card">
         <div
-          className={`integration-icon${iconClass ? ` ${iconClass}` : ''}`}
+          className={['integration-icon', iconClass].filter(Boolean).join(' ')}
           style={iconBackground ? { background: iconBackground } : undefined}
         >
           {icon}
