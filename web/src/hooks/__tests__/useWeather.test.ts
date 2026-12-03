@@ -59,15 +59,18 @@ function routeFetch(opts: {
   weatherOk?: boolean;
 }) {
   fetchMock.mockImplementation((url: string) => {
-    if (url.startsWith('https://geocoding-api')) return json(opts.geo, opts.geoOk ?? true, 404);
-    if (url.startsWith('https://nominatim')) {
+    if (hostOf(url) === 'geocoding-api.open-meteo.com') return json(opts.geo, opts.geoOk ?? true, 404);
+    if (hostOf(url) === 'nominatim.openstreetmap.org') {
       if (opts.revThrows) return Promise.reject(new Error('offline'));
       return json(opts.rev);
     }
-    if (url.startsWith('https://api.open-meteo.com')) return json(opts.weather, opts.weatherOk ?? true, 503);
+    if (hostOf(url) === 'api.open-meteo.com') return json(opts.weather, opts.weatherOk ?? true, 503);
     return Promise.reject(new Error(`unexpected ${url}`));
   });
 }
+
+/** Requests are routed by exact host, not by URL prefix. */
+const hostOf = (url: string): string => new URL(url).hostname;
 
 const paris = { results: [{ latitude: 48.85, longitude: 2.35, name: 'Paris' }] };
 const current = (code: number, temp = 21.6, isDay = 1) => ({
@@ -145,7 +148,7 @@ describe('useWeather - typed city', () => {
 
   it('shows loading while the forecast is on its way', async () => {
     fetchMock.mockImplementation((url: string) =>
-      url.startsWith('https://geocoding-api') ? json(paris) : new Promise(() => {}),
+      hostOf(url) === 'geocoding-api.open-meteo.com' ? json(paris) : new Promise(() => {}),
     );
     const { result } = renderHook(() => useWeather());
     await waitFor(() => expect(result.current).toEqual({ status: 'loading' }));
@@ -439,7 +442,7 @@ describe('useWeather - a superseded run never writes', () => {
               return body;
             },
           }) as Response;
-        if (url.startsWith('https://geocoding-api')) {
+        if (hostOf(url) === 'geocoding-api.open-meteo.com') {
           if (!isBerlin) return respond(paris);
           if (stage === 'geoFetch') await gate.promise;
           if (stage === 'geoReject') {
@@ -499,11 +502,11 @@ describe('useWeather - a superseded run never writes', () => {
     getLocation.mockResolvedValue({ lat: 9, lon: 9 });
     const gate = deferred<void>();
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.startsWith('https://nominatim')) {
+      if (hostOf(url) === 'nominatim.openstreetmap.org') {
         await gate.promise;
         return { ok: true, json: async () => ({ address: { city: 'Stale' } }) } as Response;
       }
-      if (url.startsWith('https://geocoding-api')) return { ok: true, json: async () => paris } as Response;
+      if (hostOf(url) === 'geocoding-api.open-meteo.com') return { ok: true, json: async () => paris } as Response;
       return { ok: true, json: async () => current(0, 20) } as Response;
     });
     const { result, rerender } = renderHook(() => useWeather());
@@ -531,7 +534,7 @@ describe('useWeather - a superseded run never writes', () => {
       Object.assign(store, items);
     });
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.startsWith('https://geocoding-api')) {
+      if (hostOf(url) === 'geocoding-api.open-meteo.com') {
         const body = url.includes('Berlin')
           ? { results: [{ latitude: 52.5, longitude: 13.4, name: 'Berlin' }] }
           : paris;
