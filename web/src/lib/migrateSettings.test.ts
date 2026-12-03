@@ -149,4 +149,10 @@ describe('migrateFlatToSectioned, field by field', () => {
     expect(isLegacySettings(null)).toBe(false);
     expect(isLegacySettings('clockSize')).toBe(false);
   });
+
+  it('needs both general and clock to be objects before calling an object sectioned', () => {
+    expect(isLegacySettings({ general: {}, clock: 'x', clockSize: 1 })).toBe(true);
+    expect(isLegacySettings({ general: 'x', clock: {}, clockSize: 1 })).toBe(true);
+    expect(isLegacySettings({ clock: {}, clockSize: 1 })).toBe(true);
+  });
 });
