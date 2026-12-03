@@ -58,10 +58,10 @@ export function GmailSettings() {
 
       {gmail.connected && (
         <div className="settings-group">
-          <label className="settings-label">Sidebar</label>
+          <span className="settings-label">Sidebar</span>
           <label className="visibility-row" style={{ cursor: 'pointer' }}>
             <span className="visibility-row-label">Show Gmail in sidebar</span>
-            <label className="toggle-switch">
+            <span className="toggle-switch">
               <input
                 type="checkbox"
                 checked={gmail.show}
@@ -70,7 +70,7 @@ export function GmailSettings() {
               <span className="toggle-track">
                 <span className="toggle-knob" />
               </span>
-            </label>
+            </span>
           </label>
         </div>
       )}

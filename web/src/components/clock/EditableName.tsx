@@ -56,6 +56,7 @@ export function EditableName() {
         contentEditable
         suppressContentEditableWarning
         role="textbox"
+        tabIndex={0}
         aria-label="Your name"
         aria-multiline="false"
         onBlur={handleBlur}

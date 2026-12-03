@@ -178,6 +178,7 @@ export function WeatherSettings() {
           <div className="city-dropdown">
             {results.map((r) => (
               <button
+                type="button"
                 key={`${r.name}-${r.admin1 ?? ''}-${r.country}`}
                 className="city-dropdown-item"
                 onMouseDown={(e) => {

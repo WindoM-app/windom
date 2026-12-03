@@ -25,6 +25,8 @@
   "devDependencies": {
     "@crxjs/vite-plugin": "^3.0.0",
     "@eslint/js": "^10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@testing-library/react": "^16.3.3",
     "@types/chrome": "^0.3.9",
     "@types/react": "^19.3.3",

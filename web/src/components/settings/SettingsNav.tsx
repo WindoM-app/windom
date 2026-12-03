@@ -23,6 +23,7 @@ export function SettingsNav({ active, onChange }: SettingsNavProps) {
     <nav className="settings-nav" aria-label="Settings sections">
       {TABS.map((tab) => (
         <button
+          type="button"
           key={tab}
           onClick={() => onChange(tab)}
           className={`settings-nav-btn ${active === tab ? 'active' : ''}`}

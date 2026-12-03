@@ -15,6 +15,7 @@ export function PhotographerCredit() {
   return (
     <div className="photographer-credit text-shadow-credit">
       <button
+        type="button"
         className={`photo-credit-like-btn ${isLiked ? 'liked' : ''}`}
         onClick={() => currentPhotoId && toggleLike(currentPhotoId)}
         title={isLiked ? 'Unlike photo' : 'Like photo'}

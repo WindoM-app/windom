@@ -26,9 +26,9 @@ function WatchlistHeader({
 }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-      <label className="settings-label" style={{ margin: 0 }}>
+      <span className="settings-label" style={{ margin: 0 }}>
         {label}
-      </label>
+      </span>
       {hasItems && (
         <label className="settings-toggle-label" style={{ margin: 0 }}>
           <input type="checkbox" className="settings-toggle" checked={show} onChange={onToggle} />

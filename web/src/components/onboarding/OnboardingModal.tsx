@@ -73,7 +73,12 @@ export function OnboardingModal({ onComplete }: Props): React.ReactElement {
         aria-labelledby="onboarding-title"
         tabIndex={-1}
       >
-        <button className="onboarding-skip" onClick={() => void onComplete()} aria-label="Skip onboarding">
+        <button
+          type="button"
+          className="onboarding-skip"
+          onClick={() => void onComplete()}
+          aria-label="Skip onboarding"
+        >
           <X size={16} aria-hidden="true" />
         </button>
 
@@ -91,6 +96,7 @@ export function OnboardingModal({ onComplete }: Props): React.ReactElement {
         <div className="onboarding-dots">
           {STEPS.map((_, i) => (
             <button
+              type="button"
               key={i}
               className={`onboarding-dot${i === step ? ' active' : ''}`}
               onClick={() => setStep(i)}
@@ -102,11 +108,11 @@ export function OnboardingModal({ onComplete }: Props): React.ReactElement {
 
         <div className="onboarding-footer">
           {step > 0 && (
-            <button className="onboarding-btn-back" onClick={prev}>
+            <button type="button" className="onboarding-btn-back" onClick={prev}>
               Back
             </button>
           )}
-          <button className="onboarding-btn-next" onClick={next}>
+          <button type="button" className="onboarding-btn-next" onClick={next}>
             {isLast ? (
               'Get started'
             ) : (

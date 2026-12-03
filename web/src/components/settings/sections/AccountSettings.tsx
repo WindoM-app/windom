@@ -36,7 +36,7 @@ function EmailVerificationBanner() {
   return (
     <div className="verification-banner">
       <span className="verification-banner-text">Please verify your email address. Check your inbox for a link.</span>
-      <button className="verification-resend-btn" disabled={sending || sent} onClick={resend}>
+      <button type="button" className="verification-resend-btn" disabled={sending || sent} onClick={resend}>
         {resendLabel(sent, sending)}
       </button>
     </div>
@@ -60,6 +60,7 @@ function DisplayNameField() {
           onKeyDown={(e) => e.key === 'Enter' && n.save()}
         />
         <button
+          type="button"
           className="settings-save-btn"
           style={{ flexShrink: 0, padding: '8px 14px' }}
           disabled={!n.canSave}
@@ -86,9 +87,9 @@ function PasswordChangeForm() {
 
   return (
     <div className="settings-section-mt" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <label className="settings-hint" style={{ marginBottom: '2px' }}>
+      <span className="settings-hint" style={{ marginBottom: '2px' }}>
         Change password
-      </label>
+      </span>
       <input
         type="password"
         placeholder="Current password"
@@ -126,7 +127,7 @@ function PasswordChangeForm() {
           {pw.message}
         </p>
       )}
-      <button className="settings-save-btn" disabled={!pw.canSubmit} onClick={pw.save}>
+      <button type="button" className="settings-save-btn" disabled={!pw.canSubmit} onClick={pw.save}>
         {pw.saving ? 'Updating…' : 'Update password'}
       </button>
     </div>
@@ -138,7 +139,7 @@ function ProfileSection() {
 
   return (
     <div className="settings-group">
-      <label className="settings-label">Profile</label>
+      <span className="settings-label">Profile</span>
       <DisplayNameField />
       {/* Change password (only for password accounts) */}
       {user?.hasPassword && <PasswordChangeForm />}
@@ -153,7 +154,7 @@ function DangerZone() {
     <div className="danger-zone">
       <div className="danger-zone-label">Danger Zone</div>
       {!d.confirming ? (
-        <button className="danger-delete-btn" onClick={d.openConfirm}>
+        <button type="button" className="danger-delete-btn" onClick={d.openConfirm}>
           Delete account
         </button>
       ) : (
@@ -176,10 +177,10 @@ function DangerZone() {
           )}
           {d.error && <p className="auth-error">{d.error}</p>}
           <div className="danger-confirm-actions">
-            <button className="danger-confirm-cancel" onClick={d.cancel} disabled={d.deleting}>
+            <button type="button" className="danger-confirm-cancel" onClick={d.cancel} disabled={d.deleting}>
               Cancel
             </button>
-            <button className="danger-confirm-submit" onClick={d.deleteAccount} disabled={!d.canSubmit}>
+            <button type="button" className="danger-confirm-submit" onClick={d.deleteAccount} disabled={!d.canSubmit}>
               {d.deleting ? 'Deleting…' : 'Delete my account'}
             </button>
           </div>
@@ -220,7 +221,7 @@ function SignedInView() {
       <ProfileSection />
       <ActiveSessions key={user?.id} />
 
-      <button className="auth-signout-btn" disabled={signingOut} onClick={signOut}>
+      <button type="button" className="auth-signout-btn" disabled={signingOut} onClick={signOut}>
         {signingOut ? 'Signing out…' : 'Sign out'}
       </button>
 

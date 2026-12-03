@@ -57,7 +57,7 @@ export const LinkMenu = forwardRef<HTMLDivElement, Props>(function LinkMenu(
         if ((e.nativeEvent as ToggleEvent).newState === 'closed') onClosed();
       }}
     >
-      <div ref={listRef} role="menu" aria-label={label} onKeyDown={onKeyDown}>
+      <div ref={listRef} role="menu" tabIndex={-1} aria-label={label} onKeyDown={onKeyDown}>
         {actions.map((a) => (
           <button
             key={a.id}

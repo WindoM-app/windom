@@ -136,7 +136,7 @@
   border-radius: var(--r-pill);
   border: none;
   background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--ink-tertiary);
   cursor: pointer;
   transition:
     background 0.15s ease,

@@ -39,3 +39,20 @@ describe('production placeholder-secret guard', () => {
     expect(envSchema.safeParse(env).success).toBe(true);
   });
 });
+
+describe('password hash cost', () => {
+  const rounds = (env: Record<string, string>) => {
+    const result = envSchema.safeParse(env);
+    return result.success ? result.data.PASSWORD_HASH_ROUNDS : 'refused';
+  };
+
+  it('is 12 unless set', () => {
+    expect(rounds(prodEnv())).toBe(12);
+  });
+
+  it('refuses a test-only cost in production, and allows it elsewhere', () => {
+    expect(rounds(prodEnv({ PASSWORD_HASH_ROUNDS: '9' }))).toBe('refused');
+    expect(rounds(prodEnv({ PASSWORD_HASH_ROUNDS: '10' }))).toBe(10);
+    expect(rounds(prodEnv({ NODE_ENV: 'test', PASSWORD_HASH_ROUNDS: '4' }))).toBe(4);
+  });
+});

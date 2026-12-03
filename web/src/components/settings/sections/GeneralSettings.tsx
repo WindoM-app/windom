@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { PanelRight, PanelLeft } from 'lucide-react';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -9,12 +10,16 @@ interface Props {
 export function GeneralSettings({ onReset }: Props) {
   const { settings, update } = useSettings();
   const { user } = useAuth();
+  const nameId = useId();
   return (
     <div>
       {!user && (
         <div className="settings-group">
-          <label className="settings-label">Your Name:</label>
+          <label htmlFor={nameId} className="settings-label">
+            Your Name:
+          </label>
           <input
+            id={nameId}
             type="text"
             aria-label="Your name"
             value={settings.general.userName}
@@ -26,10 +31,11 @@ export function GeneralSettings({ onReset }: Props) {
       )}
 
       <div className="settings-group">
-        <label className="settings-section-heading settings-label">Open tabs panel</label>
+        <span className="settings-section-heading settings-label">Open tabs panel</span>
         <p className="settings-hint">A list of your open tabs that slides in from the edge of the window.</p>
         <div role="group" aria-label="Open tabs panel side" className="segmented-control">
           <button
+            type="button"
             className={`segmented-btn${settings.general.sidebarSide === 'left' ? ' active' : ''}`}
             aria-pressed={settings.general.sidebarSide === 'left'}
             onClick={() => update('general', { sidebarSide: 'left' })}
@@ -38,6 +44,7 @@ export function GeneralSettings({ onReset }: Props) {
             Left
           </button>
           <button
+            type="button"
             className={`segmented-btn${settings.general.sidebarSide === 'right' ? ' active' : ''}`}
             aria-pressed={settings.general.sidebarSide === 'right'}
             onClick={() => update('general', { sidebarSide: 'right' })}
@@ -50,7 +57,7 @@ export function GeneralSettings({ onReset }: Props) {
       </div>
 
       <div className="settings-group">
-        <button onClick={onReset} className="settings-reset-btn" style={{ width: '100%' }}>
+        <button type="button" onClick={onReset} className="settings-reset-btn" style={{ width: '100%' }}>
           Reset to Defaults
         </button>
       </div>

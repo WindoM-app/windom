@@ -6,6 +6,7 @@ const WEIGHT_NAMES = { 100: 'Thin', 200: 'Light', 400: 'Regular', 600: 'Bold' } 
 
 export function ClockSettings() {
   const selectLabelId = useId();
+  const sizeId = useId();
   const { settings, update } = useSettings();
 
   const clockStyle = settings.clock.style;
@@ -15,11 +16,12 @@ export function ClockSettings() {
     <div>
       {/* FORMAT */}
       <div className="settings-group">
-        <label className="settings-section-heading settings-label">Format</label>
+        <span className="settings-section-heading settings-label">Format</span>
 
-        <label className="settings-label">Time Format</label>
+        <span className="settings-label">Time Format</span>
         <div role="group" aria-label="Time Format" className="segmented-control" style={{ marginBottom: 16 }}>
           <button
+            type="button"
             className={`segmented-btn${settings.clock.timeFormat === '12h' ? ' active' : ''}`}
             aria-pressed={settings.clock.timeFormat === '12h'}
             onClick={() => update('clock', { timeFormat: '12h' })}
@@ -27,6 +29,7 @@ export function ClockSettings() {
             12-hour
           </button>
           <button
+            type="button"
             className={`segmented-btn${settings.clock.timeFormat === '24h' ? ' active' : ''}`}
             aria-pressed={settings.clock.timeFormat === '24h'}
             onClick={() => update('clock', { timeFormat: '24h' })}
@@ -38,7 +41,7 @@ export function ClockSettings() {
         <div className="visibility-table">
           <label className="visibility-row">
             <span style={{ flex: 1, fontSize: 14 }}>Show Seconds</span>
-            <label className="toggle-switch">
+            <span className="toggle-switch">
               <input
                 type="checkbox"
                 checked={settings.clock.showSeconds ?? false}
@@ -47,12 +50,12 @@ export function ClockSettings() {
               <span className="toggle-track">
                 <span className="toggle-knob" />
               </span>
-            </label>
+            </span>
           </label>
           {settings.clock.timeFormat === '12h' && (
             <label className="visibility-row">
               <span style={{ flex: 1, fontSize: 14 }}>Leading Zero (09:05)</span>
-              <label className="toggle-switch">
+              <span className="toggle-switch">
                 <input
                   type="checkbox"
                   checked={settings.clock.leadingZero ?? false}
@@ -61,7 +64,7 @@ export function ClockSettings() {
                 <span className="toggle-track">
                   <span className="toggle-knob" />
                 </span>
-              </label>
+              </span>
             </label>
           )}
         </div>
@@ -69,12 +72,13 @@ export function ClockSettings() {
 
       {/* APPEARANCE */}
       <div className="settings-group">
-        <label className="settings-section-heading settings-label">Appearance</label>
+        <span className="settings-section-heading settings-label">Appearance</span>
 
-        <label className="settings-label">Style</label>
+        <span className="settings-label">Style</span>
         <div role="group" aria-label="Style" className="segmented-control" style={{ marginBottom: 16 }}>
           {(['default', 'glass', 'outline'] as const).map((style) => (
             <button
+              type="button"
               key={style}
               className={`segmented-btn${clockStyle === style ? ' active' : ''}`}
               aria-pressed={clockStyle === style}
@@ -85,7 +89,7 @@ export function ClockSettings() {
           ))}
         </div>
 
-        <label className="settings-label">Color</label>
+        <span className="settings-label">Color</span>
         <div style={{ marginBottom: 16 }}>
           <input
             type="color"
@@ -96,8 +100,11 @@ export function ClockSettings() {
           />
         </div>
 
-        <label className="settings-label">Size - {settings.clock.size ?? 120}px</label>
+        <label htmlFor={sizeId} className="settings-label">
+          Size - {settings.clock.size ?? 120}px
+        </label>
         <input
+          id={sizeId}
           type="range"
           aria-label="Clock size"
           aria-valuetext={`${settings.clock.size ?? 120} pixels`}
@@ -110,10 +117,11 @@ export function ClockSettings() {
           style={{ marginBottom: 16 }}
         />
 
-        <label className="settings-label">Font Weight</label>
+        <span className="settings-label">Font Weight</span>
         <div role="group" aria-label="Font Weight" className="segmented-control">
           {([100, 200, 400, 600] as const).map((weight) => (
             <button
+              type="button"
               key={weight}
               className={`segmented-btn${clockWeight === weight ? ' active' : ''}`}
               aria-pressed={clockWeight === weight}
@@ -127,12 +135,12 @@ export function ClockSettings() {
 
       {/* DATE */}
       <div className="settings-group">
-        <label className="settings-section-heading settings-label">Date</label>
+        <span className="settings-section-heading settings-label">Date</span>
 
         <div className="visibility-table">
           <label className="visibility-row">
             <span style={{ flex: 1, fontSize: 14 }}>Show Date</span>
-            <label className="toggle-switch">
+            <span className="toggle-switch">
               <input
                 type="checkbox"
                 checked={settings.clock.showDate ?? false}
@@ -141,15 +149,15 @@ export function ClockSettings() {
               <span className="toggle-track">
                 <span className="toggle-knob" />
               </span>
-            </label>
+            </span>
           </label>
         </div>
 
         {(settings.clock.showDate ?? false) && (
           <div style={{ marginTop: 12 }}>
-            <label id={selectLabelId} className="settings-label">
+            <span id={selectLabelId} className="settings-label">
               Date Format
-            </label>
+            </span>
             <GlassSelect
               labelledBy={selectLabelId}
               value={settings.clock.dateFormat ?? 'long'}

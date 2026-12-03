@@ -24,6 +24,11 @@ if (testUrl) {
   process.env['DATABASE_URL'] = testUrl;
 }
 
+// Cost 12 is ~250 ms per hash in pure-JS bcrypt; the e2e journeys hash ~80 times, and
+// on a loaded machine that pushed single tests past their 5 s limit. Cost 4 keeps
+// real bcrypt hashes and compares, just cheap ones. Production refuses anything below 10.
+process.env['PASSWORD_HASH_ROUNDS'] ??= '4';
+
 // ── No test may send real email (#323) ──────────────────────────────────────
 // `.env` on a developer machine can hold live SMTP credentials, and config.ts loads it.
 // Two independent layers keep the suite from ever reaching a real mail server:

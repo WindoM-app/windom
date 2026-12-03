@@ -64,9 +64,9 @@ export function CalendarSettings() {
       {/* Look-ahead window - only meaningful when connected */}
       {calendar.connected && (
         <div className="settings-row">
-          <label id={selectLabelId} className="settings-label">
+          <span id={selectLabelId} className="settings-label">
             Look-ahead window
-          </label>
+          </span>
           <GlassSelect
             labelledBy={selectLabelId}
             value={String(calendar.days)}

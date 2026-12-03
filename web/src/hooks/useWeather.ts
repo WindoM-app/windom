@@ -70,7 +70,7 @@ export function useWeather() {
 
   // runId is passed in so fetchWeather can guard against being stale
   const fetchWeather = useCallback(
-    async (runId: number) => {
+    async (runId: number, refresh = false) => {
       const manualLocation = settings.weather.location.trim();
       let lat: number;
       let lon: number;
@@ -117,7 +117,9 @@ export function useWeather() {
         if (runIdRef.current !== runId) return;
       }
 
-      setState({ status: 'loading' });
+      // A periodic refresh keeps the reading on screen, so a failed one leaves the last
+      // reading rather than a spinner. A new place or unit shows loading.
+      if (!refresh) setState({ status: 'loading' });
 
       const tempUnit = settings.weather.unit === 'C' ? 'celsius' : 'fahrenheit';
       const weatherRes = await fetch(
@@ -184,7 +186,7 @@ export function useWeather() {
       if (runIdRef.current !== runId) return;
       stopPollRef.current = startVisibleInterval(async () => {
         try {
-          await fetchWeather(runId);
+          await fetchWeather(runId, true);
         } catch (err) {
           console.warn('[weather] Periodic refresh failed:', err);
         }

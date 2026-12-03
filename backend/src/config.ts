@@ -102,6 +102,8 @@ export const envSchema = z
     SMTP_PASS: z.string().optional(),
     FROM_EMAIL: z.email().default('noreply@windom.app'),
     APP_URL: z.url().default('https://windom-api.fly.dev'),
+    /** bcrypt cost for passwords. 12 in production (refused below 10); the test setup lowers it. */
+    PASSWORD_HASH_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
@@ -120,6 +122,13 @@ export const envSchema = z
           code: 'custom',
           path: ['TOKEN_ENC_KEY_BASE64'],
           message: 'TOKEN_ENC_KEY_BASE64 is a uniform (e.g. all-zero) key; generate 32 random bytes',
+        });
+      }
+      if (env.PASSWORD_HASH_ROUNDS < 10) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PASSWORD_HASH_ROUNDS'],
+          message: 'PASSWORD_HASH_ROUNDS below 10 is for tests only',
         });
       }
     }
