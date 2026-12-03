@@ -21,7 +21,7 @@ import { clearOAuthState, rememberOAuthState, validateAndConsumeOAuthState, type
 
 export const WEB_AUTH_TIMEOUT_MS = 120_000;
 
-export interface OAuthStart {
+interface OAuthStart {
   /** Path of the POST that returns `{ authUrl }`, query string included. */
   path: string;
   /** JSON body of that POST; omitted means no body is sent. */

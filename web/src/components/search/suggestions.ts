@@ -17,7 +17,7 @@ type Engine = Settings['general']['searchEngine'];
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type SuggestionKind = 'tab' | 'history' | 'search' | 'command';
+type SuggestionKind = 'tab' | 'history' | 'search' | 'command';
 
 export interface Suggestion {
   kind: SuggestionKind;

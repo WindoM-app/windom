@@ -4,11 +4,8 @@
     "src/main.tsx",
     "src/background/index.ts",
     "src/content/index.ts",
-    "src/offscreen/spotify.ts",
-    "scripts/*.mjs"
-  ],
-  "ignore": [
-    ".stryker-tmp/**"
+    "scripts/*.mjs",
+    "vitest.stryker.config.ts"
   ],
   "ignoreDependencies": [
     "@types/chrome"

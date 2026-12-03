@@ -21,7 +21,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "audit:dead": "knip",
+    "audit:dup": "jscpd src",
+    "audit:sonar": "bash ../.github/scripts/sonar-scan.sh"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -67,6 +70,8 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "jscpd": "5.4.3",
+    "knip": "6.50.0",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3",

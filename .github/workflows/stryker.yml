@@ -1,0 +1,52 @@
+name: Mutation tests
+
+# Stryker mutates web/src/{lib,utils,hooks} and runs the web tests against every
+# mutant. It takes too long for every PR, so it runs weekly and on demand. The run
+# fails below `thresholds.break` in web/stryker.config.json, so a slide in test
+# strength shows up as a red run here instead of going unnoticed.
+on:
+  schedule:
+    - cron: '0 3 * * 1' # Mondays 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stryker
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Stryker (web lib, utils, hooks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Stryker
+        run: npx stryker run --concurrency 4 --reporters html,json,clear-text,progress-append-only
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report-${{ github.sha }}
+          path: web/reports/mutation/
+          retention-days: 30

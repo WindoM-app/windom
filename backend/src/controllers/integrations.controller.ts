@@ -3,9 +3,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import * as integrationsService from '../services/integrations.service.js';
 import { recordAudit } from '../services/audit.service.js';
 import { extractSessionMeta } from '../lib/request.js';
-import { savePatController as saveGithubPatController } from './github.controller.js';
-
-export { saveGithubPatController };
+export { savePatController as saveGithubPatController } from './github.controller.js';
 
 const providerSchema = z.enum(['google', 'spotify', 'github']);
 

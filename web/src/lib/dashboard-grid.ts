@@ -19,7 +19,7 @@ export interface GridItem {
 }
 
 export type Align = 'start' | 'center' | 'end';
-const ALIGNS: readonly Align[] = ['start', 'center', 'end'];
+const ALIGNS: ReadonlySet<Align> = new Set<Align>(['start', 'center', 'end']);
 
 export interface LayoutSettings {
   v: 1;
@@ -282,7 +282,7 @@ function isItem(value: unknown): value is GridItem {
 }
 
 /** The item's alignment, if it is one we know; anything else is dropped. */
-const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.includes(item.a) ? { a: item.a } : {});
+const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.has(item.a) ? { a: item.a } : {});
 
 /** Where a tile's content sits: the user's choice, else the widget's default. */
 export const alignFor = (item: GridItem): Align => alignOf(item).a ?? WIDGETS[item.i].align;
@@ -404,6 +404,8 @@ interface Kept {
   items: GridItem[];
   pinned: OptionalWidgetId[];
 }
+
+const NOTHING_KEPT: Kept = { items: [], pinned: [] };
 
 export function keptFor(
   stored: LayoutSettings,
@@ -527,11 +529,7 @@ export function snapToCentre(
  * shape. `kept` (keptFor) carries hidden widgets' places through unchanged,
  * last, so a widget coming back gives way to the ones placed since.
  */
-export function layoutPatch(
-  layout: GridItem[],
-  shape: GridShape,
-  kept: Kept = { items: [], pinned: [] },
-): Partial<LayoutSettings> {
+export function layoutPatch(layout: GridItem[], shape: GridShape, kept: Kept = NOTHING_KEPT): Partial<LayoutSettings> {
   const drawn = toStored(layout, shape);
   const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
   const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];

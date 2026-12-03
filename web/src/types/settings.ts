@@ -20,7 +20,7 @@ export interface GeneralSettings {
   showTodo: boolean;
 }
 
-export interface ClockSettings {
+interface ClockSettings {
   timeFormat: '12h' | '24h';
   showSeconds: boolean;
   leadingZero: boolean;
@@ -32,7 +32,7 @@ export interface ClockSettings {
   dateFormat: 'long' | 'short' | 'numeric';
 }
 
-export interface BackgroundSettings {
+interface BackgroundSettings {
   // localBackground lives in chrome.storage.local (can be multi-MB data URL)
   // unsplashApiKey is held in memory only: persisted in chrome.storage.local, never sync (lib/secret-settings.ts)
   source: 'unsplash' | 'local';
@@ -40,13 +40,13 @@ export interface BackgroundSettings {
   unsplashCollectionId: string;
 }
 
-export interface WeatherSettings {
+interface WeatherSettings {
   show: boolean;
   unit: 'F' | 'C';
   location: string;
 }
 
-export interface WidgetsSettings {
+interface WidgetsSettings {
   showLinks: boolean;
   showFocus: boolean;
   showQuotes: boolean;
@@ -55,7 +55,7 @@ export interface WidgetsSettings {
 }
 
 /** Device-only - stored under a separate key, never sent to the backend. */
-export interface FocusSettings {
+interface FocusSettings {
   mainFocus: string;
   completed: boolean;
 }
@@ -94,7 +94,7 @@ interface GitHubIntegration {
   show: boolean;
 }
 
-export interface IntegrationsSettings {
+interface IntegrationsSettings {
   calendar: CalendarIntegration;
   spotify: SpotifyIntegration;
   finance: FinanceIntegration;

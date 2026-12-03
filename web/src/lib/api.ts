@@ -242,11 +242,9 @@ async function doRefresh(): Promise<string | null> {
 
 /** Refresh the access token exactly once even if called concurrently within this tab. */
 export async function refreshAccessToken(): Promise<string | null> {
-  if (!refreshPromise) {
-    refreshPromise = doRefresh().finally(() => {
-      refreshPromise = null;
-    });
-  }
+  refreshPromise ??= doRefresh().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 
@@ -276,7 +274,7 @@ export async function apiFetch(path: string, options: RequestInit = {}, _retry =
       credentials: 'include',
       headers: {
         ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-        ...(options.headers ?? {}),
+        ...options.headers,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
