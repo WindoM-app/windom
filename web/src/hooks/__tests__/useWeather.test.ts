@@ -397,7 +397,7 @@ describe('useWeather - periodic refresh', () => {
   // the forecast request; when a *periodic* refresh then fails, the poll's catch
   // only logs, so the widget stays on 'loading' until a later refresh succeeds,
   // instead of keeping the reading it had.
-  it.skip('keeps the last reading when a periodic refresh fails', async () => {
+  it('keeps the last reading when a periodic refresh fails', async () => {
     routeFetch({ geo: paris, weather: current(0, 10) });
     const { result } = renderHook(() => useWeather());
     await readyState(result);
