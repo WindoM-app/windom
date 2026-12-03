@@ -25,12 +25,19 @@ describe('gracefulShutdown', () => {
   });
 
   it('bounds a step that hangs, still runs the later steps, and exits 1', async () => {
-    const order: string[] = [];
-    const started = Date.now();
-    const code = await gracefulShutdown(deps({ closeServer: never }, order), 'SIGTERM', budget);
-    expect(code).toBe(1);
-    expect(order).toEqual(['pool', 'telemetry']);
-    expect(Date.now() - started).toBeLessThan(1_000);
+    // Fake timers: the bound is the budget, not however busy the machine is.
+    vi.useFakeTimers();
+    try {
+      const order: string[] = [];
+      const done = gracefulShutdown(deps({ closeServer: never }, order), 'SIGTERM', budget);
+      await vi.advanceTimersByTimeAsync(budget.serverMs - 1);
+      expect(order).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(done).resolves.toBe(1);
+      expect(order).toEqual(['pool', 'telemetry']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a step that throws is logged, the rest still run, and it exits 1', async () => {
@@ -43,8 +50,11 @@ describe('gracefulShutdown', () => {
   it('lets an in-flight request finish, and refuses new ones while draining', async () => {
     const app = Fastify();
     let release!: () => void;
+    let entered!: () => void;
     const held = new Promise<void>((r) => (release = r));
+    const inHandler = new Promise<void>((r) => (entered = r));
     app.get('/slow', async () => {
+      entered();
       await held;
       return { ok: true };
     });
@@ -52,17 +62,21 @@ describe('gracefulShutdown', () => {
     const address = await app.listen({ port: 0, host: '127.0.0.1' });
 
     const inFlight = fetch(`${address}/slow`);
-    await new Promise((r) => setTimeout(r, 50)); // the request is now inside the handler
+    await inHandler; // waited for, not slept for: a busy machine is slow to get here
 
     const shutdown = gracefulShutdown(deps({ closeServer: () => drainHttp(app) }), 'SIGTERM', {
       ...budget,
       serverMs: 2_000,
     });
-    await new Promise((r) => setTimeout(r, 50));
-    const late = await fetch(`${address}/fast`).then(
-      (r) => r.status,
-      () => 'refused',
-    );
+    // Closing starts asynchronously: ask until it is refused (or answered 503).
+    let late: number | string = 200;
+    for (let i = 0; i < 100 && late === 200; i++) {
+      late = await fetch(`${address}/fast`).then(
+        (r) => r.status,
+        () => 'refused',
+      );
+      if (late === 200) await new Promise((r) => setTimeout(r, 20));
+    }
     expect([503, 'refused']).toContain(late);
 
     release();
