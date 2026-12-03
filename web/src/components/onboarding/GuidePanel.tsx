@@ -360,55 +360,48 @@ export function GuidePanel(): React.ReactElement {
       </button>
 
       {isOpen && (
-        <>
-          <GlassSheet
-            paneRef={panelRef}
-            id="guide-panel"
-            className="guide-panel glass-panel"
-            role="dialog"
-            aria-label="WindoM Guide"
-            tabIndex={-1}
-          >
-            <div className="guide-panel-header">
-              <div>
-                <div className="guide-panel-title">Help &amp; Guide</div>
-                <div className="guide-panel-subtitle">
-                  Settings are in the{' '}
-                  <button type="button" className="guide-inline-link" onClick={openSettings}>
-                    gear icon
-                  </button>
-                  {', bottom-left.'}
-                </div>
+        <GlassSheet
+          paneRef={panelRef}
+          id="guide-panel"
+          className="guide-panel glass-panel"
+          role="dialog"
+          aria-label="WindoM Guide"
+          tabIndex={-1}
+        >
+          <div className="guide-panel-header">
+            <div>
+              <div className="guide-panel-title">Help &amp; Guide</div>
+              <div className="guide-panel-subtitle">
+                Settings are in the{' '}
+                <button type="button" className="guide-inline-link" onClick={openSettings}>
+                  gear icon
+                </button>
+                {', bottom-left.'}
               </div>
-              <button
-                type="button"
-                className="guide-panel-close"
-                onClick={closeAndReturnFocus}
-                aria-label="Close guide"
-              >
-                <X size={16} />
-              </button>
             </div>
-
-            {/* Primary CTA - full guide on website */}
-            <button type="button" className="guide-full-link" onClick={openFullGuide}>
-              <div className="guide-full-link-text">
-                <span className="guide-full-link-title">Full guide with photos</span>
-                <span className="guide-full-link-sub">windom.app/guide - opens in a new tab</span>
-              </div>
-              <ExternalLink size={15} className="guide-full-link-icon" />
+            <button type="button" className="guide-panel-close" onClick={closeAndReturnFocus} aria-label="Close guide">
+              <X size={16} />
             </button>
+          </div>
 
-            {/* Fallback - condensed in-app reference */}
-            <div className="guide-fallback-label">Quick reference</div>
-
-            <div className="guide-panel-body">
-              {SECTIONS.map((section, i) => (
-                <GuideSectionItem key={section.id} section={section} defaultOpen={i === 0} />
-              ))}
+          {/* Primary CTA - full guide on website */}
+          <button type="button" className="guide-full-link" onClick={openFullGuide}>
+            <div className="guide-full-link-text">
+              <span className="guide-full-link-title">Full guide with photos</span>
+              <span className="guide-full-link-sub">windom.app/guide - opens in a new tab</span>
             </div>
-          </GlassSheet>
-        </>
+            <ExternalLink size={15} className="guide-full-link-icon" />
+          </button>
+
+          {/* Fallback - condensed in-app reference */}
+          <div className="guide-fallback-label">Quick reference</div>
+
+          <div className="guide-panel-body">
+            {SECTIONS.map((section, i) => (
+              <GuideSectionItem key={section.id} section={section} defaultOpen={i === 0} />
+            ))}
+          </div>
+        </GlassSheet>
       )}
     </>
   );

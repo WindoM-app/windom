@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from 'crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { eq, and, isNull, gt } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { BCRYPT_ROUNDS } from '../types/constants.js';

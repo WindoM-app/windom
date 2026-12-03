@@ -4,7 +4,7 @@
  * https://developer.spotify.com/documentation/embeds/reference/oembed
  */
 
-export interface PlaylistInfo {
+interface PlaylistInfo {
   title: string;
   cover: string | null;
 }

@@ -33,7 +33,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     console.error(`[WindoM] ${this.props.name} crashed:`, error, info.componentStack);
   }
 
-  private reset = (): void => {
+  private readonly reset = (): void => {
     this.setState({ error: null });
   };
 

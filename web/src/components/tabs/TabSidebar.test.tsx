@@ -34,7 +34,7 @@ afterEach(() => {
 describe('TabSidebar', () => {
   it('lists tabs from chrome.tabs and follows tab events', async () => {
     render(<TabSidebar />);
-    await waitFor(() => expect(screen.getByText('Example tab')).toBeTruthy());
+    expect(await screen.findByText('Example tab')).toBeTruthy();
     expect(addListener).toHaveBeenCalledTimes(3);
   });
 

@@ -24,6 +24,17 @@ npm run build    # tsc + vite build → dist/ folder
 npm run preview  # Preview production build locally
 ```
 
+### Code health (`web/` and `backend/` each have these)
+
+```bash
+npm run audit:dead      # knip: unused files, exports, dependencies (CI fails on any)
+npm run audit:dup       # jscpd on src, tests excluded (CI fails above 1%; config .jscpd.json)
+npm run audit:mutation  # web only: Stryker on src/{lib,utils,hooks}; report in reports/mutation/
+npm run audit:sonar     # full-repo SonarQube scan (Docker + a local SonarQube; see .github/scripts/sonar-scan.sh)
+```
+
+Stryker also runs weekly in CI (`.github/workflows/stryker.yml`) and fails below `thresholds.break` in `stryker.config.json`. Hooks are tested directly with `renderHook` against a stubbed `fetch` and storage; component tests mock hooks, so a hook needs its own tests to count. The two Spotify library mappers (`lib/spotify-direct.ts`, `backend/src/services/spotify.service.ts`) are deliberate twins pinned by one fixture, so jscpd runs per package and does not see them.
+
 ### Loading the Extension
 
 - **Dev (HMR)**: Run `npm run dev`, then load the project root as unpacked at `chrome://extensions/`

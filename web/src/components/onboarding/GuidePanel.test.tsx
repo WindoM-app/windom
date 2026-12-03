@@ -35,7 +35,7 @@ describe('GuidePanel keyboard contract', () => {
     );
     fireEvent.click(trigger());
     fireEvent.pointerDown(screen.getByRole('dialog'));
-    expect(screen.queryByRole('dialog')).not.toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.pointerDown(screen.getByText('outside'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

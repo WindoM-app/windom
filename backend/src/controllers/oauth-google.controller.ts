@@ -1,11 +1,12 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { config } from '../config.js';
-import { GOOGLE_AUTH_URL, CALENDAR_SCOPES, GMAIL_SCOPES } from '../types/constants.js';
+import { CALENDAR_SCOPES, GMAIL_SCOPES } from '../types/constants.js';
 import * as oauthService from '../services/oauth.service.js';
 import { extractSessionMeta, isAllowedRedirectUri } from '../lib/request.js';
 import { recordAudit } from '../services/audit.service.js';
 import { replyOAuthExchangeError } from '../lib/oauth-exchange.js';
 import { acceptLinkExchange } from './oauth-link-exchange.js';
+import { googleAuthUrl } from './google-auth-url.js';
 
 async function handleGoogleOAuthExchange(
   userId: string,
@@ -74,21 +75,15 @@ export async function startGoogleOAuthController(req: FastifyRequest, reply: Fas
   }
 
   const state = await oauthService.createOAuthState('google', 'link', req.user.sub);
-  const params = new URLSearchParams({
-    client_id: config.GOOGLE_CLIENT_ID ?? '',
-    redirect_uri: effectiveUri,
-    response_type: 'code',
+  const authUrl = googleAuthUrl({
+    redirectUri: effectiveUri,
     scope: scopeSet,
     state,
-    access_type: 'offline',
     prompt: 'consent',
+    codeChallenge,
+    codeChallengeMethod,
   });
-  if (codeChallenge) {
-    params.set('code_challenge', codeChallenge);
-    params.set('code_challenge_method', codeChallengeMethod ?? 'S256');
-  }
-
-  void reply.send({ authUrl: `${GOOGLE_AUTH_URL}?${params}` });
+  void reply.send({ authUrl });
 }
 
 export async function exchangeGoogleOAuthController(req: FastifyRequest, reply: FastifyReply): Promise<void> {

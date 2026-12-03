@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import * as oauthService from '../services/oauth.service.js';
 
-const exchangeSchema = z.object({
+/** The body of every OAuth code exchange: sign-in and account linking alike. */
+export const exchangeSchema = z.object({
   code: z.string(),
   state: z.string(),
   redirectUri: z.url(),

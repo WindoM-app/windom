@@ -1,0 +1,17 @@
+{
+  "threshold": 1,
+  "format": [
+    "typescript",
+    "tsx"
+  ],
+  "ignore": [
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/__fixtures__/**"
+  ],
+  "reporters": [
+    "console"
+  ],
+  "gitignore": true
+}

@@ -154,7 +154,12 @@ function createTelemetry(options: TelemetryOptions = {}): Telemetry {
     resource: resources.resourceFromAttributes(buildResourceAttributes(env)),
     // Explicit, because the SDK's default list can change between releases: adding
     // `serviceInstanceIdDetector` replaces FLY_MACHINE_ID with a random UUID on every start.
-    resourceDetectors: [resources.envDetector, resources.processDetector, resources.hostDetector],
+    resourceDetectors: [
+      resources.resourceAttributesEnvDetector,
+      resources.serviceNameEnvDetector,
+      resources.processDetector,
+      resources.hostDetector,
+    ],
     spanProcessors: [spanProcessor],
     logRecordProcessors: [logProcessor],
     metricReaders: [metricReader],

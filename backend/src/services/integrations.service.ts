@@ -29,12 +29,11 @@ export async function getIntegrations(userId: string): Promise<IntegrationsStatu
 
   const google = accounts.find((a) => a.provider === 'google');
   const spotify = accounts.find((a) => a.provider === 'spotify');
-  const github = accounts.find((a) => a.provider === 'github');
 
   return {
     google: { connected: !!google, scopes: google?.scopes ?? [] },
     spotify: { connected: !!spotify, scopes: spotify?.scopes ?? [] },
-    github: { connected: !!github },
+    github: { connected: accounts.some((a) => a.provider === 'github') },
     features: { gmail: config.GMAIL_ENABLED },
   };
 }

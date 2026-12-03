@@ -14,7 +14,11 @@
     "lint:fix": "eslint src --fix",
     "format": "prettier --write src",
     "format:check": "prettier --check src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:dead": "knip",
+    "audit:dup": "jscpd src",
+    "audit:mutation": "stryker run",
+    "audit:sonar": "bash ../.github/scripts/sonar-scan.sh"
   },
   "dependencies": {
     "lucide-react": "^1.84.0",
@@ -36,7 +40,9 @@
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "jscpd": "5.4.3",
     "jsdom": "^31.0.1",
+    "knip": "6.50.0",
     "prettier": "^3.10.1",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.74.0",

@@ -108,6 +108,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Dead code (knip)
+        run: npm run audit:dead
+
+      - name: Duplication (jscpd, fails above 1%)
+        run: npm run audit:dup
+
       - name: Type check
         run: npx tsc --noEmit
 
@@ -158,6 +164,12 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Dead code (knip)
+        run: npm run audit:dead
+
+      - name: Duplication (jscpd, fails above 1%)
+        run: npm run audit:dup
 
       - name: Type check
         run: npx tsc --noEmit
