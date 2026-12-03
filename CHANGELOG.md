@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-03
+
+Undoes three visual changes from 1.12.0.
+
 ### Reverted
 
 - The dark glass on Settings, the sidebar, the guide and the layout editor: they are light liquid glass again.
