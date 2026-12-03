@@ -111,11 +111,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   border-right: 2px solid rgba(255, 255, 255, 0.85);
   border-bottom: 2px solid rgba(255, 255, 255, 0.85);
 }
-/* Dark glass for panes that carry text: readable over any wallpaper. Two
-   classes, so it outranks glass.css (loaded later) for the fill. */
-.glass-panel.glass-panel--dark {
-  background-color: rgba(20, 20, 23, 0.93);
-}
 
 /* The middle of the grid, shown while a widget is dragged; bright once the
    widget sits exactly on it. */
@@ -149,7 +144,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
 }
 
-/* Compact, on dark glass, in a strip of its own under the grid: edit mode
+/* Compact, in a strip of its own under the grid: edit mode
    draws the grid that much shorter (LayoutEditor), so it covers no widget. */
 .grid-edit-toolbar {
   position: fixed;

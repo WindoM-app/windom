@@ -42,7 +42,7 @@ export function AddWidgetTray({ addable, waiting, onAdd }: Props) {
         Add a widget
       </button>
       {open && (
-        <div id="grid-edit-tray" className="grid-edit-tray glass-panel glass-panel--dark">
+        <div id="grid-edit-tray" className="grid-edit-tray glass-panel">
           {addable.length > 0 && (
             <ul aria-label="Widgets to add">
               {addable.map((id) => (

@@ -9,6 +9,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Reverted
+
+- The dark glass on Settings, the sidebar, the guide and the layout editor: they are light liquid glass again.
+- Panes no longer bend toward the mouse pointer; the glass is lit and moves as it did before 1.12, and the weather pill opens with its liquid motion again.
+- The top-bar Spotify player opens on hover again instead of staying open in a wide tile.
+
 ## [1.12.0] - 2026-12-03
 
 Your own Spotify music in the library, a now-playing card, sidebar tabs, a Settings → Layout section, liquid glass, and a code-health pass (security fixes, accessibility, far stronger tests). No new extension permissions. Spotify sign-ins ask to read your playlists and saved music, so an existing Spotify connection is asked to reconnect once. No database migrations.

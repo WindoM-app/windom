@@ -112,7 +112,7 @@ export function RightSidebar() {
   return (
     <div
       ref={containerRef}
-      className={`sidebar-container glass-panel${isOpen ? ' glass-panel--dark open' : ''}`}
+      className={`sidebar-container glass-panel${isOpen ? ' open' : ''}`}
       role={isOpen ? 'dialog' : undefined}
       aria-label={isOpen ? 'Sidebar' : undefined}
     >

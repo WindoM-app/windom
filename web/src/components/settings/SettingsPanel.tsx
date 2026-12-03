@@ -142,7 +142,7 @@ export function SettingsPanel() {
       {/* Single container: gear button when collapsed, full panel when expanded */}
       <div
         ref={glassRef}
-        className={`settings-container glass-panel${isOpen ? ' glass-panel--dark open' : ''}`}
+        className={`settings-container glass-panel${isOpen ? ' open' : ''}`}
         role={isOpen ? 'dialog' : undefined}
         aria-label={isOpen ? 'Settings' : undefined}
       >
