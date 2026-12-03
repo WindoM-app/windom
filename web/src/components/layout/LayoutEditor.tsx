@@ -230,12 +230,12 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           <div className="grid-guide grid-guide-h" data-state={drag.y ?? 'far'} aria-hidden="true" />
         </>
       )}
-      <div className="grid-edit-toolbar glass-panel glass-panel--dark" role="toolbar" aria-label="Arrange widgets">
+      <div className="grid-edit-toolbar glass-panel" role="toolbar" aria-label="Arrange widgets">
         <details className="grid-edit-help">
           <summary aria-label="How to arrange widgets" title="How to arrange widgets">
             <Info size={16} aria-hidden="true" />
           </summary>
-          <p className="grid-edit-help-text glass-panel glass-panel--dark">
+          <p className="grid-edit-help-text glass-panel">
             Drag to move; near the middle a widget snaps to the centre. Drop on a widget to swap, drag a corner to
             resize. Keys: arrows move, Shift+arrows resize, C centres, Delete removes.
           </p>

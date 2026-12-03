@@ -204,23 +204,13 @@ a.np-title:hover {
   }
 }
 
-/* The top-bar controls take their tile's width: a wide tile shows the
-   details all the time; a narrow one opens on hover, within its tile. */
+/* The top-bar controls open on hover or focus, within their tile. */
 .grid-tile-spotify {
   container-type: inline-size;
 }
 .grid-tile-spotify .spotify-dock--open,
 .grid-tile-spotify .spotify-dock:focus-within {
   width: min(376px, 100cqi);
-}
-@container (min-width: 300px) {
-  .grid-tile-spotify .spotify-dock:has(.spotify-dock-expand) {
-    width: min(100cqi, 520px);
-  }
-  .grid-tile-spotify .spotify-dock-expand {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .settings-group > .settings-hint + .segmented-control {

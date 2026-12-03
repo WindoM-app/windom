@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GLASS_IOR,
-  STILL,
   Spring,
-  WOBBLE_PX,
-  WOBBLE_REACH_PX,
   buildDisplacementField,
   buildRimMask,
   fieldToDataURL,
@@ -13,7 +10,6 @@ import {
   roundedRectDistance,
   squircleProfile,
   surfaceSlope,
-  wobbleToward,
 } from '../liquid-glass';
 
 // Numeric companions to liquid-glass.test.ts: that file asserts the physical
@@ -24,9 +20,6 @@ const MAX_INCIDENCE = (65 * Math.PI) / 180;
 describe('constants', () => {
   it('pins the published values', () => {
     expect(GLASS_IOR).toBe(1.5);
-    expect(WOBBLE_PX).toBe(3);
-    expect(WOBBLE_REACH_PX).toBe(24);
-    expect(STILL).toEqual({ sx: 0, sy: 0 });
   });
 });
 
@@ -394,60 +387,5 @@ describe('Spring numbers', () => {
     s.step(1 / 60);
     s.snap(3);
     expect([s.value, s.target, s.velocity]).toEqual([3, 3, 0]);
-  });
-});
-
-describe('wobbleToward numbers', () => {
-  const box = { left: 0, top: 0, width: 100, height: 50 };
-
-  it('is still for a degenerate rect', () => {
-    expect(wobbleToward({ ...box, width: 0.5 }, 0, 0)).toBe(STILL);
-    expect(wobbleToward({ ...box, height: 0.5 }, 0, 0)).toBe(STILL);
-    expect(wobbleToward({ ...box, width: 1, height: 1 }, 1, 0.5)).not.toBe(STILL);
-  });
-
-  it('is still at the centre-free point and stretches by the formula elsewhere', () => {
-    expect(wobbleToward(box, 50, 25)).toEqual({ sx: 0, sy: 0 });
-    // Right edge, mid height: dx = 1, dy = 0.
-    expect(wobbleToward(box, 100, 25)).toEqual({ sx: 3 / 100, sy: -1.5 / 50 });
-    // Top-left corner: both axes at -1.
-    const c = wobbleToward(box, 0, 0);
-    expect(c.sx).toBeCloseTo(1.5 / 100, 12);
-    expect(c.sy).toBeCloseTo(1.5 / 50, 12);
-    // Quarter of the way across.
-    const q = wobbleToward(box, 25, 25);
-    expect(q.sx).toBeCloseTo((3 * 0.5) / 100, 12);
-    expect(q.sy).toBeCloseTo((3 * -0.25) / 50, 12);
-  });
-
-  it('clamps the pointer position to the edges when outside', () => {
-    expect(wobbleToward(box, 110, 25)).toEqual(wobbleToward(box, 100, 25));
-    expect(wobbleToward(box, -10, 25)).toEqual(wobbleToward(box, 0, 25));
-    expect(wobbleToward(box, 50, 60)).toEqual(wobbleToward(box, 50, 50));
-    expect(wobbleToward(box, 50, -10)).toEqual(wobbleToward(box, 50, 0));
-  });
-
-  it('honours a custom pixel amount', () => {
-    expect(wobbleToward(box, 100, 25, 6)).toEqual({ sx: 6 / 100, sy: -3 / 50 });
-  });
-
-  it('reaches exactly 24px out, measured diagonally too', () => {
-    expect(wobbleToward(box, 124, 25)).not.toBe(STILL);
-    expect(wobbleToward(box, 124.01, 25)).toBe(STILL);
-    expect(wobbleToward(box, 50, -24)).not.toBe(STILL);
-    expect(wobbleToward(box, 50, -24.01)).toBe(STILL);
-    expect(wobbleToward(box, -24, 25)).not.toBe(STILL);
-    expect(wobbleToward(box, 50, 74)).not.toBe(STILL);
-    // (18, 18) off the corner is 25.5 away.
-    expect(wobbleToward(box, 118, 68)).toBe(STILL);
-    expect(wobbleToward(box, 116, 66)).not.toBe(STILL);
-  });
-
-  it('uses the rect offset', () => {
-    const moved = { left: 200, top: 300, width: 100, height: 50 };
-    expect(wobbleToward(moved, 300, 325)).toEqual({ sx: 3 / 100, sy: -1.5 / 50 });
-    expect(wobbleToward(moved, 100, 25)).toBe(STILL);
-    expect(wobbleToward(moved, 250, 325)).toEqual({ sx: 0, sy: 0 });
-    expect(wobbleToward(moved, 275, 337.5)).toEqual(wobbleToward(box, 75, 37.5));
   });
 });

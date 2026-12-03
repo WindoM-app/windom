@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { STILL, Spring, wobbleToward } from '../lib/liquid-glass';
+import { Spring } from '../lib/liquid-glass';
 import { registerGlassSurface, type GlassKey } from '../lib/glass-registry';
 import { fieldFor } from '../components/GlassFilters';
 import { rimMaskFor } from '../lib/glass-registry';
@@ -8,24 +8,22 @@ import { rimMaskFor } from '../lib/glass-registry';
  * Makes an element a pane of liquid glass.
  *
  * Two jobs. It measures the element so a displacement field can be generated
- * for that exact geometry, and it lets the pane give a little under the
- * pointer, like liquid.
+ * for that exact geometry, and it drives the specular highlight from a light
+ * source that follows the pointer.
  *
- * The light is fixed, from the upper left. It used to follow the pointer; the
- * moving highlight read as a torch more than as glass, so it went (2026-12).
- * What answers the pointer now is the shape: a pane leans toward a pointer
- * that comes near (wobbleToward, a few pixels at most) through underdamped
- * springs, so it gathers, overshoots once and settles - liquid, not rubber.
+ * The light is sprung rather than pinned to the cursor, and that single detail
+ * is most of the difference between glass and a decal. A highlight that tracks
+ * the pointer exactly reads as a texture painted on the surface. One that lags,
+ * overshoots slightly and settles reads as light travelling across something
+ * with mass - which is what Apple gets from the gyroscope on a phone, and what
+ * a pointer is the honest desktop equivalent of.
  */
 
 type Pane = {
   el: HTMLElement;
   key: GlassKey;
-  /** The pane's give, sprung: scale offsets on each axis. */
-  sx: Spring;
-  sy: Spring;
-  /** True while the pane changes size (opening, closing): it does not wobble then. */
-  resizing: boolean;
+  /** How near the light is to this pane, sprung so it swells and settles. */
+  proximity: Spring;
   /**
    * Last known box, cached.
    *
@@ -41,56 +39,68 @@ type Pane = {
 
 const panes = new Set<Pane>();
 
-// Soft and underdamped: critical damping for k=260 is 2*sqrt(260) = 32, so 14
-// overshoots once, visibly, and settles in about half a second.
-const WOBBLE_STIFFNESS = 260;
-const WOBBLE_DAMPING = 14;
+// One light for the whole screen, because there is one. Each pane works out its
+// own angle to it; a spring per pane would let them disagree about where the
+// light is, which is exactly what breaks the illusion.
+const viewportW = typeof window === 'undefined' ? 1280 : window.innerWidth;
+const viewportH = typeof window === 'undefined' ? 800 : window.innerHeight;
+// Stiff and close to critically damped. The first pass used 120/20, which
+// takes the better part of a second to arrive - the highlight visibly trailed
+// the cursor instead of following it. Light has no inertia; what should lag is
+// the *material*, and that is the proximity spring below. This one only needs
+// enough softening to avoid looking stapled to the pointer.
+//
+// Critical damping for k=1400 is 2*sqrt(1400) = 75. Sitting just under it
+// settles in about 110ms, which reads as immediate.
+const lightX = new Spring(viewportW / 2, 1400, 70);
+const lightY = new Spring(-viewportH * 0.3, 1400, 70);
 
 let frame = 0;
 let lastTime = 0;
 let pointerBound = false;
 let reduced = false;
-let pointerX = -1e4;
-let pointerY = -1e4;
-
-/** The fixed light, upper left of the window. */
-function light(): { x: number; y: number } {
-  return { x: window.innerWidth * 0.3, y: -window.innerHeight * 0.2 };
-}
-
-function aim(): void {
-  const still = reduced || document.body.classList.contains('focus-active');
-  for (const pane of panes) {
-    const w = still || pane.resizing || !pane.rect ? STILL : wobbleToward(pane.rect, pointerX, pointerY);
-    pane.sx.target = w.sx;
-    pane.sy.target = w.sy;
-  }
-}
 
 function onPointerMove(event: PointerEvent): void {
-  pointerX = event.clientX;
-  pointerY = event.clientY;
-  aim();
+  lightX.target = event.clientX;
+  lightY.target = event.clientY;
   start();
 }
 
-function onPointerLeave(): void {
-  pointerX = -1e4;
-  pointerY = -1e4;
-  aim();
-  start();
-}
-
-/** Where the light falls on each pane, and where its wallpaper copy sits: only changes with geometry. */
-function place(): void {
-  const { x: lx, y: ly } = light();
+function paint(): void {
   for (const pane of panes) {
     const { el, rect } = pane;
     if (!rect || rect.width === 0 || rect.height === 0) continue;
 
     // Where the light sits over this pane, as a percentage of its own box.
-    el.style.setProperty('--glass-lx', `${(((lx - rect.left) / rect.width) * 100).toFixed(1)}%`);
-    el.style.setProperty('--glass-ly', `${(((ly - rect.top) / rect.height) * 100).toFixed(1)}%`);
+    // Values run outside 0-100 when the light is off the element, which is
+    // wanted: the highlight should slide off the edge rather than stick.
+    const px = ((lightX.value - rect.left) / rect.width) * 100;
+    const py = ((lightY.value - rect.top) / rect.height) * 100;
+    el.style.setProperty('--glass-lx', `${px.toFixed(1)}%`);
+    el.style.setProperty('--glass-ly', `${py.toFixed(1)}%`);
+
+    // Distance falls off the rim light: a pane far from the light catches less
+    // of it. Normalised against the viewport diagonal so it is resolution
+    // independent.
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const diagonal = Math.hypot(window.innerWidth, window.innerHeight);
+    const falloff = 1 - Math.min(1, Math.hypot(lightX.value - cx, lightY.value - cy) / diagonal);
+    el.style.setProperty('--glass-lit', (0.35 + falloff * 0.65).toFixed(3));
+
+    // Proximity: how far the light is from the pane's own edge, measured in
+    // the pane's own terms rather than the viewport's, so a small widget and a
+    // full panel both respond when the pointer is the same distance away.
+    //
+    // This is the local swell. Glass under a fingertip on iOS gathers toward
+    // it - the material appears to thicken where it is being touched. Here the
+    // same value widens the highlight and lifts the pane, and because it runs
+    // through a spring it arrives late and settles rather than snapping.
+    const reach = Math.max(120, Math.min(rect.width, rect.height) * 0.9);
+    const edgeX = Math.max(rect.left - lightX.value, 0, lightX.value - rect.right);
+    const edgeY = Math.max(rect.top - lightY.value, 0, lightY.value - rect.bottom);
+    pane.proximity.target = 1 - Math.min(1, Math.hypot(edgeX, edgeY) / reach);
+    el.style.setProperty('--glass-prox', pane.proximity.value.toFixed(3));
 
     // Align this pane's copy of the wallpaper with the real one.
     //
@@ -106,28 +116,13 @@ function place(): void {
 }
 
 /**
- * The wobble, written every frame while it moves, about the pane's centre.
- *
- * Set inline and only while the pane is off rest: any `scale` value makes the
- * pane the containing block of its `position: fixed` children, so a pane at
- * rest carries none.
- */
-function paint(): void {
-  for (const { el, sx, sy } of panes) {
-    const still = Math.abs(sx.value) < 1e-4 && Math.abs(sy.value) < 1e-4 && sx.target === 0 && sy.target === 0;
-    if (still) el.style.removeProperty('scale');
-    else el.style.scale = `${(1 + sx.value).toFixed(5)} ${(1 + sy.value).toFixed(5)}`;
-  }
-}
-
-/**
  * Re-read every pane's position and re-align its wallpaper copy. Panes are
  * re-measured on resize and scroll; this is for the one other way they move,
  * a widget dragged to new cells of the dashboard grid.
  */
 export function remeasureGlass(): void {
   for (const pane of panes) pane.rect = pane.el.getBoundingClientRect();
-  place();
+  paint();
 }
 
 /**
@@ -157,14 +152,16 @@ function tick(now: number): void {
   const dt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
   lastTime = now;
 
-  let moving = false;
-  for (const pane of panes) {
-    if (pane.sx.step(dt)) moving = true;
-    if (pane.sy.step(dt)) moving = true;
-  }
+  // Paint first so proximity targets are current, then integrate: a pane that
+  // has only just come near the light should start moving on this frame.
   paint();
+  const lightMoving = [lightX.step(dt), lightY.step(dt)].some(Boolean);
+  let paneMoving = false;
+  for (const pane of panes) if (pane.proximity.step(dt)) paneMoving = true;
+  const moving = lightMoving || paneMoving;
 
-  // Stop once every pane is still. An idle new tab holds no frame loop open.
+  // Stop once the light has settled. An idle new tab should not hold a frame
+  // loop open for a highlight that is no longer moving.
   if (moving) frame = requestAnimationFrame(tick);
   else frame = 0;
 }
@@ -181,20 +178,19 @@ function bindPointer(): void {
 
   // Not every environment that renders these components has the full window
   // API - jsdom under test has neither matchMedia nor ResizeObserver. The
-  // material is decoration, so it degrades to a still pane rather than
+  // material is decoration, so it degrades to a fixed light rather than
   // taking the component down with it.
   const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   const apply = (): void => {
     reduced = query?.matches ?? true;
     if (reduced) {
-      // Still panes: same material, no movement.
+      // A fixed light from the upper left: the same material, lit the same way,
+      // simply not following anything.
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      for (const pane of panes) {
-        pane.sx.snap(0);
-        pane.sy.snap(0);
-      }
+      lightX.snap(window.innerWidth * 0.3);
+      lightY.snap(-window.innerHeight * 0.2);
       paint();
     }
   };
@@ -202,7 +198,6 @@ function bindPointer(): void {
   query?.addEventListener('change', apply);
 
   window.addEventListener('pointermove', onPointerMove, { passive: true });
-  document.documentElement.addEventListener('pointerleave', onPointerLeave, { passive: true });
 }
 
 /**
@@ -222,14 +217,9 @@ export function useLiquidGlass<T extends HTMLElement>(
     if (!el) return;
 
     bindPointer();
-    const pane: Pane = {
-      el,
-      key,
-      sx: new Spring(0, WOBBLE_STIFFNESS, WOBBLE_DAMPING),
-      sy: new Spring(0, WOBBLE_STIFFNESS, WOBBLE_DAMPING),
-      resizing: false,
-      rect: null,
-    };
+    // Softer than the light, and deliberately so: this is the one thing that
+    // should lag. The reflection tracks, the material gathers.
+    const pane: Pane = { el, key, proximity: new Spring(0, 200, 26), rect: null };
     panes.add(pane);
 
     // Geometry is cheap and must stay current; the field is expensive and can
@@ -237,7 +227,6 @@ export function useLiquidGlass<T extends HTMLElement>(
     // script that opening a panel used to cost.
     const measure = (): void => {
       pane.rect = el.getBoundingClientRect();
-      place();
     };
 
     /**
@@ -255,8 +244,6 @@ export function useLiquidGlass<T extends HTMLElement>(
     const regenerate = (): void => {
       const rect = el.getBoundingClientRect();
       pane.rect = rect;
-      pane.resizing = false;
-      place();
       if (rect.width < 2 || rect.height < 2) return;
 
       const radius = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
@@ -275,6 +262,8 @@ export function useLiquidGlass<T extends HTMLElement>(
           if (cancelled) return;
           el.style.setProperty('--glass-refract', `url(#${surface.id})`);
           el.style.setProperty('--glass-lens', '1');
+          paint();
+          start();
         } catch {
           // A field that will not decode is not worth retrying; the pane keeps
           // its drawn edge and loses only the lensing.
@@ -302,10 +291,6 @@ export function useLiquidGlass<T extends HTMLElement>(
       // of every panel transition.
       el.style.setProperty('--glass-lens', '0');
       measure();
-      // A pane changing size does not also wobble: settle it until the new size holds.
-      pane.resizing = true;
-      pane.sx.snap(0);
-      pane.sy.snap(0);
       paint();
       window.clearTimeout(settle);
       settle = window.setTimeout(regenerate, 140);
@@ -332,7 +317,6 @@ export function useLiquidGlass<T extends HTMLElement>(
       window.removeEventListener('scroll', measure, { capture: true });
       window.removeEventListener('resize', measure);
       panes.delete(pane);
-      el.style.removeProperty('scale');
     };
   }, [key]);
 
