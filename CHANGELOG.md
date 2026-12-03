@@ -9,11 +9,31 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-03
+
+Your own Spotify music in the library, a now-playing card, sidebar tabs, a Settings → Layout section, liquid glass, and a code-health pass (security fixes, accessibility, far stronger tests). No new extension permissions. Spotify sign-ins ask to read your playlists and saved music, so an existing Spotify connection is asked to reconnect once. No database migrations.
+
 ### Security
 
 - **Long input can no longer stall the server**: the telemetry scrubber's email pattern and the device-name User-Agent parser backtracked quadratically, so a 16 KB header blocked the server for about 150 ms. Both are linear now, User-Agent and client-hint headers are read to 512 characters, and scrubbed telemetry text is capped at 16 KB (after scrubbing, so no secret is ever cut in half). The extension's own email check, Gmail sender parsing and rem conversion got the same treatment.
 - **Disconnecting Google forgets your inbox at once**: the server cleared cached calendar events on disconnect but kept the Gmail summary for up to 45 seconds.
 - **One tab can no longer release another tab's sign-in refresh lock**: the lock now records which attempt took it, and only that attempt releases it.
+
+### Added
+
+- **Your music** in the music library: signed in to Spotify, switch from
+  Browse to Your music to see your Liked Songs, your playlists and your saved
+  albums in the same layout, and play them - inside WindoM when that is on,
+  otherwise on the Spotify device you are using (Premium). Spotify sign-ins
+  now also ask to read your playlists and saved music; nothing read is
+  stored. An existing sign-in is asked to reconnect once.
+- A Spotify player card on the grid. Signed in to Spotify, the corner player
+  is WindoM's own card: cover art, track and artist, a progress bar with
+  times, and previous / play-pause / next, browse music and play in WindoM.
+  It works for music playing on any device, and fits its tile: a row in the
+  default size, a large cover on top in a tall tile, the three playback
+  buttons in a small one. A pasted link without playback in WindoM keeps
+  Spotify's own embedded player.
 
 ### Changed
 
@@ -34,34 +54,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   longer covers widgets, and its help is behind an info button. The Add a
   widget list is on dark glass.
 - **Empty states say what they are for**: without a location the weather pill reads "Set your city" without hovering, and signed out of Spotify the controls show "Music" beside the library button, with the Spotify logo as the way to connect.
-
-### Added
-
-- **Your music** in the music library: signed in to Spotify, switch from
-  Browse to Your music to see your Liked Songs, your playlists and your saved
-  albums in the same layout, and play them - inside WindoM when that is on,
-  otherwise on the Spotify device you are using (Premium). Spotify sign-ins
-  now also ask to read your playlists and saved music; nothing read is
-  stored. An existing sign-in is asked to reconnect once.
-
-### Added
-
-- A Spotify player card on the grid. Signed in to Spotify, the corner player
-  is WindoM's own card: cover art, track and artist, a progress bar with
-  times, and previous / play-pause / next, browse music and play in WindoM.
-  It works for music playing on any device, and fits its tile: a row in the
-  default size, a large cover on top in a tall tile, the three playback
-  buttons in a small one. A pasted link without playback in WindoM keeps
-  Spotify's own embedded player.
-
-### Changed
-
 - The glass no longer lights up under the pointer. Instead it gives a little,
   like liquid: a pane near the pointer stretches toward it by a few pixels
   and settles back with a small wobble (not with reduced motion).
 - The help button (top right) is the same dark glass button as the settings
   and sidebar buttons, and its guide opens on dark glass.
-
 - The Spotify controls in the top bar take their tile's width: in a wide
   tile the track, cover and progress show all the time instead of on hover.
   The top-bar controls and the card share one connection to Spotify.
@@ -79,6 +76,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **Search suggestions keep up with your typing**: a slow answer for what you typed earlier could replace the suggestions for what is in the box now. A late answer is now dropped.
+- **A failed weather refresh keeps the last reading**: when a periodic refresh failed (no network, a 503), the widget sat on "loading" until a later one succeeded. It now keeps showing the last reading.
+- **Keyboard and screen readers**: every setting's visible label is tied to its control, labels are no longer nested inside labels, the name field and the link menu can take focus, and plain buttons can no longer submit a form by accident.
+- **Readable count badges**: the Gmail and GitHub unread counts now reach 4.5:1 contrast (white on a deeper red), and a few dim control labels were raised to the design's lowest text tone.
+- Connecting Spotify from Settings now says "Connecting…" while it waits.
 
 ## [1.11.0] - 2026-12-02
 
