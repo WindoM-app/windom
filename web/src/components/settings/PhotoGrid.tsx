@@ -63,12 +63,13 @@ export function PhotoGrid({ photos, onLike, onSelect, onDelete }: PhotoGridProps
           tabIndex={0}
           aria-label={`Select photo by ${photo.photographer}`}
         >
-          <img src={photo.thumbUrl} alt={`Photo by ${photo.photographer}`} loading="lazy" />
+          <img src={photo.thumbUrl} alt="" loading="lazy" />
           <div className="photo-thumb-overlay">
             <span className="photo-thumb-credit">{photo.photographer}</span>
           </div>
           {photo.source !== 'bundled' && (
             <button
+              type="button"
               className={`photo-like-btn ${photo.liked ? 'liked' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -89,6 +90,7 @@ export function PhotoGrid({ photos, onLike, onSelect, onDelete }: PhotoGridProps
           )}
           {onDelete && (
             <button
+              type="button"
               className="photo-delete-btn"
               onClick={(e) => {
                 e.stopPropagation();

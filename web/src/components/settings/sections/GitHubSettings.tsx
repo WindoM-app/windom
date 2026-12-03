@@ -71,7 +71,7 @@ export function GitHubSettings() {
 
       {!github.connected && (
         <div className="settings-group">
-          <label className="settings-label">Personal Access Token</label>
+          <span className="settings-label">Personal Access Token</span>
           <p className="settings-hint" style={{ marginBottom: '8px' }}>
             Create a{' '}
             <a
@@ -99,6 +99,7 @@ export function GitHubSettings() {
               style={{ flex: 1 }}
             />
             <button
+              type="button"
               className="integration-connect-btn"
               disabled={busy || !pat.trim()}
               onClick={() => void connectGitHub()}
@@ -111,10 +112,10 @@ export function GitHubSettings() {
 
       {github.connected && (
         <div className="settings-group">
-          <label className="settings-label">Sidebar</label>
+          <span className="settings-label">Sidebar</span>
           <label className="visibility-row" style={{ cursor: 'pointer' }}>
             <span className="visibility-row-label">Show GitHub in sidebar</span>
-            <label className="toggle-switch">
+            <span className="toggle-switch">
               <input
                 type="checkbox"
                 checked={github.show}
@@ -123,7 +124,7 @@ export function GitHubSettings() {
               <span className="toggle-track">
                 <span className="toggle-knob" />
               </span>
-            </label>
+            </span>
           </label>
         </div>
       )}

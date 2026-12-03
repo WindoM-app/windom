@@ -20,10 +20,10 @@ export function SpotifyNotice({ onDismiss }: Props): React.ReactElement {
         <span className="spotify-notice-title">Music is here</span>
         <span className="spotify-notice-sub">Ready-made Spotify playlists, no account needed.</span>
       </div>
-      <button className="spotify-notice-connect" onClick={browse}>
+      <button type="button" className="spotify-notice-connect" onClick={browse}>
         Browse
       </button>
-      <button className="spotify-notice-dismiss" onClick={() => void onDismiss()} aria-label="Dismiss">
+      <button type="button" className="spotify-notice-dismiss" onClick={() => void onDismiss()} aria-label="Dismiss">
         <X size={14} />
       </button>
     </div>

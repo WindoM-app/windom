@@ -36,7 +36,7 @@ function NoClientIdState({ onSaved }: { onSaved: () => void }) {
   return (
     <div>
       <div className="settings-group">
-        <label className="settings-label">Connect through your WindoM account</label>
+        <span className="settings-label">Connect through your WindoM account</span>
         <p className="settings-hint" style={{ marginBottom: '16px', lineHeight: '1.6' }}>
           Keeps the connection on the WindoM server, using your own Spotify Developer app.
         </p>
@@ -144,7 +144,7 @@ function SavedNotConnectedState({
 
   return (
     <div className="settings-group">
-      <label className="settings-label">Spotify</label>
+      <span className="settings-label">Spotify</span>
       <ConnectCard
         name="Spotify"
         icon={<SpotifyLogo size={21} />}
@@ -171,7 +171,7 @@ function ConnectedState({ clientId, onDisconnected }: { clientId: string; onDisc
 
   return (
     <div className="settings-group">
-      <label className="settings-label">Spotify</label>
+      <span className="settings-label">Spotify</span>
       <ConnectCard
         name="Spotify"
         icon={<SpotifyLogo size={21} />}

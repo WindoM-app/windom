@@ -39,7 +39,7 @@ export function HistoryAppSettings() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="settings-group">
-        <label className="settings-label">Browsing History</label>
+        <span className="settings-label">Browsing History</span>
         <p className="settings-hint" style={{ marginBottom: '12px' }}>
           Shows your 10 most-recent unique sites in the sidebar, and suggests pages you visited as you type in search.
           Turning it on asks Chrome for permission to read your browsing history; turning it off gives that permission
@@ -47,7 +47,7 @@ export function HistoryAppSettings() {
         </p>
         <label className="visibility-row" style={{ cursor: 'pointer' }}>
           <span className="visibility-row-label">Show in sidebar and search</span>
-          <label className="toggle-switch">
+          <span className="toggle-switch">
             <input
               type="checkbox"
               checked={on}
@@ -57,7 +57,7 @@ export function HistoryAppSettings() {
             <span className="toggle-track">
               <span className="toggle-knob" />
             </span>
-          </label>
+          </span>
         </label>
         {denied && (
           <p role="alert" className="settings-hint" style={{ marginTop: '8px' }}>

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useId, useRef } from 'react';
 import { Pencil } from 'lucide-react';
 import { useFocus } from '../../hooks/useFocus';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -9,6 +9,7 @@ export function FocusInput() {
   const { settings } = useSettings();
   const { text, completed, setText, toggleCompleted } = useFocus();
   const [editing, setEditing] = useState(false);
+  const inputId = useId();
   const [localValue, setLocalValue] = useState(text);
   const inputRef = useRef<HTMLInputElement>(null);
   const { state: saveState, track } = useSaveStatus();
@@ -50,8 +51,13 @@ export function FocusInput() {
       {showInput ? (
         // No text yet or actively editing: show input
         <>
-          {!text && <label className="focus-label text-shadow-sm">What is your main focus for today?</label>}
+          {!text && (
+            <label htmlFor={inputId} className="focus-label text-shadow-sm">
+              What is your main focus for today?
+            </label>
+          )}
           <input
+            id={inputId}
             ref={inputRef}
             type="text"
             value={localValue}

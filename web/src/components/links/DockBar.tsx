@@ -302,6 +302,7 @@ export function DockBar() {
         <div className="dock-page-indicator">
           {rows.map((_, i) => (
             <button
+              type="button"
               key={i}
               className={`dock-page-dot${i === activeRow ? ' active' : ''}`}
               onClick={() => scrollToRow(i)}

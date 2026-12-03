@@ -65,6 +65,7 @@ function FocusOverlayBody({ phase, remaining, dismissible, stop }: BodyProps) {
       <Clock />
       <div className="focus-remaining text-shadow-sm">{remaining}</div>
       <button
+        type="button"
         // The click already bubbles to the overlay, which stops focus mode. Left
         // explicit so the button still works from the keyboard, and stopped from
         // propagating so one activation does not call stop() twice.

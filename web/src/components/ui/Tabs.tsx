@@ -62,6 +62,7 @@ export function Tabs<T extends string>({
     <>
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label={label}
         aria-orientation="horizontal"
         className={`tabs ${iconOnly ? 'tabs-icon-only' : ''} ${className ?? ''}`}

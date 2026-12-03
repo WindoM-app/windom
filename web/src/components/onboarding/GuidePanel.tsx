@@ -348,6 +348,7 @@ export function GuidePanel(): React.ReactElement {
   return (
     <>
       <button
+        type="button"
         ref={triggerRef}
         className="guide-btn glass-panel"
         onClick={isOpen ? closeAndReturnFocus : open}
@@ -373,19 +374,24 @@ export function GuidePanel(): React.ReactElement {
                 <div className="guide-panel-title">Help &amp; Guide</div>
                 <div className="guide-panel-subtitle">
                   Settings are in the{' '}
-                  <button className="guide-inline-link" onClick={openSettings}>
+                  <button type="button" className="guide-inline-link" onClick={openSettings}>
                     gear icon
                   </button>
                   {', bottom-left.'}
                 </div>
               </div>
-              <button className="guide-panel-close" onClick={closeAndReturnFocus} aria-label="Close guide">
+              <button
+                type="button"
+                className="guide-panel-close"
+                onClick={closeAndReturnFocus}
+                aria-label="Close guide"
+              >
                 <X size={16} />
               </button>
             </div>
 
             {/* Primary CTA - full guide on website */}
-            <button className="guide-full-link" onClick={openFullGuide}>
+            <button type="button" className="guide-full-link" onClick={openFullGuide}>
               <div className="guide-full-link-text">
                 <span className="guide-full-link-title">Full guide with photos</span>
                 <span className="guide-full-link-sub">windom.app/guide - opens in a new tab</span>
