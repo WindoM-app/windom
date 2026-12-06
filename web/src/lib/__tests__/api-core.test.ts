@@ -607,7 +607,7 @@ describe('typed JSON helpers', () => {
       () => json({}),
       () => json(body, 422),
     );
-    await expect(apiGet('/x')).rejects.toThrow(new Error(msg));
+    await expect(apiGet('/x')).rejects.toThrow(msg);
   });
 
   it('throws the status when the error body is not JSON', async () => {
@@ -615,6 +615,6 @@ describe('typed JSON helpers', () => {
       () => json({}),
       () => new Response('oops', { status: 500 }),
     );
-    await expect(apiPost('/x', {})).rejects.toThrow(new Error('Request failed (500)'));
+    await expect(apiPost('/x', {})).rejects.toThrow('Request failed (500)');
   });
 });

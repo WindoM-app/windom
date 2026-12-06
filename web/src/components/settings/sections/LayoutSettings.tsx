@@ -6,6 +6,7 @@ import { WIDGETS, defaultLayout, type WidgetId } from '../../../lib/dashboard-gr
 import { LAYOUT_EVENT } from '../../../lib/settings-events';
 import { HIDDEN_NOTE } from '../../../lib/widget-visibility';
 import { TemplatesGallery } from './TemplatesGallery';
+import { CommunityTemplates } from './CommunityTemplates';
 import { SwitchRow } from '../SwitchRow';
 import { useConfirm } from '../ConfirmDialog';
 
@@ -29,7 +30,14 @@ const ARRANGE_TIPS = [
   'Radius: round or square the corners of the selected widgets.',
 ];
 
-type SectionKey = 'arrange' | 'widgets' | 'templates';
+type SectionKey = 'arrange' | 'widgets' | 'templates' | 'community';
+
+const NAV: { key: SectionKey; label: string }[] = [
+  { key: 'arrange', label: 'Arrange' },
+  { key: 'widgets', label: 'Widgets' },
+  { key: 'templates', label: 'Templates' },
+  { key: 'community', label: 'Community' },
+];
 
 const smooth = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
@@ -45,11 +53,12 @@ export function LayoutSettings() {
   const arrangeRef = useRef<HTMLElement>(null);
   const widgetsRef = useRef<HTMLElement>(null);
   const templatesRef = useRef<HTMLDivElement>(null);
+  const communityRef = useRef<HTMLDivElement>(null);
   const [jumped, setJumped] = useState<SectionKey>('arrange');
 
   const jump = (key: SectionKey) => {
     setJumped(key);
-    const target = { arrange: arrangeRef, widgets: widgetsRef, templates: templatesRef }[key];
+    const target = { arrange: arrangeRef, widgets: widgetsRef, templates: templatesRef, community: communityRef }[key];
     target.current?.scrollIntoView({ behavior: smooth(), block: 'start' });
   };
 
@@ -72,7 +81,7 @@ export function LayoutSettings() {
     <div className="layout-settings">
       {dialog}
       <nav className="layout-subnav" aria-label="Jump to">
-        {(['arrange', 'widgets', 'templates'] as const).map((key) => (
+        {NAV.map(({ key, label }) => (
           <button
             key={key}
             type="button"
@@ -80,7 +89,7 @@ export function LayoutSettings() {
             aria-current={jumped === key ? 'true' : undefined}
             onClick={() => jump(key)}
           >
-            {key === 'arrange' ? 'Arrange' : key === 'widgets' ? 'Widgets' : 'Templates'}
+            {label}
           </button>
         ))}
       </nav>
@@ -140,6 +149,10 @@ export function LayoutSettings() {
 
       <div ref={templatesRef}>
         <TemplatesGallery />
+      </div>
+
+      <div ref={communityRef}>
+        <CommunityTemplates />
       </div>
     </div>
   );

@@ -219,3 +219,13 @@ export function shownInTemplate(settings: TemplateSettings, pinned: readonly Wid
   if (settings.widgets?.showQuotes !== false) shown.add('quote');
   return shown;
 }
+
+/** "Work" taken: "Work 2", "Work 3"... so two cards never share a name. */
+export function uniqueName(wanted: string, taken: readonly string[]): string {
+  const lower = new Set(taken.map((t) => t.toLowerCase()));
+  if (!lower.has(wanted.toLowerCase())) return wanted;
+  for (let n = 2; ; n++) {
+    const candidate = `${wanted.slice(0, 40 - String(n).length - 1)} ${n}`;
+    if (!lower.has(candidate.toLowerCase())) return candidate;
+  }
+}
