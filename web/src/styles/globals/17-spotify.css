@@ -17,12 +17,6 @@
     opacity 1.5s ease;
 }
 
-.spotify-dock--open,
-.spotify-dock:focus-within {
-  width: 376px;
-  border-radius: var(--r-pill);
-}
-
 /* ── Expandable panel (left side, grows when hovered) ─────────── */
 .spotify-dock-expand {
   flex: 1;
@@ -31,11 +25,6 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease;
-}
-.spotify-dock--open .spotify-dock-expand,
-.spotify-dock:focus-within .spotify-dock-expand {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .spotify-dock-expand-inner {

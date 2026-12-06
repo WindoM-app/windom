@@ -29,6 +29,7 @@ import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
 import { withLayer } from '../../lib/grid-engine/layers';
+import { modeRect, withModes, type SizeMode } from '../../lib/grid-engine/modes';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -181,6 +182,8 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   // The tile whose appearance is being edited, and the button it hangs from.
   const [styling, setStyling] = useState<{ id: WidgetId; anchor: HTMLElement } | null>(null);
   const closeStyling = useCallback(() => setStyling(null), []);
+  // The size mode being edited, outlined on the grid.
+  const [preview, setPreview] = useState<SizeMode | null>(null);
   const styled = styling && draft.find((g) => g.i === styling.id);
 
   const setAlign = (id: WidgetId, a: Align) =>
@@ -235,6 +238,10 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     );
   };
 
+  const outline = styled && preview && preview !== 'rest' ? modeRect(styled, preview, cols, rows) : null;
+  const rowHeight = Math.max(1, (height - EDIT_STRIP - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows);
+  const colWidth = (width - 2 * GRID_PADDING - (cols - 1) * GRID_GAP) / cols;
+
   const gridLayout = draft.map((g) => ({ ...g, minW: WIDGETS[g.i].minW, minH: WIDGETS[g.i].minH, moved: flip }));
 
   return (
@@ -275,7 +282,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         gridConfig={{
           cols,
           // The same rows in less height, so the toolbar below covers nothing.
-          rowHeight: Math.max(1, (height - EDIT_STRIP - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows),
+          rowHeight,
           margin: [GRID_GAP, GRID_GAP],
           containerPadding: [GRID_PADDING, GRID_PADDING],
           maxRows: rows,
@@ -316,6 +323,18 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           </div>
         ))}
       </ReactGridLayout>
+      {outline && (
+        <div
+          className="grid-edit-mode-outline"
+          aria-hidden="true"
+          style={{
+            left: GRID_PADDING + outline.x * (colWidth + GRID_GAP),
+            top: GRID_PADDING + outline.y * (rowHeight + GRID_GAP),
+            width: outline.w * colWidth + (outline.w - 1) * GRID_GAP,
+            height: outline.h * rowHeight + (outline.h - 1) * GRID_GAP,
+          }}
+        />
+      )}
       {styling && styled && (
         <AppearanceEditor
           item={styled}
@@ -329,6 +348,8 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
               `${WIDGETS[styling.id].label}: ${patch.z === undefined ? (patch.ov ? 'floats above other widgets' : 'back in the grid') : `layer ${patch.z}`}`,
             )
           }
+          onModes={(m) => commit(withModes(draft, styling.id, m), `${WIDGETS[styling.id].label}: size modes changed`)}
+          onPreview={setPreview}
           onClose={closeStyling}
         />
       )}

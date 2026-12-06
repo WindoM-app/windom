@@ -211,15 +211,6 @@ a.np-title:hover {
   }
 }
 
-/* The top-bar controls open on hover or focus, within their tile. */
-.grid-tile-spotify {
-  container-type: inline-size;
-}
-.grid-tile-spotify .spotify-dock--open,
-.grid-tile-spotify .spotify-dock:focus-within {
-  width: min(376px, 100cqi);
-}
-
 .settings-group > .settings-hint + .segmented-control {
   margin-top: var(--space-2);
 }

@@ -3,6 +3,7 @@ import type { Align, GridItem } from '../dashboard-grid';
 import { aspectOf, sizeClass } from './size';
 import { apProps } from './appearance';
 import { isLayered, liftOf, stackIndex } from './layers';
+import { modeProps } from './modes';
 
 /**
  * Everything a tile says about itself, as props for its element. The one place
@@ -17,19 +18,28 @@ export function tileProps(
   item: GridItem,
   items: readonly GridItem[],
   align: Align,
-  extra: { className?: string; style?: CSSProperties } = {},
+  extra: { className?: string; style?: CSSProperties; grid?: { cols: number; rows: number } } = {},
 ) {
+  const { style: modeStyle, ...modeAttrs } = modeProps(item, extra.grid);
   const lift = liftOf(item, items);
   // A tile that floats over another casts its shadow: the user's, or a medium one.
   const { style: apStyle, ...apAttrs } = apProps(lift ? { ...item.ap, sh: lift } : item.ap, item.i);
   const layer: Record<string, number> = isLayered(item) ? { '--z': stackIndex(item, items) } : {};
   return {
     ...apAttrs,
+    ...modeAttrs,
     ...(lift ? { 'data-lift': lift } : {}),
     className: `grid-tile grid-tile-${item.i}${extra.className ? ` ${extra.className}` : ''}`,
     'data-align': align,
     'data-size': sizeClass(item.w, item.h),
     'data-aspect': aspectOf(item.w, item.h),
-    style: { '--span-w': item.w, '--span-h': item.h, ...layer, ...apStyle, ...extra.style } as CSSProperties,
+    style: {
+      '--span-w': item.w,
+      '--span-h': item.h,
+      ...layer,
+      ...apStyle,
+      ...modeStyle,
+      ...extra.style,
+    } as CSSProperties,
   };
 }

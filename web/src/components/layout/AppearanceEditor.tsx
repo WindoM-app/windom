@@ -16,6 +16,8 @@ import { Z_MAX, Z_MIN, isLayered } from '../../lib/grid-engine/layers';
 import { ColourField } from '../ui/ColourField';
 import { Segmented } from '../ui/Segmented';
 import { Stepper } from '../ui/Stepper';
+import { MODE_WIDGETS, type SizeMode, type SizeModes } from '../../lib/grid-engine/modes';
+import { SizeModesEditor } from './SizeModesEditor';
 
 interface Props {
   item: GridItem;
@@ -25,6 +27,9 @@ interface Props {
   onChange: (ap: ItemAppearance | undefined) => void;
   /** Float the tile over others, and where in the stack (#639). */
   onLayer: (patch: { ov?: boolean; z?: number }) => void;
+  /** Size modes (#647), for the widgets that have them; `onPreview` names the mode being edited. */
+  onModes?: (m: SizeModes | undefined) => void;
+  onPreview?: (mode: SizeMode | null) => void;
   onClose: () => void;
 }
 
@@ -38,7 +43,7 @@ const HAS_COLOUR: ReadonlySet<Surface> = new Set(['t', 'o', 's']);
  * closes it (and only it, not edit mode) and focus goes back to where it
  * came from. Keys never reach the tile, whose arrows would move it.
  */
-export function AppearanceEditor({ item, anchor, onChange, onLayer, onClose }: Props) {
+export function AppearanceEditor({ item, anchor, onChange, onLayer, onModes, onPreview, onClose }: Props) {
   const label = WIDGETS[item.i].label;
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(document.activeElement);
@@ -134,6 +139,9 @@ export function AppearanceEditor({ item, anchor, onChange, onLayer, onClose }: P
             onChange={(z) => onLayer({ z })}
           />
         </div>
+      )}
+      {onModes && onPreview && MODE_WIDGETS.includes(item.i) && (
+        <SizeModesEditor item={item} onChange={onModes} onPreview={onPreview} />
       )}
       <button type="button" className="appearance-reset" disabled={!item.ap} onClick={() => onChange(undefined)}>
         Reset to default

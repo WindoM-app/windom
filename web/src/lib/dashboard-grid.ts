@@ -11,6 +11,7 @@ import { GRID, SCALE, fine } from './grid-engine/spec';
 import { LAYOUT_VERSION } from './grid-engine/migrate';
 import { normaliseAp, type ItemAppearance } from './grid-engine/appearance';
 import { isLayered, layerOf, overlaps } from './grid-engine/layers';
+import { mirrorModes, normaliseModes, type SizeModes } from './grid-engine/modes';
 
 export interface GridItem {
   /** Widget id. */
@@ -112,6 +113,8 @@ interface WidgetSpec {
  * Defaults reproduce the page as it was before the grid. The last row stays
  * free on the left and right: the settings and sidebar buttons sit there.
  */
+const PLAYER_MODES: SizeModes = { h: [8, 0], o: [12, 4], an: 'sw' };
+
 const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   weather: {
     label: 'Weather',
@@ -171,12 +174,13 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   player: {
     label: 'Spotify player',
-    minW: 8,
-    // Spotify's smallest frame is 80px: three rows of this grid are shorter than that.
+    minW: 4,
     minH: 4,
     align: 'start',
-    big: { x: 0, y: 13, w: 8, h: 4 },
-    small: { x: 0, y: 13, w: 8, h: 4 },
+    // Small like the settings button; grows on hover to a compact card, opens to the full player (#647).
+    // Size modes are in this grid's own cells, not the coarse ones.
+    big: { x: 0, y: 14, w: 2, h: 2, m: PLAYER_MODES },
+    small: { x: 0, y: 14, w: 2, h: 2, m: PLAYER_MODES },
   },
   search: {
     label: 'Search',
@@ -236,7 +240,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
 };
 
-const finePlace = (p: Place): Place => ({ x: fine(p.x), y: fine(p.y), w: fine(p.w), h: fine(p.h) });
+const finePlace = (p: Place): Place => ({ ...p, x: fine(p.x), y: fine(p.y), w: fine(p.w), h: fine(p.h) });
 
 /**
  * Each widget's spec in this grid's cells. Places are written in the coarse grid's cells and
@@ -310,9 +314,10 @@ function isItem(value: unknown): value is GridItem {
 const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.has(item.a) ? { a: item.a } : {});
 
 /** What an item says about itself besides its place: alignment, appearance and layer, cleaned. Carried through every sanitise and placement. */
-const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance; ov?: true; z?: number } => {
+const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance; ov?: true; z?: number; m?: SizeModes } => {
   const ap = normaliseAp(item.ap, item.i);
-  return { ...alignOf(item), ...(ap ? { ap } : {}), ...layerOf(item) };
+  const m = normaliseModes(item.m);
+  return { ...alignOf(item), ...(ap ? { ap } : {}), ...layerOf(item), ...(m ? { m } : {}) };
 };
 
 /** `id` with this appearance (cleaned; none puts the widget's own look back). */
@@ -420,7 +425,12 @@ function placeTwo(layout: GridItem[], a: WidgetId, aTo: Place, b: WidgetId, bTo:
 /** Left-to-right coordinates shown right-to-left, and back (the same operation). */
 export function mirror(layout: GridItem[], cols: number): GridItem[] {
   const flip: Record<Align, Align> = { start: 'end', center: 'center', end: 'start' };
-  return layout.map((g) => ({ ...g, x: cols - g.x - g.w, ...(g.a ? { a: flip[g.a] } : {}) }));
+  return layout.map((g) => ({
+    ...g,
+    x: cols - g.x - g.w,
+    ...(g.a ? { a: flip[g.a] } : {}),
+    ...(g.m ? { m: mirrorModes(g.m) } : {}),
+  }));
 }
 
 /** Layouts are stored in the full grid's rows; a shorter window shows them scaled. */
