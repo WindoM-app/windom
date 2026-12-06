@@ -25,57 +25,94 @@ const quickLinkSchema = z.object({
 // Generous on purpose: exceeding a limit rejects the whole settings upload.
 const watchlistSchema = z.array(z.string().max(100)).max(500);
 
+/** The widget ids the dashboard grid knows (web/src/lib/dashboard-grid.ts WIDGET_IDS). */
+const WIDGET_IDS = [
+  'weather',
+  'links',
+  'spotify',
+  'clock',
+  'finance',
+  'focus',
+  'quote',
+  'player',
+  'search',
+  'todo',
+  'calendar',
+  'history',
+  'toptracks',
+  'gmail',
+  'github',
+] as const;
+
+/** Layout versions 1..9: a newer client's version is stored as sent, never a reason to refuse the upload. */
+const layoutVersionSchema = z.number().int().min(1).max(9);
+
+/** The grid is far smaller than this; the bound only stops a place that could never be on any grid. */
+const GRID_LIMIT = 128;
+
 /** One widget's place on the dashboard grid (#591). Bounds are generous: the client clamps. */
-const gridItemSchema = z.object({
-  i: z.string().min(1).max(32),
-  x: z.number().int().min(0).max(128),
-  y: z.number().int().min(0).max(128),
-  w: z.number().int().min(1).max(128),
-  h: z.number().int().min(1).max(128),
-  /** Where the content sits in its cells, across (a) and down (va), and which way it runs (d). */
-  a: z.enum(['start', 'center', 'end']).optional(),
-  va: z.enum(['start', 'center', 'end']).optional(),
-  d: z.enum(['row', 'col']).optional(),
-  /** Locked: cannot be moved, resized or removed. */
-  lk: z.boolean().optional(),
-  /** Group id: tiles with the same one are selected, moved and locked together. */
-  g: z.string().min(1).max(8).optional(),
-  /**
-   * Size modes: how many cells the tile grows by on hover (h) and when open (o), as [wider, taller],
-   * and from which corner or edge (an) it grows.
-   */
-  m: z
-    .strictObject({
-      h: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
-      o: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
-      an: z.enum(['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se']).optional(),
-    })
-    .optional(),
-  /** Stacking order. */
-  z: z.number().int().min(-50).max(50).optional(),
-  /** Whether the item may overlap others. */
-  ov: z.boolean().optional(),
-  /** Appearance. Strict: an unknown key is a client bug, not something to keep. */
-  ap: z
-    .strictObject({
-      s: z.enum(['g', 't', 'o', 'c', 's']).optional(),
-      c: z
-        .string()
-        .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
-        .optional(),
-      sh: z.number().int().min(0).max(3).optional(),
-      e: z
-        .array(z.enum(['b', 'n', 'g', 'i']))
-        .max(4)
-        .optional(),
-      /** Legacy corner step 0-4, read once and replaced by `rr`. */
-      r: z.number().int().min(0).max(4).optional(),
-      /** Corner radius as a percent of the tile's short side; 100 is a pill or circle. */
-      rr: z.number().int().min(0).max(100).optional(),
-    })
-    .optional(),
-});
-const gridLayoutSchema = z.array(gridItemSchema).max(40);
+const gridItemSchema = z
+  .object({
+    i: z.enum(WIDGET_IDS),
+    x: z.number().int().min(0).max(GRID_LIMIT),
+    y: z.number().int().min(0).max(GRID_LIMIT),
+    w: z.number().int().min(1).max(GRID_LIMIT),
+    h: z.number().int().min(1).max(GRID_LIMIT),
+    /** Where the content sits in its cells, across (a) and down (va), and which way it runs (d). */
+    a: z.enum(['start', 'center', 'end']).optional(),
+    va: z.enum(['start', 'center', 'end']).optional(),
+    d: z.enum(['row', 'col']).optional(),
+    /** Locked: cannot be moved, resized or removed. */
+    lk: z.boolean().optional(),
+    /** Group id: tiles with the same one are selected, moved and locked together. */
+    g: z.string().min(1).max(8).optional(),
+    /**
+     * Size modes: how many cells the tile grows by on hover (h) and when open (o), as [wider, taller],
+     * and from which corner or edge (an) it grows.
+     */
+    m: z
+      .strictObject({
+        h: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
+        o: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
+        an: z.enum(['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se']).optional(),
+      })
+      .optional(),
+    /** Stacking order. */
+    z: z.number().int().min(-50).max(50).optional(),
+    /** Whether the item may overlap others. */
+    ov: z.boolean().optional(),
+    /** Appearance. Strict: an unknown key is a client bug, not something to keep. */
+    ap: z
+      .strictObject({
+        s: z.enum(['g', 't', 'o', 'c', 's']).optional(),
+        c: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
+          .optional(),
+        sh: z.number().int().min(0).max(3).optional(),
+        e: z
+          .array(z.enum(['b', 'n', 'g', 'i']))
+          .max(4)
+          .optional(),
+        /** Legacy corner step 0-4, read once and replaced by `rr`. */
+        r: z.number().int().min(0).max(4).optional(),
+        /** Corner radius as a percent of the tile's short side; 100 is a pill or circle. */
+        rr: z.number().int().min(0).max(100).optional(),
+      })
+      .optional(),
+  })
+  .refine((g) => g.x + g.w <= GRID_LIMIT && g.y + g.h <= GRID_LIMIT, { error: 'Place is outside the grid' });
+
+/** A widget id this server does not know is a newer client's: it is dropped, not a reason to refuse the whole upload. */
+const dropUnknownWidgets = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.filter(
+        (g) =>
+          !(typeof g === 'object' && g !== null && typeof (g as { i?: unknown }).i === 'string') ||
+          (WIDGET_IDS as readonly string[]).includes((g as { i: string }).i),
+      )
+    : value;
+const gridLayoutSchema = z.preprocess(dropUnknownWidgets, z.array(gridItemSchema).max(40));
 /** Optional widgets (sidebar sections, search) the user put on the grid. */
 const pinnedSchema = z.array(z.string().min(1).max(32)).max(20);
 
@@ -97,6 +134,8 @@ const clockSchema = z.object({
  * `layout` section under chrome.storage.sync's 8 KB per item.
  */
 const savedTemplateSchema = z.object({
+  /** The grid its places are in; without it the next pull would read a v2 template as v1 and double it. */
+  v: layoutVersionSchema.optional(),
   id: z.string().min(1).max(40),
   name: z.string().trim().min(1).max(40),
   items: gridLayoutSchema,
@@ -202,7 +241,7 @@ export const settingsSectionSchema = z.object({
   /** The dashboard grid: where each widget sits. Whether it shows stays in its own section. */
   layout: z
     .object({
-      v: z.union([z.literal(1), z.literal(2)]),
+      v: layoutVersionSchema,
       items: gridLayoutSchema,
       small: gridLayoutSchema,
       template: z.string().max(40),
@@ -215,7 +254,9 @@ export const settingsSectionSchema = z.object({
   /** The user's own templates: a section of their own, to keep each under chrome.storage.sync's 8 KB per item. */
   templates: z
     .object({
-      saved: z.array(savedTemplateSchema.extend({ pinned: pinnedSchema.optional() })).max(8),
+      saved: z
+        .array(savedTemplateSchema.extend({ pinned: pinnedSchema.optional(), off: pinnedSchema.optional() }))
+        .max(8),
     })
     .partial()
     .optional(),

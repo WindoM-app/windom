@@ -496,8 +496,8 @@ describe('layoutPatch and resetPatch', () => {
   });
 
   it('resets only the shape in use', () => {
-    expect(resetPatch(BIG)).toEqual({ items: defaultLayout.items, pinned: [] });
-    expect(resetPatch(SMALL)).toEqual({ small: [], pinned: [] });
+    expect(resetPatch(BIG)).toEqual({ items: defaultLayout.items, pinned: [], off: [], template: '' });
+    expect(resetPatch(SMALL)).toEqual({ small: [], pinned: [], off: [], template: '' });
   });
 
   it('lists the optional widgets a layout holds', () => {
@@ -529,9 +529,9 @@ describe('default places', () => {
       links: [p(7, 0, 11, 2), p(4, 0, 7, 2)],
       spotify: [p(18, 0, 9, 2), p(11, 0, 5, 2)],
       clock: [p(8, 4, 16, 6), p(2, 2, 12, 4)],
-      finance: [p(1, 4, 7, 9), p(11, 10, 5, 7)],
+      finance: [p(1, 4, 7, 9), p(11, 13, 5, 4)],
       focus: [p(8, 10, 16, 4), p(2, 6, 12, 4)],
-      quote: [p(8, 15, 16, 3), p(0, 10, 11, 3)],
+      quote: [p(8, 15, 16, 3), p(2, 10, 12, 3)],
       // Small at rest like the settings button; it grows from the bottom left (#647).
       player: [
         { ...p(0, 14, 2, 2), m: PLAYER_M },

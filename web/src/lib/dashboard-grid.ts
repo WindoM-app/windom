@@ -44,7 +44,8 @@ export type Align = 'start' | 'center' | 'end';
 const ALIGNS: ReadonlySet<Align> = new Set<Align>(['start', 'center', 'end']);
 
 export interface LayoutSettings {
-  v: 1 | 2;
+  /** The grid its places are in: 1 or 2. A higher one is a newer client's and is never scaled (migrate.ts). */
+  v: number;
   /** The wide layout. */
   items: GridItem[];
   /** The half-width layout for narrow windows; empty until the user edits it. */
@@ -75,14 +76,16 @@ export interface TemplateSettings {
 }
 
 export interface SavedTemplate {
-  /** The grid its places are in (2: the finer grid); absent on templates saved before it. */
-  v?: 2;
+  /** The grid its places are in (2: the finer grid); absent on templates saved before it. Higher is a newer client's. */
+  v?: number;
   id: string;
   name: string;
   /** The wide layout only: narrow windows use their defaults (sync storage holds 8 KB per section). */
   items: GridItem[];
   /** Optional widgets the template puts on the grid. */
   pinned?: OptionalWidgetId[];
+  /** Core widgets the template hides (Spotify controls, finance, the player); absent when none. */
+  off?: WidgetId[];
   settings: TemplateSettings;
 }
 
@@ -162,7 +165,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 5,
     align: 'center',
     big: { x: 1, y: 4, w: 7, h: 9 },
-    small: { x: 11, y: 10, w: 5, h: 7 },
+    small: { x: 11, y: 13, w: 5, h: 4 },
   },
   focus: {
     label: 'Main focus',
@@ -178,7 +181,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
     minH: 4,
     align: 'center',
     big: { x: 8, y: 15, w: 16, h: 3 },
-    small: { x: 0, y: 10, w: 11, h: 3 },
+    small: { x: 2, y: 10, w: 12, h: 3 },
   },
   player: {
     label: 'Spotify player',
@@ -697,9 +700,13 @@ export function layoutPatch(
   };
 }
 
-/** The patch that puts this shape's layout back to the defaults. */
+/**
+ * The patch that puts this shape's layout back to the defaults. `off` and `template` are shared by
+ * both shapes: hidden core widgets come back and the template badge goes. Widget settings stay.
+ */
 export function resetPatch(shape: GridShape): Partial<LayoutSettings> {
-  return shape.small ? { small: [], pinned: [] } : { items: defaultLayout.items, pinned: [] };
+  const base = { pinned: [], off: [], template: '' };
+  return shape.small ? { ...base, small: [] } : { ...base, items: defaultLayout.items };
 }
 
 /** "Clock and greeting: column 9, row 5, 16 by 6" - for screen readers, 1-based. */

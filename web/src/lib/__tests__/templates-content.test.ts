@@ -37,7 +37,7 @@ describe('the built-in templates', () => {
   it.each([
     ['minimal', ['clock']],
     ['productivity', ['clock', 'search', 'todo', 'weather', 'links', 'focus']],
-    ['inspiration', ['clock', 'weather', 'quote']],
+    ['inspiration', ['clock', 'quote']],
     ['dashboard', ['clock', 'todo', 'calendar', 'weather', 'links', 'focus', 'quote']],
     ['night', ['clock', 'focus']],
     ['focus-only', ['clock', 'focus']],
@@ -65,7 +65,7 @@ describe('the built-in templates', () => {
     expect(TEMPLATES.map((t) => [t.id, t.settings.weather, t.settings.widgets])).toEqual([
       ['minimal', { show: false }, { showLinks: false, showFocus: false, showQuotes: false }],
       ['productivity', { show: true }, { showLinks: true, showFocus: true, showQuotes: false }],
-      ['inspiration', { show: true }, { showLinks: false, showFocus: false, showQuotes: true }],
+      ['inspiration', { show: false }, { showLinks: false, showFocus: false, showQuotes: true }],
       ['dashboard', { show: true }, { showLinks: true, showFocus: true, showQuotes: true }],
       ['night', { show: false }, { showLinks: false, showFocus: true, showQuotes: false }],
       ['focus-only', { show: false }, { showLinks: false, showFocus: true, showQuotes: false }],
