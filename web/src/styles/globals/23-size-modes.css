@@ -114,45 +114,6 @@
   border-radius: var(--tile-r, var(--r-card));
   background: rgba(255, 255, 255, 0.06);
 }
-.size-modes-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-.size-modes-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.size-modes-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-secondary);
-}
-.size-modes-anchors {
-  display: grid;
-  grid-template-columns: repeat(3, 20px);
-  gap: 4px;
-  padding: 4px;
-}
-.size-modes-anchor {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--edit-r-control);
-  background: rgba(255, 255, 255, 0.08);
-  cursor: pointer;
-}
-.size-modes-anchor[aria-pressed='true'] {
-  background: white;
-}
-.size-modes-anchor:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
 
 /* ── The player at rest: a small cover and one play button, like the settings icon ── */
 .grid-tile[data-modes] > .size-box[data-mode='rest'] .np-card {
@@ -239,7 +200,7 @@
     0 10px 16px -8px rgba(0, 0, 0, 0.3);
 }
 
-/* Round D: the mode badge on its outline, the cells unit, and a readable "Grows from" picker. */
+/* Round D: the mode badge on its outline. */
 .grid-edit-mode-badge {
   position: absolute;
   top: 6px;
@@ -250,23 +211,4 @@
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
-}
-.size-modes-title {
-  margin: 0;
-}
-.size-modes-unit {
-  margin-inline-start: auto;
-  padding-inline-end: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-.size-modes-anchor-name {
-  display: block;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: capitalize;
-  color: var(--ink-secondary);
-}
-.size-modes-anchor {
-  border-color: rgba(255, 255, 255, 0.6);
 }

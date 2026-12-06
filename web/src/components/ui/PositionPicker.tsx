@@ -46,7 +46,7 @@ export function PositionPicker({ label, value, onChange }: Props) {
               type="button"
               role="radio"
               aria-checked={value.h === h && value.v === v}
-              tabIndex={-1}
+              tabIndex={value.h === h && value.v === v ? 0 : -1}
               data-h={h}
               data-v={v}
               aria-label={positionName(here)}

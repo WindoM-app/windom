@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { WIDGETS, type WidgetId } from '../../lib/dashboard-grid';
 import { HIDDEN_NOTE, type HiddenReason } from '../../lib/widget-visibility';
@@ -24,6 +25,7 @@ function TrayItem({ id, note, onAdd }: { id: WidgetId; note: string; onAdd: (id:
 /** Edit mode's "Add a widget" button and the tray it opens. */
 export function AddWidgetTray({ addable, waiting, onAdd }: Props) {
   const [open, setOpen] = useState(false);
+  const nothing = addable.length === 0 && waiting.length === 0;
   const add = (id: WidgetId) => {
     setOpen(false);
     onAdd(id);
@@ -34,11 +36,14 @@ export function AddWidgetTray({ addable, waiting, onAdd }: Props) {
       <button
         type="button"
         className="grid-edit-btn"
+        data-variant="secondary"
         aria-expanded={open}
         aria-controls="grid-edit-tray"
-        disabled={addable.length === 0 && waiting.length === 0}
-        onClick={() => setOpen((o) => !o)}
+        aria-disabled={nothing}
+        title={nothing ? 'Every widget is already on the grid' : undefined}
+        onClick={() => !nothing && setOpen((o) => !o)}
       >
+        <Plus size={14} aria-hidden="true" />
         Add a widget
       </button>
       {open && (

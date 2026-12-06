@@ -15,6 +15,8 @@ interface SliderProps {
   className?: string;
   /** Called once when a drag or a key press ends, not on every step. */
   onCommit: (value: number) => void;
+  /** Called on every step while it is held (a live preview), and with null when the hold ends. */
+  onPreview?: (value: number | null) => void;
 }
 
 const COMMIT_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
@@ -36,6 +38,7 @@ export function Slider({
   disabledReason,
   className = '',
   onCommit,
+  onPreview,
 }: SliderProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const shown = Math.min(max, Math.max(min, draft ?? value));
@@ -44,6 +47,7 @@ export function Slider({
   const commit = () => {
     if (draft === null) return;
     setDraft(null);
+    onPreview?.(null);
     onCommit(draft);
   };
 
@@ -61,7 +65,9 @@ export function Slider({
       aria-disabled={disabled}
       title={disabled ? disabledReason : undefined}
       onChange={(e) => {
-        if (!disabled) setDraft(Number(e.target.value));
+        if (disabled) return;
+        setDraft(Number(e.target.value));
+        onPreview?.(Number(e.target.value));
       }}
       onPointerUp={commit}
       onKeyUp={(e: KeyboardEvent) => {
