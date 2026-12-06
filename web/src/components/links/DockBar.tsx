@@ -8,13 +8,19 @@ import { LinkMenu, type MenuAction } from './LinkMenu';
 import { DockLinkForm, type DockFormMode } from './DockLinkForm';
 import { useDockPaging } from '../../hooks/useDockPaging';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
-import { DOCK_ITEMS_PER_ROW, describePosition } from '../../lib/quick-links';
+import { DOCK_ITEMS_PER_ROW, MAX_LINKS, describePosition } from '../../lib/quick-links';
 import type { QuickLink } from '../../types/settings';
 import '../ui/feedback.css';
 
-const MAX_ROWS = 3;
-const MAX_LINKS = MAX_ROWS * DOCK_ITEMS_PER_ROW;
 const UNDO_MS = 8000;
+
+type Saved = Awaited<ReturnType<ReturnType<typeof useLinks>['removeLink']>> | undefined;
+
+/** Runs `then` with the save result, at once when the write has already settled. */
+function afterSave(result: Saved | Promise<Saved>, then: (r: Saved) => void) {
+  if (result && typeof (result as Promise<Saved>).then === 'function') void (result as Promise<Saved>).then(then);
+  else then(result as Saved);
+}
 
 type ShowPopover = (options?: { source?: HTMLElement }) => void;
 
@@ -86,12 +92,9 @@ export function DockBar() {
     ? order.map((index) => ({ link: links[index]!, index }))
     : links.map((link, index) => ({ link, index }));
   // Keys follow the link, not its slot, so a drag or a move never remounts an icon.
-  const seen = new Map<string, number>();
-  const keys = links.map((l) => {
-    const n = seen.get(l.url) ?? 0;
-    seen.set(l.url, n + 1);
-    return `${l.url}#${n}`;
-  });
+  // The id is stable while the URL is edited, so the icon does not remount.
+  const keys = links.map((l, i) => l.id ?? `i${i}`);
+  const siteIcons = settings.widgets.siteIcons === true;
   const rows: (typeof shown)[] = [];
   for (let i = 0; i < shown.length; i += DOCK_ITEMS_PER_ROW) rows.push(shown.slice(i, i + DOCK_ITEMS_PER_ROW));
 
@@ -146,15 +149,17 @@ export function DockBar() {
 
   const openForm = (which: 'add' | number) => setForm(which);
 
-  const saveLink = (link: Pick<QuickLink, 'name' | 'url' | 'icon'>) => {
+  /** Saves from the form; a returned message keeps the form open and shows it. */
+  const saveLink = async (link: Pick<QuickLink, 'name' | 'url' | 'icon'>): Promise<string | undefined> => {
+    const result =
+      typeof form === 'number' ? await updateLink(form, { ...links[form]!, ...link }) : await addLink(link);
+    if (result && !result.ok) return result.message;
     if (typeof form === 'number') {
-      updateLink(form, { ...links[form]!, ...link });
       setMessage(`${link.name} saved`);
       setFocusSlot(form);
-    } else {
-      addLink(link);
     }
     closeForm();
+    return undefined;
   };
 
   const onFormClose = useCallback(
@@ -219,19 +224,30 @@ export function DockBar() {
       setFocusSlot(index);
       setMessage('Rearranging links. Use the arrow keys to move a link; Escape or Done to finish.');
     } else if (id === 'delete') {
-      removeLink(index);
-      setRemoved({ link, index });
-      setMessage(`${link.name} deleted. Undo is available for a few seconds.`);
-      setTimeout(() => undoRef.current?.focus(), 0);
+      afterSave(removeLink(index), (result) => {
+        if (result && !result.ok) {
+          setMessage(result.message);
+          return;
+        }
+        setRemoved({ link, index });
+        setMessage(`${link.name} deleted. Undo is available for a few seconds.`);
+        setTimeout(() => undoRef.current?.focus(), 0);
+      });
     }
   };
 
   const undoDelete = () => {
     if (!removed) return;
-    insertLink(removed.index, removed.link);
-    setMessage(`${removed.link.name} restored`);
-    setFocusSlot(removed.index);
-    setRemoved(null);
+    const { index, link } = removed;
+    afterSave(insertLink(index, link), (result) => {
+      if (result && !result.ok) {
+        setMessage(result.message);
+        return;
+      }
+      setMessage(`${link.name} restored`);
+      setFocusSlot(index);
+      setRemoved(null);
+    });
   };
 
   const onIconKey = (index: number) => (event: React.KeyboardEvent) => {
@@ -287,6 +303,7 @@ export function DockBar() {
                     <DockItem
                       link={link}
                       menuOpen={menu?.index === index}
+                      siteIcons={siteIcons}
                       position={editing ? `position ${slot + 1} of ${total}` : undefined}
                       onMenu={(trigger, keyboard) => openMenu(index, trigger, keyboard)}
                     />
@@ -337,7 +354,7 @@ export function DockBar() {
 
       {removed && (
         <p className="dock-undo glass-panel">
-          {removed.link.name} deleted.{' '}
+          <bdi>{removed.link.name}</bdi> deleted.{' '}
           <button ref={undoRef} type="button" className="dock-undo-btn" onClick={undoDelete}>
             Undo
           </button>
@@ -362,7 +379,7 @@ export function DockBar() {
 
       {ghost && links[ghost.index] && (
         <div className="dock-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">
-          <DockIcon link={links[ghost.index]!} />
+          <DockIcon link={links[ghost.index]!} siteIcons={siteIcons} />
         </div>
       )}
 

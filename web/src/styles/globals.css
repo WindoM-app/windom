@@ -31,3 +31,4 @@
 @import './globals/23-size-modes.css'; /* size modes: rest, hover, open (#647) */
 @import './globals/24-fit.css'; /* compact forms: content fits its tile (#658) */
 @import './globals/25-layout-hints.css'; /* the unfit-widgets chip and the edit coach-mark (#662) */
+@import './globals/26-editor-controls.css'; /* the layout editor's controls: tracks, chips, disclosures, the bar, the tile pill (#670) */

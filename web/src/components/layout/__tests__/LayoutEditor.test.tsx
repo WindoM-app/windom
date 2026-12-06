@@ -14,7 +14,10 @@ import type { HiddenReason } from '../../../lib/widget-visibility';
 vi.mock('../widget-content', () => ({
   WIDGET_CONTENT: new Proxy({}, { get: () => () => null }),
 }));
-vi.mock('../../../hooks/useLiquidGlass', () => ({ remeasureGlass: vi.fn() }));
+vi.mock('../../../hooks/useLiquidGlass', () => ({
+  remeasureGlass: vi.fn(),
+  useLiquidGlass: () => ({ current: null }),
+}));
 
 const { LayoutEditor } = await import('../LayoutEditor');
 
@@ -90,6 +93,10 @@ describe('LayoutEditor', () => {
     expect(screen.getByLabelText(/^Quote:/).getAttribute('aria-label')).toContain(
       `column ${quotePlace.x + 1}, row ${quotePlace.y + 1}`,
     );
+    // Nothing differs from the defaults now, so there is nothing to reset - and it says so.
+    expect(screen.getByRole('button', { name: 'Reset' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: 'Reset' }).getAttribute('aria-disabled')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -151,7 +158,8 @@ describe('LayoutEditor', () => {
     const { onSave } = setup();
     const tile = screen.getByLabelText(/^Weather:/);
     expect(tile.dataset.align).toBe('start');
-    fireEvent.click(screen.getAllByRole('radio', { name: 'Content centred' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Weather content position' })[0]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Content centred' }));
     expect(screen.getByLabelText(/^Weather:/).dataset.align).toBe('center');
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'weather', a: 'center' }));
@@ -159,7 +167,8 @@ describe('LayoutEditor', () => {
 
   it('sets the vertical spot and the direction, and stores only what differs from the default', () => {
     const { onSave } = setup();
-    fireEvent.click(screen.getAllByRole('radio', { name: 'Content bottom, end' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Weather content position' })[0]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Content bottom, end' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Weather content in a row' })[0]);
     const tile = screen.getByLabelText(/^Weather:/);
     expect(tile.dataset.valign).toBe('end');
@@ -187,12 +196,13 @@ describe('LayoutEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quote appearance' }));
     const dialog = screen.getByRole('dialog', { name: /Quote.*appearance/ });
     fireEvent.click(screen.getByRole('radio', { name: 'Outline' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More shadow' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'S' }));
     const tile = screen.getByLabelText(/^Quote:/);
     expect(tile.dataset.surface).toBe('o');
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'quote', ap: { s: 'o', sh: 1 } }));
     fireEvent.keyDown(dialog, { key: 'Escape' });
+    act(() => vi.advanceTimersByTime(300));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -209,7 +219,8 @@ describe('LayoutEditor', () => {
   it('floats a tile above the others from the appearance dialog, keeps it over a tile, and undoes it', () => {
     const { onSave } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Weather appearance' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Float above other widgets' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Layer/ }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Float above' }));
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
     expect(said()).toBe('Weather: layer 1');
     act(() => vi.advanceTimersByTime(1000));
@@ -220,15 +231,16 @@ describe('LayoutEditor', () => {
     for (let n = 0; n <= free; n++) fireEvent.keyDown(weather, { key: 'ArrowRight' });
     expect(said()).not.toMatch(/cannot/);
     expect(weather.style.getPropertyValue('--z')).not.toBe('');
-    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
-    while (!undo.disabled) fireEvent.click(undo);
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    while (undo.getAttribute('aria-disabled') !== 'true') fireEvent.click(undo);
     expect(weather.style.getPropertyValue('--z')).toBe('');
   });
 
   it('a floating tile over another is lifted in the editor as on the page', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Weather appearance' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Float above other widgets' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Layer/ }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Float above' }));
     const weather = screen.getByLabelText(/^Weather:/);
     expect(weather.dataset.lift).toBeUndefined();
     const free = WIDGETS.links.big.x - (WIDGETS.weather.big.x + WIDGETS.weather.big.w);

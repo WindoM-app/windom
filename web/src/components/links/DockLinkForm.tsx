@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { isValidUrl } from '../../utils/url';
+import { LINK_NAME_MAX, LINK_URL_MAX } from '../../utils/url';
+import { resolveLink } from '../../lib/quick-links';
 import type { QuickLink } from '../../types/settings';
 
 /** What the dock's form is doing: adding, editing the link at an index, or closed. */
@@ -10,14 +11,12 @@ interface Props {
   mode: DockFormMode;
   /** The link being edited (its fields prefill the form). */
   initial?: QuickLink;
-  onSubmit: (link: Pick<QuickLink, 'name' | 'url' | 'icon'>) => void;
+  /** May return (or resolve to) a message when the link could not be saved; the form then stays open and shows it. */
+  onSubmit: (
+    link: Pick<QuickLink, 'name' | 'url' | 'icon'>,
+  ) => void | string | undefined | Promise<void | string | undefined>;
   /** `escape`: closed from the keyboard, so the caller puts focus back where it came from. */
   onClose: (how: 'escape' | 'other') => void;
-}
-
-/** A typed address becomes a URL: a bare `example.com` gets https://, a scheme is kept. */
-function toDestination(typed: string): string {
-  return /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`;
 }
 
 /**
@@ -43,6 +42,12 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
   const urlId = useId();
   const urlErrorId = useId();
   const open = mode !== null;
+  // Typed-but-unsaved input survives an outside click (a stray click must not throw it away).
+  const dirtyRef = useRef(false);
+  const dirty = name !== (initial?.name ?? '') || url !== (initial?.url ?? '');
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
   const editing = typeof mode === 'number';
 
   // Focus the first field once the panel has started to open.
@@ -56,7 +61,7 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
-      if (formRef.current && !formRef.current.contains(e.target as Node)) onClose('other');
+      if (formRef.current && !formRef.current.contains(e.target as Node) && !dirtyRef.current) onClose('other');
     }
     const timer = setTimeout(() => document.addEventListener('click', handleClick));
     return () => {
@@ -65,20 +70,16 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
     };
   }, [open, onClose]);
 
-  const handleSubmit = (e: React.SubmitEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
-    const typed = url.trim();
-    if (!typed) return;
-    const destination = toDestination(typed);
-    if (!isValidUrl(destination)) {
-      setUrlError('Enter a valid HTTP or HTTPS URL.');
+    if (!url.trim()) return;
+    const resolved = resolveLink(name, url);
+    if (!resolved.ok) {
+      setUrlError(resolved.error);
       return;
     }
-    onSubmit({
-      name: name.trim() || new URL(destination).hostname.replace(/^www\./, ''),
-      url: destination,
-      icon: '',
-    });
+    const problem = await onSubmit(resolved.link);
+    if (problem) setUrlError(problem);
   };
 
   return (
@@ -113,6 +114,8 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
         className="dock-form-input glass-input"
         type="text"
         placeholder="Name"
+        maxLength={LINK_NAME_MAX}
+        dir="auto"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
@@ -127,6 +130,8 @@ export function DockLinkForm({ mode, initial, onSubmit, onClose }: Props) {
         spellCheck={false}
         autoCapitalize="off"
         placeholder="https://..."
+        maxLength={LINK_URL_MAX}
+        dir="ltr"
         aria-invalid={!!urlError}
         aria-describedby={urlError ? urlErrorId : undefined}
         value={url}

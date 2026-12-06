@@ -1,4 +1,5 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useThumb } from './useThumb';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -16,6 +17,8 @@ interface TabsProps<T extends string> {
   children: (id: T) => ReactNode;
   /** Hide the text labels (they stay the tabs' accessible names). */
   iconOnly?: boolean;
+  /** A recessed track with one sliding thumb under the selected tab, in place of a pill per tab. */
+  track?: boolean;
   className?: string;
   panelClassName?: string;
 }
@@ -32,11 +35,13 @@ export function Tabs<T extends string>({
   label,
   children,
   iconOnly = false,
+  track = false,
   className,
   panelClassName,
 }: TabsProps<T>) {
   const base = useId();
   const refs = useRef(new Map<T, HTMLButtonElement>());
+  const list = useThumb<HTMLDivElement>(selected);
   const tabId = (id: T) => `${base}-tab-${id}`;
   const panelId = (id: T) => `${base}-panel-${id}`;
 
@@ -61,13 +66,15 @@ export function Tabs<T extends string>({
   return (
     <>
       <div
+        ref={list}
         role="tablist"
         tabIndex={-1}
         aria-label={label}
         aria-orientation="horizontal"
-        className={`tabs ${iconOnly ? 'tabs-icon-only' : ''} ${className ?? ''}`}
+        className={`tabs ${iconOnly ? 'tabs-icon-only' : ''} ${track ? 'tabs-track' : ''} ${className ?? ''}`}
         onKeyDown={onKeyDown}
       >
+        {track && <span className="seg-thumb" aria-hidden="true" />}
         {tabs.map((tab) => {
           const isSelected = tab.id === selected;
           return (
@@ -82,6 +89,7 @@ export function Tabs<T extends string>({
               id={tabId(tab.id)}
               className="tab"
               aria-selected={isSelected}
+              data-on={isSelected}
               // Only the selected panel exists, so only its tab can point at one.
               aria-controls={isSelected ? panelId(tab.id) : undefined}
               tabIndex={isSelected ? 0 : -1}

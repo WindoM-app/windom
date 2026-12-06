@@ -367,8 +367,24 @@
   border-radius: var(--r-inner);
 }
 
-.dock-fallback-hidden {
-  display: none;
+/* The default icon: first letter on a colour taken from the site (nothing is fetched). */
+.link-avatar {
+  --avatar-size: 28px;
+  display: grid;
+  place-items: center;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: var(--r-inner);
+  background: hsl(var(--avatar-h) 42% 30%);
+  border: 1px solid hsl(var(--avatar-h) 45% 52% / 0.7);
+  color: #fff;
+  font-weight: 600;
+  font-size: calc(var(--avatar-size) * 0.5);
+  line-height: 1;
+  user-select: none;
+}
+.link-favicon-cell .link-avatar {
+  --avatar-size: 32px;
 }
 
 /* The add / edit form: a panel under the dock. */

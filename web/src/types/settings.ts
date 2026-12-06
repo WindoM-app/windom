@@ -4,6 +4,8 @@ import { defaultLayout } from '../lib/dashboard-grid';
 // ─── Shared sub-types ────────────────────────────────────────────────────────
 
 export interface QuickLink {
+  /** Stable identity (React key); older saved links get one when first read. */
+  id?: string;
   name: string;
   url: string;
   icon: string;
@@ -52,6 +54,8 @@ interface WidgetsSettings {
   showQuotes: boolean;
   quoteSource: 'local' | 'api';
   quickLinks: QuickLink[];
+  /** Fetch site icons from Google (sends each link's hostname there). Off unless the user turns it on. */
+  siteIcons?: boolean;
 }
 
 /** Device-only - stored under a separate key, never sent to the backend. */
@@ -195,6 +199,7 @@ export const defaultSettings: Settings = {
     showFocus: true,
     showQuotes: true,
     quoteSource: 'local',
+    siteIcons: false,
     quickLinks: [
       { name: 'Gmail', url: 'https://gmail.com', icon: '' },
       { name: 'YouTube', url: 'https://youtube.com', icon: '' },

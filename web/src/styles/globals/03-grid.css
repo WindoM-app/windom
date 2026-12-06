@@ -252,37 +252,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   line-height: 1.45;
 }
 
-.grid-edit-btn {
-  min-height: 32px;
-  white-space: nowrap;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--edit-r-control);
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-.grid-edit-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.16);
-}
-.grid-edit-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.grid-edit-btn:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-.grid-edit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.grid-edit-btn[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.22);
-}
 /* Selection (#648): an outline on every selected tile, a badge for a locked or grouped one. */
 .grid-edit-tile[data-selected='true'] > .grid-edit-frame {
   border-style: solid;
@@ -307,13 +276,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
   pointer-events: none;
-}
-.grid-edit-done {
-  background: rgba(255, 255, 255, 0.9);
-  color: #111;
-}
-.grid-edit-done:hover:not(:disabled) {
-  background: #fff;
 }
 .grid-edit-add {
   position: relative;
@@ -368,120 +330,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   opacity: 0.6;
   white-space: nowrap;
 }
-/* Where the content sits in the tile: start, centre, end. */
-.grid-edit-align {
-  position: absolute;
-  top: 4px;
-  right: 36px;
-  z-index: var(--z-raised);
-  display: flex;
-  gap: 1px;
-  padding: 2px;
-  border-radius: var(--edit-r-control);
-  background: rgba(0, 0, 0, 0.55);
-}
-.grid-edit-align {
-  align-items: center;
-  gap: 4px;
-  padding: 3px 4px;
-  border-radius: var(--edit-r-control);
-}
-.position-picker {
-  display: grid;
-  grid-template-columns: repeat(3, 12px);
-  grid-auto-rows: 9px;
-  gap: 1px;
-}
-.position-picker button,
-.grid-edit-direction {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.position-picker button::after {
-  content: '';
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.45;
-}
-.position-picker button:hover::after {
-  opacity: 1;
-}
-.position-picker button[aria-checked='true']::after {
-  width: 7px;
-  height: 7px;
-  opacity: 1;
-}
-.grid-edit-direction {
-  width: 22px;
-  height: 20px;
-  border-radius: var(--edit-r-control);
-  opacity: 0.65;
-}
-.grid-edit-direction:hover {
-  opacity: 1;
-}
-.grid-edit-direction[aria-pressed='true'] {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.18);
-}
-/* Appearance: its own button, left of the alignment control. */
-.grid-edit-appearance {
-  position: absolute;
-  top: 4px;
-  right: 112px;
-  z-index: var(--z-raised);
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--edit-r-control);
-  background: rgba(0, 0, 0, 0.55);
-  color: inherit;
-  cursor: pointer;
-}
-.grid-edit-appearance:hover {
-  background: rgba(0, 0, 0, 0.8);
-}
-/* The clock has no remove button: its controls take that corner. */
-.grid-tile-clock .grid-edit-align {
-  right: 6px;
-}
-.grid-tile-clock .grid-edit-appearance {
-  right: 82px;
-}
-/* Too small a tile for the control next to its label: show it on hover/focus only. */
-.grid-edit-tile:not(:hover, :focus-within) :is(.grid-edit-align, .grid-edit-appearance) {
-  opacity: 0;
-}
-.grid-edit-remove {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  z-index: var(--z-raised);
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: var(--edit-r-control);
-  background: rgba(0, 0, 0, 0.55);
-  color: inherit;
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-}
-.grid-edit-remove:hover {
-  background: rgba(0, 0, 0, 0.8);
-}
-
 /* Sidebar sections and the search box on the grid (#599). */
 .grid-tile:has(.grid-card),
 .grid-tile:has(.grid-search) {
@@ -776,25 +624,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-edit-tile[data-group] > .grid-edit-frame {
   border-width: 1px;
   border-color: rgba(140, 195, 255, 0.55);
-}
-.grid-edit-sep {
-  align-self: stretch;
-  width: 1px;
-  margin: 4px 2px;
-  background: rgba(255, 255, 255, 0.25);
-}
-.grid-edit-btn {
-  justify-content: center;
-}
-.grid-edit-lock {
-  min-width: 92px;
-}
-.grid-edit-group,
-.grid-edit-ungroup {
-  min-width: 100px;
-}
-.grid-edit-done {
-  min-width: 72px;
 }
 .grid-edit-reset {
   position: relative;

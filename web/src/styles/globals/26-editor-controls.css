@@ -1,0 +1,1004 @@
+/* ============================================================
+   Editor controls (#670)
+   The layout editor's own controls: the appearance popover, its tracks,
+   chips and disclosures, the bottom bar, and each tile's pill of buttons.
+   Three kinds of control, never confused:
+     choice  - a recessed track with ONE sliding thumb (Segmented, Tabs track)
+     toggle  - a chip that fills and shows a check (SwitchChip, role=switch)
+     action  - a flat button (.grid-edit-btn, .ec-pair-btn, .tile-btn)
+   Tokens (--ec-*) are in 01-tokens.css. Only transform, opacity,
+   scale/translate/rotate and grid-template-rows are animated; every
+   transition has a branch under prefers-reduced-motion (one block, last).
+   ============================================================ */
+
+/* ── Text roles ──────────────────────────────────────────────────────────── */
+.ec-label {
+  display: block;
+  padding: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.ec-value {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+  text-align: end;
+}
+.ec-hint,
+.ec-caption {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-secondary);
+}
+.ec-caption {
+  text-transform: capitalize;
+}
+.ec-unit {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.ec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ── Choice: one recessed track, one sliding thumb ───────────────────────── */
+.segmented {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.segmented > legend {
+  margin-bottom: var(--space-2);
+}
+.seg-track,
+.tabs-track {
+  --seg-pad: 2px;
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: var(--ec-h);
+  padding: var(--seg-pad);
+  box-sizing: border-box;
+  border-radius: var(--ec-r-track);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  text-shadow: none;
+}
+.seg-track[data-stacked] {
+  height: 48px;
+}
+.seg-track[data-icon-only] {
+  grid-auto-columns: var(--ec-h);
+}
+.seg-thumb {
+  position: absolute;
+  top: var(--seg-pad);
+  bottom: var(--seg-pad);
+  left: 0;
+  width: var(--thumb-w, 0);
+  border-radius: var(--ec-r-thumb);
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transform: translateX(var(--thumb-x, 0));
+  transition:
+    transform var(--ec-short) var(--ec-ease),
+    width var(--ec-short) var(--ec-ease),
+    opacity var(--ec-short) var(--ec-ease);
+  pointer-events: none;
+}
+:is(.seg-track, .tabs-track)[data-thumb='none'] > .seg-thumb {
+  opacity: 0;
+}
+.seg-option,
+.tabs-track .tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--ec-r-thumb);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--ec-micro) var(--ec-ease),
+    background-color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.seg-track[data-stacked] .seg-option {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.seg-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seg-option:hover:not([data-on='true']),
+.tabs-track .tab:hover:not([aria-selected='true']) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.seg-option:active,
+.tabs-track .tab:active {
+  scale: 0.97;
+}
+.seg-option[data-on='true'],
+.tabs-track .tab[aria-selected='true'] {
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.seg-option:has(input:focus-visible),
+.tabs-track .tab:focus-visible,
+.size-modes-panel:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.tabs-track {
+  gap: 0;
+  overflow: visible;
+}
+.tabs-track .tab {
+  height: auto;
+  padding: 0;
+}
+.size-modes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  border-radius: var(--ec-r-control);
+}
+
+/* ── Toggle: a chip that fills and shows a check ─────────────────────────── */
+.switch-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--ec-h);
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--ec-r-control);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: none;
+  cursor: pointer;
+  transition:
+    color var(--ec-micro) var(--ec-ease),
+    background-color var(--ec-micro) var(--ec-ease),
+    border-color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.switch-chip:hover:not([aria-checked='true']) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.switch-chip:active {
+  scale: 0.97;
+}
+.switch-chip[aria-checked='true'] {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+  font-weight: 600;
+}
+.switch-chip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.switch-chip.ae-wide {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 var(--space-3);
+}
+
+/* ── Action: flat buttons in the popover ─────────────────────────────────── */
+.ec-pair {
+  display: flex;
+  gap: var(--space-1);
+}
+.ec-pair-btn,
+.ae-reset,
+.ae-close,
+.stepper button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: none;
+  cursor: pointer;
+  transition:
+    background-color var(--ec-micro) var(--ec-ease),
+    color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.ec-pair-btn {
+  height: var(--ec-h);
+  padding: 0 var(--space-3);
+}
+.ec-pair-btn:hover,
+.stepper button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.ec-pair-btn:active,
+.stepper button:active:not(:disabled),
+.ae-close:active,
+.ae-reset:active {
+  scale: 0.97;
+}
+.ec-pair-btn[aria-disabled='true'],
+.ae-reset[aria-disabled='true'],
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  scale: none;
+}
+.ec-pair-btn[aria-disabled='true']:hover,
+.ae-reset[aria-disabled='true']:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stepper button {
+  width: var(--ec-h);
+  height: var(--ec-h);
+  padding: 0;
+}
+.stepper output {
+  min-width: 3ch;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ec-pair-btn, .ae-reset, .ae-close, .stepper button, .disclosure-head, .size-modes-anchor):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ── Fields ──────────────────────────────────────────────────────────────── */
+.colour-field {
+  display: flex;
+  gap: var(--space-2);
+}
+.colour-field input[type='color'] {
+  flex: none;
+  width: var(--ec-h);
+  height: var(--ec-h);
+  padding: 3px;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.colour-field-hex {
+  flex: 1;
+  min-width: 0;
+  height: var(--ec-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+.colour-field-hex[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px #ff8a80;
+}
+.colour-field input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.radius-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.radius-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.radius-row .segmented {
+  flex: none;
+}
+.radius-row .ec-value {
+  flex: none;
+  min-width: 4ch;
+}
+.appearance-editor .slider {
+  height: 20px;
+}
+.appearance-editor .slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  transition: scale var(--ec-micro) var(--ec-ease);
+}
+.appearance-editor .slider:hover::-webkit-slider-thumb {
+  scale: 1.12;
+}
+.appearance-editor .slider:active::-webkit-slider-thumb {
+  scale: 0.9;
+}
+
+/* ── Disclosure: closed until wanted ─────────────────────────────────────── */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--ec-short) var(--ec-ease),
+    opacity var(--ec-short) var(--ec-ease);
+}
+.collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.collapse-inner {
+  display: flow-root;
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+/* Spacing lives on the children, inside the clip, so a closed collapse is exactly 0 high. */
+.collapse-inner > :first-child {
+  margin-top: var(--space-1);
+}
+.collapse-inner > * + * {
+  margin-top: var(--space-3);
+}
+.ae-colour .collapse-inner > :first-child,
+.collapse .collapse .collapse-inner > :first-child {
+  margin-top: var(--space-3);
+}
+.collapse-inner > .collapse {
+  margin-top: 0;
+}
+.disclosure {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.disclosure-title {
+  margin: 0;
+  font: inherit;
+}
+.disclosure-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: calc(100% + var(--space-4));
+  min-height: 44px;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+  text-shadow: none;
+  cursor: pointer;
+  transition: background-color var(--ec-micro) var(--ec-ease);
+}
+.disclosure-head:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.disclosure-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.disclosure-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: end;
+  color: var(--ink-secondary);
+}
+.disclosure-chevron {
+  flex: none;
+  margin-inline-start: auto;
+  transition: rotate var(--ec-short) var(--ec-ease);
+}
+.disclosure-summary + .disclosure-chevron {
+  margin-inline-start: 0;
+}
+.disclosure[data-open='true'] .disclosure-chevron {
+  rotate: 180deg;
+}
+.disclosure .collapse-inner > :last-child {
+  margin-bottom: var(--space-3);
+}
+
+/* ── The grows-from picker: a 3 x 3 with 32px hit areas ──────────────────── */
+.anchor-row {
+  align-items: flex-start;
+}
+.anchor-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+.size-modes-anchors {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  grid-auto-rows: 32px;
+  padding: var(--seg-pad, 2px);
+  border-radius: var(--ec-r-track);
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  direction: ltr;
+}
+.size-modes-anchor {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ec-r-thumb);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.size-modes-anchor::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+}
+.size-modes-anchor:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.size-modes-anchor:active {
+  scale: 0.94;
+}
+.size-modes-anchor[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.size-modes-anchor[aria-pressed='true']::after {
+  width: 10px;
+  height: 10px;
+  background: #fff;
+}
+
+/* ── The popover: Liquid Glass shell, a scrim for legibility, flat controls ─ */
+.appearance-editor.glass-panel {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: calc(var(--z-modal) + 1);
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  box-sizing: border-box;
+  border-radius: var(--ec-r-popover);
+  border: 1px solid color-mix(in oklab, white 10%, transparent);
+  background-color: color-mix(in oklab, #14161a 84%, transparent);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  color: var(--ink-primary);
+  font-size: 13px;
+  text-shadow: none;
+  transform-origin: center;
+  animation: ae-in var(--ec-in) var(--ec-ease-in) both;
+}
+.appearance-editor[data-placed] {
+  transition: translate var(--ec-short) var(--ec-ease);
+}
+.appearance-editor[data-side='right'] {
+  transform-origin: left var(--caret-y);
+}
+.appearance-editor[data-side='left'] {
+  transform-origin: right var(--caret-y);
+}
+.appearance-editor[data-leaving] {
+  animation: ae-out var(--ec-out) var(--ec-ease) both;
+  pointer-events: none;
+}
+@keyframes ae-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes ae-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes ae-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ae-caret {
+  position: absolute;
+  top: calc(var(--caret-y) - 6px);
+  width: 12px;
+  height: 12px;
+  background: color-mix(in oklab, #14161a 84%, transparent);
+  border: 1px solid color-mix(in oklab, white 10%, transparent);
+  rotate: 45deg;
+  pointer-events: none;
+}
+.appearance-editor[data-side='right'] .ae-caret {
+  left: -7px;
+  border-right: 0;
+  border-top: 0;
+}
+.appearance-editor[data-side='left'] .ae-caret {
+  right: -7px;
+  border-left: 0;
+  border-bottom: 0;
+}
+.ae-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ae-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ae-reset {
+  height: 28px;
+  padding: 0 var(--space-2);
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.ae-reset:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.ae-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8fc2ff;
+}
+.ae-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+}
+.ae-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.ae-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ae-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ae-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.ae-section + .ae-section {
+  padding-top: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ae-section + .disclosure {
+  margin-top: calc(var(--space-2) * -1);
+}
+.ae-section + .ae-section + .disclosure {
+  margin-top: 0;
+}
+.ae-chips {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+/* ── The bottom bar: Arrange, History, Exit ──────────────────────────────── */
+.grid-edit-group-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.grid-edit-sep {
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: rgba(255, 255, 255, 0.2);
+}
+.grid-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ec-h);
+  padding: 0 var(--space-3);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ec-micro) var(--ec-ease),
+    color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.grid-edit-btn[data-variant='ghost'] {
+  background: transparent;
+}
+.grid-edit-btn:hover:not([aria-disabled='true']) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.grid-edit-btn:active:not([aria-disabled='true']) {
+  scale: 0.97;
+}
+.grid-edit-btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.22);
+}
+.grid-edit-btn[data-variant='primary'] {
+  min-width: 72px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+  font-weight: 600;
+}
+.grid-edit-btn[data-variant='primary']:hover {
+  background: #fff;
+}
+.grid-edit-btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+.grid-edit-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.grid-edit-lock {
+  min-width: 92px;
+}
+.grid-edit-group,
+.grid-edit-ungroup {
+  min-width: 100px;
+}
+
+/* ── Each tile's pill: position, direction, appearance, remove ───────────── */
+.tile-toolbar {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  z-index: var(--z-raised);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: calc(var(--ec-r-control) + 2px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(20, 22, 26, 0.8);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ec-micro) var(--ec-ease);
+  cursor: default;
+}
+.grid-edit-tile:is(:hover, :focus-within, [data-selected='true']) .tile-toolbar,
+.tile-toolbar[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.tile-btn {
+  display: grid;
+  place-items: center;
+  width: var(--ec-h-mini);
+  height: var(--ec-h-mini);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition:
+    background-color var(--ec-micro) var(--ec-ease),
+    color var(--ec-micro) var(--ec-ease),
+    scale var(--ec-micro) var(--ec-ease);
+}
+.tile-btn:hover,
+.tile-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.tile-btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.tile-btn[data-danger]:hover {
+  background: rgba(248, 113, 113, 0.3);
+}
+.tile-btn:active {
+  scale: 0.94;
+}
+.tile-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+.tile-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  padding: var(--space-1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--ec-r-popover);
+  background: rgba(20, 22, 26, 0.92);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  transform-origin: top right;
+  animation: ae-in var(--ec-micro) var(--ec-ease-in) both;
+}
+.position-picker {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ec-h-mini));
+  grid-auto-rows: var(--ec-h-mini);
+}
+.position-picker button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ec-r-control);
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color var(--ec-micro) var(--ec-ease);
+}
+.position-picker button::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+  transition: scale var(--ec-micro) var(--ec-ease);
+}
+.position-picker button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.position-picker button:hover::after {
+  opacity: 1;
+}
+.position-picker button[aria-checked='true'] {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.position-picker button[aria-checked='true']::after {
+  scale: 1.6;
+  opacity: 1;
+}
+.position-picker button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* ── Fingers: 44px targets on a coarse pointer, the pill always shown ────── */
+@media (pointer: coarse) {
+  .seg-track,
+  .tabs-track,
+  .switch-chip,
+  .ec-pair-btn,
+  .grid-edit-btn,
+  .stepper button,
+  .colour-field input[type='color'],
+  .colour-field-hex {
+    --ec-h: 44px;
+  }
+  .tile-btn,
+  .position-picker {
+    --ec-h-mini: 44px;
+  }
+  .tile-toolbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* ── No transparency, forced colours: an opaque surface, system colours ──── */
+@media (prefers-reduced-transparency: reduce) {
+  .appearance-editor.glass-panel {
+    background-color: #1b1d22;
+    backdrop-filter: none;
+  }
+  .ae-caret {
+    background: #1b1d22;
+  }
+  .tile-toolbar,
+  .tile-pop {
+    background: #1b1d22;
+  }
+}
+@media (forced-colors: active) {
+  .appearance-editor.glass-panel,
+  .tile-pop,
+  .tile-toolbar {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    backdrop-filter: none;
+  }
+  .ae-caret {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .seg-thumb,
+  .switch-chip[aria-checked='true'],
+  .position-picker button[aria-checked='true'],
+  .size-modes-anchor[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .grid-edit-btn,
+  .ec-pair-btn,
+  .tile-btn {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* ── Reduced motion: nothing slides or scales; colour only, 100ms at most ─── */
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb {
+    transition: opacity var(--ec-micro) linear;
+  }
+  .seg-option,
+  .tabs-track .tab,
+  .switch-chip,
+  .ec-pair-btn,
+  .ae-reset,
+  .ae-close,
+  .stepper button,
+  .size-modes-anchor,
+  .grid-edit-btn,
+  .tile-btn,
+  .position-picker button,
+  .disclosure-head {
+    transition-property: color, background-color, border-color;
+    transition-duration: var(--ec-micro);
+  }
+  .seg-option:active,
+  .tabs-track .tab:active,
+  .switch-chip:active,
+  .ec-pair-btn:active,
+  .ae-reset:active,
+  .ae-close:active,
+  .stepper button:active,
+  .size-modes-anchor:active,
+  .grid-edit-btn:active,
+  .tile-btn:active {
+    scale: none;
+  }
+  .collapse {
+    transition: opacity var(--ec-micro) linear;
+  }
+  .disclosure-chevron,
+  .position-picker button::after,
+  .appearance-editor .slider::-webkit-slider-thumb {
+    transition: none;
+  }
+  .appearance-editor .slider:hover::-webkit-slider-thumb,
+  .appearance-editor .slider:active::-webkit-slider-thumb {
+    scale: none;
+  }
+  .appearance-editor.glass-panel,
+  .tile-pop {
+    animation: ae-fade var(--ec-micro) linear both;
+  }
+  .appearance-editor[data-leaving] {
+    animation: ae-fade var(--ec-micro) linear reverse both;
+  }
+  .appearance-editor[data-placed] {
+    transition: none;
+  }
+  .tile-toolbar {
+    transition-duration: var(--ec-micro);
+  }
+}
