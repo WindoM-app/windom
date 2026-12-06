@@ -36,9 +36,9 @@
   position: absolute;
   top: calc(var(--ctl-h) * 0.17);
   right: calc(var(--ctl-h) * 0.15);
-  font-size: max(7px, calc(var(--ctl-h) * 0.17));
+  font-size: max(11px, calc(var(--ctl-h) * 0.17));
   font-weight: 600;
-  opacity: 0.55;
+  opacity: 0.75;
   letter-spacing: 0.02em;
 }
 
@@ -83,12 +83,12 @@
   gap: 1px;
 }
 .weather-widget .weather-city {
-  font-size: max(9px, calc(var(--ctl-h) * 0.23));
+  font-size: max(11px, calc(var(--ctl-h) * 0.23));
   font-weight: 500;
   opacity: 0.9;
 }
 .weather-widget .weather-condition {
-  font-size: max(8px, calc(var(--ctl-h) * 0.19));
+  font-size: max(11px, calc(var(--ctl-h) * 0.19));
   opacity: 0.55;
 }
 

@@ -252,19 +252,90 @@ a.np-title:hover {
     display: flex;
   }
   .np-seek {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
   .np-bar {
     display: none;
   }
 }
+.np-ctrl {
+  position: relative;
+}
 .np-ctrl.np-on {
   color: var(--brand-spotify);
 }
+/* On is not only green: a dot under the glyph says it to anyone who cannot tell the colour. */
+.np-ctrl.np-on::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 1px;
+  margin-inline: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: currentColor;
+}
+/* Locked by the plan (free account): clearly off, with a lock on each control and its reason as the tooltip. */
 .np-ctrl[aria-disabled='true'],
 .slider[aria-disabled='true'] {
-  opacity: 0.45;
   cursor: not-allowed;
+}
+.np-ctrl.np-locked {
+  opacity: 0.62;
+}
+.np-ctrl.np-locked:hover {
+  background: none;
+  color: inherit;
+}
+.np-lock {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  color: var(--ink-primary, white);
+}
+.np-ctrl .np-lock {
+  position: absolute;
+  inset-block-end: 1px;
+  inset-inline-end: 1px;
+  width: 11px;
+  height: 11px;
+  padding: 1px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.28);
+  color: white;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.55));
+}
+.np-lock--inline {
+  width: 12px;
+  height: 12px;
+}
+.slider[aria-disabled='true'] {
+  opacity: 0.55;
+}
+/* A locked slider must not look live: no bright fill, no grab handle. */
+.slider[aria-disabled='true']::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.3);
+}
+.slider[aria-disabled='true']::-webkit-slider-thumb {
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: var(--r-xs);
+  width: 6px;
+}
+.np-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 12px;
+  color: var(--ink-primary, white);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.np-hint svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 .np-ctrl svg {
   width: 16px;
@@ -340,6 +411,25 @@ a.np-title:hover {
   grid-column: 2;
   width: 100%;
 }
+.np-seek .slider {
+  flex: 1;
+}
+
+/* The glass behind the controls: more blur (this one pane only, the exception to glass.css's
+   no-backdrop-filter rule) and a little more fill, still light. Wallpaper and the
+   quote behind the card smear out instead of reading through the buttons. */
+.np-card.glass-panel {
+  background-color: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+/* The sheets inside the card (devices) are placed against the card, not the body. */
+.np-card > .np-body {
+  position: static;
+}
+.grid-tile-player[data-surface='g'] {
+  --ap-fill: rgba(255, 255, 255, 0.14);
+  --ap-blur: blur(22px) saturate(130%);
+}
 
 /* Devices: a light-glass sheet over the card (the card clips overflow). */
 .np-devices {
@@ -347,7 +437,8 @@ a.np-title:hover {
 }
 .np-devices-panel {
   position: absolute;
-  inset: var(--space-2);
+  /* The whole card, clear of a round corner. */
+  inset: max(var(--space-2), calc(var(--tile-r, 0px) * 0.2));
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -357,10 +448,43 @@ a.np-title:hover {
   border-radius: var(--r-control);
   /* Light and nearly opaque: the card's own text sits right behind this sheet, and
      glass here let it show through the device names. Dark ink on light, never dark glass. */
-  background: rgba(246, 248, 250, 0.95);
+  background: rgb(246, 248, 250);
+  text-shadow: none;
   color: #14202b;
   border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.np-devices-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1) var(--space-1) var(--space-2);
+  border-bottom: 1px solid rgba(20, 32, 43, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+}
+.np-devices-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-pill);
+  background: none;
+  color: #14202b;
+  cursor: pointer;
+}
+.np-devices-close:hover {
+  background: rgba(20, 32, 43, 0.08);
+}
+.np-devices-close:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.np-devices-close svg {
+  width: 16px;
+  height: 16px;
 }
 .np-devices-note {
   margin: 0;
@@ -377,9 +501,11 @@ a.np-title:hover {
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   text-align: start;
   cursor: pointer;
+  align-items: center;
+  min-height: 36px;
 }
 .np-device:hover {
   background: rgba(20, 32, 43, 0.08);
@@ -392,8 +518,11 @@ a.np-title:hover {
   color: #12783a;
 }
 .np-device[aria-disabled='true'] {
-  opacity: 0.5;
+  color: #4a5662;
   cursor: not-allowed;
+}
+.np-device[aria-disabled='true']:hover {
+  background: none;
 }
 .np-device-name {
   min-width: 0;
@@ -403,8 +532,8 @@ a.np-title:hover {
 }
 .np-device-state {
   flex: none;
-  color: rgba(20, 32, 43, 0.62);
-  font-size: 12px;
+  color: #46525e;
+  font-size: 13px;
 }
 @media (prefers-reduced-motion: reduce) {
   .np-bar-fill,

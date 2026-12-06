@@ -20,6 +20,10 @@
     height var(--dur-lg-out) var(--ease-in),
     border-radius var(--dur-lg-out) var(--ease-in);
 }
+.sidebar-container:not(.open) {
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
 .sidebar-container:not(.open):hover {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.22);
@@ -235,7 +239,7 @@
   transition: all 0.25s ease;
 }
 .todo-input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .todo-add-btn {

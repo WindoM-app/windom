@@ -54,10 +54,13 @@
 
 .focus-preset-btn {
   padding: 10px 20px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
+  /* A light hairline plus a faint dark one outside it: a 3:1 edge on any wallpaper without darkening the chip. */
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  outline: 1px solid rgba(0, 0, 0, 0.28);
   border-radius: var(--r-pill);
-  color: var(--ink-tertiary);
+  color: var(--ink-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   font-size: 14px;
   font-family: inherit;
   cursor: pointer;
@@ -167,6 +170,9 @@
 }
 
 .quote-text {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.55),
+    0 0 12px rgba(0, 0, 0, 0.3);
   font-size: 18px;
   font-style: italic;
   margin-bottom: 8px;
@@ -174,7 +180,10 @@
 }
 
 .quote-author {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.55),
+    0 0 12px rgba(0, 0, 0, 0.3);
   font-size: 14px;
-  opacity: 0.8;
+  opacity: 0.92;
   transition: opacity 0.3s;
 }

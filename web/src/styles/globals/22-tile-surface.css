@@ -141,7 +141,28 @@
   text-shadow: none;
 }
 .grid-tile[data-surface='s'] ::placeholder {
-  color: color-mix(in srgb, var(--ap-fg) 60%, transparent);
+  color: color-mix(in srgb, var(--ap-fg) 72%, transparent);
+}
+/* Fields and buttons on a solid tile are wells of the tile's own ink, not the dark glass wells
+   they wear on a photo: a light ground gets a faint ink wash and an ink edge, a dark ground the
+   same in white, so the placeholder and the edge keep their contrast whatever colour was chosen. */
+.grid-tile[data-surface='s']
+  :is(input, textarea, select, .todo-input, .todo-add-btn, .todo-item, .calendar-date, .event-item) {
+  background: color-mix(in srgb, var(--ap-fg) 9%, transparent);
+  background-image: none;
+  border: 1px solid color-mix(in srgb, var(--ap-fg) 55%, transparent);
+  box-shadow: none;
+  color: var(--ap-fg);
+}
+.grid-tile[data-surface='s']
+  :is(input, textarea, select, .todo-input, .todo-add-btn, .calendar-date):is(:hover, :focus, :focus-visible) {
+  background: color-mix(in srgb, var(--ap-fg) 16%, transparent);
+  border-color: var(--ap-fg);
+  box-shadow: none;
+}
+/* Tint: the ink is white on a coloured glass, so a placeholder is white at a readable strength. */
+.grid-tile[data-surface='t'] ::placeholder {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 /* Effects, any of them on any surface. */

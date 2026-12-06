@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Heart, ListPlus, Repeat, Repeat1, Shuffle, Volume2, VolumeX } from 'lucide-react';
+import { Heart, ListPlus, Lock, Repeat, Repeat1, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import { useSpotify } from '../../hooks/useSpotify';
 import { useSpotifyLike, useSpotifyProduct } from '../../hooks/useSpotifyControls';
 import { SPOTIFY_FAILURES, type RepeatMode } from '../../lib/spotify-api';
@@ -50,6 +50,7 @@ function ExtraButton({
   label,
   pressed,
   blocked,
+  locked = false,
   onClick,
   children,
   tier = 'np-roomy',
@@ -57,6 +58,8 @@ function ExtraButton({
   label: string;
   pressed?: boolean;
   blocked?: string;
+  /** The block is a plan limit (Premium), not a state of the track: show a lock. */
+  locked?: boolean;
   onClick: () => void;
   children: React.ReactNode;
   tier?: string;
@@ -64,7 +67,7 @@ function ExtraButton({
   return (
     <button
       type="button"
-      className={`spotify-dock-ctrl np-ctrl ${tier}${pressed ? ' np-on' : ''}`}
+      className={`spotify-dock-ctrl np-ctrl ${tier}${pressed ? ' np-on' : ''}${locked ? ' np-locked' : ''}`}
       aria-label={label}
       aria-pressed={pressed}
       aria-disabled={blocked !== undefined}
@@ -74,6 +77,7 @@ function ExtraButton({
       }}
     >
       {children}
+      {locked && <Lock className="np-lock" aria-hidden="true" />}
     </button>
   );
 }
@@ -184,17 +188,19 @@ export function NowPlayingCard() {
                 <div className="np-bar-fill" style={{ width: `${pct}%` }} />
               </div>
               {duration > 0 && (
-                <Slider
-                  className="np-seek"
-                  label="Seek"
-                  value={progressMs}
-                  max={duration}
-                  step={1000}
-                  valueText={(v) => `${formatTime(v)} of ${formatTime(duration)}`}
-                  disabled={premium !== undefined}
-                  disabledReason={premium}
-                  onCommit={(ms) => void seek(ms)}
-                />
+                <div className="np-seek">
+                  <Slider
+                    label="Seek"
+                    value={progressMs}
+                    max={duration}
+                    step={1000}
+                    valueText={(v) => `${formatTime(v)} of ${formatTime(duration)}`}
+                    disabled={premium !== undefined}
+                    disabledReason={premium}
+                    onCommit={(ms) => void seek(ms)}
+                  />
+                  {premium && <Lock className="np-lock np-lock--inline" aria-hidden="true" />}
+                </div>
               )}
               <span className="np-time" aria-hidden="true">
                 {formatTime(duration)}
@@ -279,6 +285,7 @@ export function NowPlayingCard() {
                 label="Shuffle"
                 pressed={shuffle}
                 blocked={premium}
+                locked={premium !== undefined}
                 onClick={() => void setShuffle(!shuffle)}
               >
                 <Shuffle aria-hidden="true" />
@@ -287,6 +294,7 @@ export function NowPlayingCard() {
                 label={REPEAT_LABEL[repeat]}
                 pressed={repeat !== 'off'}
                 blocked={premium}
+                locked={premium !== undefined}
                 onClick={() => void setRepeat(NEXT_REPEAT[repeat])}
               >
                 {repeat === 'track' ? <Repeat1 aria-hidden="true" /> : <Repeat aria-hidden="true" />}
@@ -303,12 +311,14 @@ export function NowPlayingCard() {
                     disabledReason={premium}
                     onCommit={(v) => void setVolume(v)}
                   />
+                  {premium && <Lock className="np-lock np-lock--inline" aria-hidden="true" />}
                 </span>
               )}
               <ExtraButton
                 tier="np-full"
                 label="Add to queue"
                 blocked={premium ?? (track.id ? undefined : 'Local files cannot be queued')}
+                locked={premium !== undefined}
                 onClick={() => void addToQueue().then((ok) => ok && setNotice('Added to queue'))}
               >
                 <ListPlus aria-hidden="true" />
@@ -325,7 +335,10 @@ export function NowPlayingCard() {
           <div className="np-note" role="status">
             {notice ?? (like.failure ? SPOTIFY_FAILURES[like.failure].short : null)}
             {!notice && !like.failure && premium && (
-              <span className="np-hint np-roomy">{premium} for volume, seek and devices</span>
+              <span className="np-hint np-roomy">
+                <Lock aria-hidden="true" />
+                {premium} for volume, seek and devices
+              </span>
             )}
           </div>
         </div>
