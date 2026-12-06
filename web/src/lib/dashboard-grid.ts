@@ -24,7 +24,7 @@ export interface GridItem {
   ap?: ItemAppearance;
 }
 
-export interface ItemAppearance {
+interface ItemAppearance {
   s?: 'g' | 't' | 'o' | 'c' | 's';
   c?: string;
   sh?: number;
