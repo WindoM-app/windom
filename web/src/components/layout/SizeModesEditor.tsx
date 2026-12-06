@@ -53,6 +53,7 @@ export function SizeModesEditor({ item, onChange, onPreview }: Props) {
 
   return (
     <div className="size-modes-editor">
+      <h3 className="appearance-name size-modes-title">Size when</h3>
       <Tabs tabs={TABS} selected={tab} onSelect={setTab} label="Size mode" className="size-modes-tabs">
         {(id) =>
           id === 'rest' ? (
@@ -67,6 +68,7 @@ export function SizeModesEditor({ item, onChange, onPreview }: Props) {
               {(['Wider', 'Taller'] as const).map((name, axis) => (
                 <div className="appearance-row" key={name}>
                   <span className="appearance-name">{name}</span>
+                  <span className="size-modes-unit">cells</span>
                   <Stepper
                     label={`${id === 'hover' ? 'Hover' : 'Open'} ${name.toLowerCase()}`}
                     value={grow(id === 'hover' ? 'h' : 'o')[axis]}
@@ -82,7 +84,10 @@ export function SizeModesEditor({ item, onChange, onPreview }: Props) {
                 </div>
               ))}
               <div className="appearance-row">
-                <span className="appearance-name">Grows from</span>
+                <span className="appearance-name">
+                  Grows from
+                  <span className="size-modes-anchor-name">{anchorName(an)}</span>
+                </span>
                 <div className="size-modes-anchors" role="group" aria-label="Grows from">
                   {ANCHORS.map((a) => (
                     <button
@@ -90,6 +95,8 @@ export function SizeModesEditor({ item, onChange, onPreview }: Props) {
                       type="button"
                       className="size-modes-anchor"
                       aria-label={anchorName(a)}
+                      title={anchorName(a)}
+                      data-anchor={a}
                       aria-pressed={a === an}
                       onClick={() => set({ an: a })}
                     />

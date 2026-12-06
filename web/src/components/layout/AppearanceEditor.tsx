@@ -37,6 +37,8 @@ interface Props {
 
 const WIDTH = 328;
 const GAP = 8;
+/** Height kept clear at the bottom for the edit toolbar. */
+const STRIP = 72;
 const HAS_COLOUR: ReadonlySet<Surface> = new Set(['t', 'o', 's']);
 
 /**
@@ -62,6 +64,17 @@ export function AppearanceEditor({ item, anchor, onChange, onLayer, onModes, onP
   useLayoutEffect(() => {
     const a = anchor.getBoundingClientRect();
     const height = ref.current?.offsetHeight ?? 0;
+    const tile = anchor.closest('.grid-edit-tile')?.getBoundingClientRect();
+    if (tile && tile.width > 0) {
+      // Beside the canvas, on the side away from the tile, so the tile and the outline of a size mode stay in view.
+      const onLeft = tile.left + tile.width / 2 > window.innerWidth / 2;
+      const middle = tile.top + tile.height / 2 - height / 2;
+      setAt({
+        left: onLeft ? GAP : window.innerWidth - WIDTH - GAP,
+        top: Math.max(GAP, Math.min(middle, window.innerHeight - height - STRIP)),
+      });
+      return;
+    }
     const below = a.bottom + GAP;
     setAt({
       left: Math.max(GAP, Math.min(a.right - WIDTH, window.innerWidth - WIDTH - GAP)),
@@ -141,6 +154,22 @@ export function AppearanceEditor({ item, anchor, onChange, onLayer, onModes, onP
             steps={{ less: 'Back', more: 'Forward' }}
             onChange={(z) => onLayer({ z })}
           />
+          <button
+            type="button"
+            className="appearance-toggle"
+            disabled={(item.z ?? 0) <= Z_MIN}
+            onClick={() => onLayer({ z: (item.z ?? 0) - 1 })}
+          >
+            Send back
+          </button>
+          <button
+            type="button"
+            className="appearance-toggle"
+            disabled={(item.z ?? 0) >= Z_MAX}
+            onClick={() => onLayer({ z: (item.z ?? 0) + 1 })}
+          >
+            Bring forward
+          </button>
         </div>
       )}
       {onModes && onPreview && MODE_WIDGETS.includes(item.i) && (
