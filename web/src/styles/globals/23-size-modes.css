@@ -215,50 +215,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-<<<<<<< HEAD
-||||||| parent of 73ba7db (fix(glass): Glass and Tint tiles are real Liquid Glass for every widget)
-.size-modes-title {
-  margin: 0;
-}
-.size-modes-unit {
-  margin-inline-start: auto;
-  padding-inline-end: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-.size-modes-anchor-name {
-  display: block;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: capitalize;
-  color: var(--ink-secondary);
-}
-.size-modes-anchor {
-  border-color: rgba(255, 255, 255, 0.6);
-}
-=======
-.size-modes-title {
-  margin: 0;
-}
-.size-modes-unit {
-  margin-inline-start: auto;
-  padding-inline-end: var(--space-2);
-  font-size: var(--text-xs);
-  color: var(--ink-secondary);
-}
-.size-modes-anchor-name {
-  display: block;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: capitalize;
-  color: var(--ink-secondary);
-}
-.size-modes-anchor {
-  border-color: rgba(255, 255, 255, 0.6);
-}
 
 /* The grown box of a glass tile casts the lift shadow itself: it is the pane. */
 .grid-tile[data-modes] > .size-box:is([data-mode='hover'], [data-mode='open']) > .tile-glass {
   --ap-shadow: 0 2px 3px -1px rgba(0, 0, 0, 0.2), 0 10px 16px -8px rgba(0, 0, 0, 0.3);
 }
->>>>>>> 73ba7db (fix(glass): Glass and Tint tiles are real Liquid Glass for every widget)
