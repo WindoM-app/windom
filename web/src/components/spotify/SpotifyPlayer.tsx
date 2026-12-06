@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useSpotify, type SpotifyProblem } from '../../hooks/useSpotify';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { SPOTIFY_FAILURES } from '../../lib/spotify-api';
 import { SETTINGS_EVENT, SPOTIFY_EVENT } from '../../lib/settings-events';
 import { SpotifyLogo } from './SpotifyLogo';
+import { SizeModeBox } from '../layout/SizeModeBox';
 
 export function SpotifyPlayer() {
   const glassRef = useLiquidGlass<HTMLDivElement>('dock');
@@ -19,7 +19,6 @@ export function SpotifyPlayer() {
     openSpotify,
     refreshIfStale,
   } = useSpotify();
-  const [hovered, setHovered] = useState(false);
 
   // Without a sign-in the dock is the way into the music library.
   if (!spotifyConnected) {
@@ -52,112 +51,110 @@ export function SpotifyPlayer() {
   const pinned = problem !== null && (problem.kind === 'starting' || problem.source === 'command');
 
   return (
-    <div
-      ref={glassRef}
-      className={`spotify-dock glass-dock${hovered || pinned ? ' spotify-dock--open' : ''}`}
-      role="group"
-      aria-label="Spotify player"
-      onMouseEnter={() => {
-        setHovered(true);
-        refreshIfStale();
-      }}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={refreshIfStale}
-    >
-      <a
-        className="spotify-dock-logo"
-        href={track?.url || 'https://open.spotify.com'}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Open Spotify"
-        title="Open Spotify"
+    <SizeModeBox pin={pinned ? 'hover' : undefined}>
+      <div
+        ref={glassRef}
+        className="spotify-dock glass-dock"
+        role="group"
+        aria-label="Spotify player"
+        onMouseEnter={refreshIfStale}
+        onFocus={refreshIfStale}
       >
-        <SpotifyLogo />
-      </a>
-      {/* Always visible. aria-disabled, so focus stays put. */}
-      <button
-        type="button"
-        className="spotify-dock-ctrl spotify-dock-toggle"
-        onClick={() => void control(isPlaying ? 'pause' : 'play')}
-        title={`${toggleLabel} · ${nowPlaying}`}
-        aria-label={toggleLabel}
-        aria-busy={busy}
-        aria-disabled={busy}
-      >
-        {isPlaying ? <PauseIcon /> : <PlayIcon />}
-      </button>
+        <a
+          className="spotify-dock-logo"
+          href={track?.url || 'https://open.spotify.com'}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Open Spotify"
+          title="Open Spotify"
+        >
+          <SpotifyLogo />
+        </a>
+        {/* Always visible. aria-disabled, so focus stays put. */}
+        <button
+          type="button"
+          className="spotify-dock-ctrl spotify-dock-toggle"
+          onClick={() => void control(isPlaying ? 'pause' : 'play')}
+          title={`${toggleLabel} · ${nowPlaying}`}
+          aria-label={toggleLabel}
+          aria-busy={busy}
+          aria-disabled={busy}
+        >
+          {isPlaying ? <PauseIcon /> : <PlayIcon />}
+        </button>
 
-      {/* Expandable panel - hidden until hover or focus */}
-      <div className="spotify-dock-expand">
-        <div className="spotify-dock-expand-inner">
-          <button
-            type="button"
-            className="spotify-dock-ctrl"
-            onClick={() => void control('previous')}
-            title="Previous"
-            aria-label="Previous track"
-            aria-disabled={busy}
-          >
-            <PrevIcon />
-          </button>
-          <button
-            type="button"
-            className="spotify-dock-ctrl"
-            onClick={() => void control('next')}
-            title="Next"
-            aria-label="Next track"
-            aria-disabled={busy}
-          >
-            <NextIcon />
-          </button>
-          <LibraryButton />
-          {player && (
+        {/* Expandable panel - hidden until hover or focus */}
+        <div className="spotify-dock-expand">
+          <div className="spotify-dock-expand-inner">
             <button
               type="button"
               className="spotify-dock-ctrl"
-              onClick={() => void control('play', { here: true })}
-              title="Play in WindoM"
-              aria-label="Play in WindoM"
+              onClick={() => void control('previous')}
+              title="Previous"
+              aria-label="Previous track"
               aria-disabled={busy}
             >
-              <HereIcon />
+              <PrevIcon />
             </button>
-          )}
-          {/* Cover art stays as Spotify supplies it: square, still and uncovered. */}
-          {track?.albumArt && <img src={track.albumArt} alt="" className="spotify-dock-art" />}
-          <div className="spotify-dock-info">
-            <div role="status">
-              {problem ? (
-                <ProblemLine
-                  problem={problem}
-                  player={player}
-                  onOpenSpotify={openSpotify}
-                  onPlayHere={() => void control('play', { here: true })}
-                />
-              ) : track?.url ? (
-                <a
-                  className="spotify-dock-track-name"
-                  href={track.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={nowPlaying}
-                  dir="auto"
-                >
-                  {nowPlaying}
-                </a>
-              ) : (
-                <div className="spotify-dock-track-name" title={nowPlaying} dir="auto">
-                  {nowPlaying}
-                </div>
-              )}
-            </div>
-            <div className="spotify-dock-progress-bar">
-              <div className="spotify-dock-progress-fill" style={{ width: `${pct}%` }} />
+            <button
+              type="button"
+              className="spotify-dock-ctrl"
+              onClick={() => void control('next')}
+              title="Next"
+              aria-label="Next track"
+              aria-disabled={busy}
+            >
+              <NextIcon />
+            </button>
+            <LibraryButton />
+            {player && (
+              <button
+                type="button"
+                className="spotify-dock-ctrl"
+                onClick={() => void control('play', { here: true })}
+                title="Play in WindoM"
+                aria-label="Play in WindoM"
+                aria-disabled={busy}
+              >
+                <HereIcon />
+              </button>
+            )}
+            {/* Cover art stays as Spotify supplies it: square, still and uncovered. */}
+            {track?.albumArt && <img src={track.albumArt} alt="" className="spotify-dock-art" />}
+            <div className="spotify-dock-info">
+              <div role="status">
+                {problem ? (
+                  <ProblemLine
+                    problem={problem}
+                    player={player}
+                    onOpenSpotify={openSpotify}
+                    onPlayHere={() => void control('play', { here: true })}
+                  />
+                ) : track?.url ? (
+                  <a
+                    className="spotify-dock-track-name"
+                    href={track.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={nowPlaying}
+                    dir="auto"
+                  >
+                    {nowPlaying}
+                  </a>
+                ) : (
+                  <div className="spotify-dock-track-name" title={nowPlaying} dir="auto">
+                    {nowPlaying}
+                  </div>
+                )}
+              </div>
+              <div className="spotify-dock-progress-bar">
+                <div className="spotify-dock-progress-fill" style={{ width: `${pct}%` }} />
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </SizeModeBox>
   );
 }
 

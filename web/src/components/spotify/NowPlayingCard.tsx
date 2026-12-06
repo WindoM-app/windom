@@ -12,6 +12,7 @@ import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { SpotifyLogo } from './SpotifyLogo';
 import { formatTrackTime as formatTime } from '../../utils/time';
 import { SpotifyEmbed } from './SpotifyEmbed';
+import { SizeModeBox } from '../layout/SizeModeBox';
 import { HereIcon, LibraryButton, NextIcon, PauseIcon, PlayIcon, PrevIcon, ProblemLine } from './SpotifyPlayer';
 
 /**
@@ -24,8 +25,19 @@ export function SpotifyCorner() {
   const { source, player } = useSpotifyAccess();
   const { item } = useSpotifyEmbedItem();
   // A pasted link keeps its embed unless WindoM plays the music itself.
-  if (source && (player || !item)) return <NowPlayingCard />;
-  return <SpotifyEmbed />;
+  if (source && (player || !item)) {
+    return (
+      <SizeModeBox>
+        <NowPlayingCard />
+      </SizeModeBox>
+    );
+  }
+  // Spotify's frame cannot work small: it stays at the open size.
+  return (
+    <SizeModeBox pin="open">
+      <SpotifyEmbed />
+    </SizeModeBox>
+  );
 }
 
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: 'context', context: 'track', track: 'off' };

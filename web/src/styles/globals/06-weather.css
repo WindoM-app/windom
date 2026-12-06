@@ -59,6 +59,7 @@
     opacity 0.18s ease;
 }
 .weather-widget--open .weather-expand {
+  /* The always-open setup pill; hover and open come from the size box (23-size-modes.css). */
   max-width: calc(var(--ctl-h) * 4);
   opacity: 1;
   pointer-events: auto;

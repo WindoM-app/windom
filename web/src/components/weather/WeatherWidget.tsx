@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../contexts/SettingsContext';
 import { WeatherIcon } from './WeatherIcon';
 import { Thermometer, AlertTriangle, MapPin } from 'lucide-react';
 import { useLiquidGlass } from '../../hooks/useLiquidGlass';
 import { SETTINGS_EVENT } from '../../lib/settings-events';
+import { SizeModeBox } from '../layout/SizeModeBox';
 
 // The pill is the button: no chrome of its own, so the glass-dock shape and the
 // hover expansion read exactly as the ready state does.
@@ -25,7 +25,6 @@ export function WeatherWidget() {
   const glassRef = useLiquidGlass<HTMLDivElement>('dock');
   const { settings } = useSettings();
   const state = useWeather();
-  const [hovered, setHovered] = useState(false);
 
   if (!settings.weather.show) return null;
 
@@ -85,31 +84,28 @@ export function WeatherWidget() {
 
   // status === 'ready'
   return (
-    <div
-      ref={glassRef}
-      className={`weather-widget glass-dock text-shadow-sm${hovered ? ' weather-widget--open' : ''}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <div className="weather-circle">
-        <span className="weather-temp">{state.displayTemp}</span>
-        <span className="weather-unit">{unit}</span>
-      </div>
-      <div className="weather-expand">
-        <div className="weather-expand-inner">
-          <WeatherIcon
-            iconCode={state.data.iconCode}
-            condition={state.data.condition}
-            isDay={state.data.isDay}
-            size={22}
-            className="weather-icon"
-          />
-          <div className="weather-detail">
-            <span className="weather-city">{state.data.city}</span>
-            <span className="weather-condition">{state.data.condition}</span>
+    <SizeModeBox>
+      <div ref={glassRef} className="weather-widget glass-dock text-shadow-sm">
+        <div className="weather-circle">
+          <span className="weather-temp">{state.displayTemp}</span>
+          <span className="weather-unit">{unit}</span>
+        </div>
+        <div className="weather-expand">
+          <div className="weather-expand-inner">
+            <WeatherIcon
+              iconCode={state.data.iconCode}
+              condition={state.data.condition}
+              isDay={state.data.isDay}
+              size={22}
+              className="weather-icon"
+            />
+            <div className="weather-detail">
+              <span className="weather-city">{state.data.city}</span>
+              <span className="weather-condition">{state.data.condition}</span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </SizeModeBox>
   );
 }

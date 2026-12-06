@@ -518,6 +518,8 @@ describe('describePlace', () => {
   });
 });
 
+const PLAYER_M = { h: [8, 0], o: [12, 4], an: 'sw' };
+
 describe('default places', () => {
   it('put each widget where the page had it, wide and narrow', () => {
     const places = Object.fromEntries(WIDGET_IDS.map((i) => [i, [WIDGETS[i].big, WIDGETS[i].small]]));
@@ -530,7 +532,11 @@ describe('default places', () => {
       finance: [p(1, 4, 7, 9), p(11, 10, 5, 7)],
       focus: [p(8, 10, 16, 4), p(2, 6, 12, 4)],
       quote: [p(8, 15, 16, 3), p(0, 10, 11, 3)],
-      player: [p(0, 13, 8, 4), p(0, 13, 8, 4)],
+      // Small at rest like the settings button; it grows from the bottom left (#647).
+      player: [
+        { ...p(0, 14, 2, 2), m: PLAYER_M },
+        { ...p(0, 14, 2, 2), m: PLAYER_M },
+      ],
       search: [p(8, 2, 16, 2), p(2, 2, 12, 2)],
       todo: [p(24, 3, 8, 7), p(10, 8, 6, 6)],
       calendar: [p(24, 10, 8, 6), p(0, 8, 6, 6)],

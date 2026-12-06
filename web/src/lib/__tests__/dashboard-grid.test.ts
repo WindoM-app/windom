@@ -59,7 +59,7 @@ describe('defaults', () => {
       valid(layout, shape.cols, shape.rows);
     }
   });
-  it('leave the last row to the settings and sidebar buttons, and give the player room for its 80px frame', () => {
+  it('leave the last row to the settings and sidebar buttons, and give the open player room for its 80px frame', () => {
     for (const [w, h] of [
       [1280, 800],
       [1280, 560],
@@ -74,7 +74,8 @@ describe('defaults', () => {
       ];
       for (const g of layout) for (const c of corners) expect(overlap(g, { i: g.i, ...c }), g.i).toBe(false);
       const player = layout.find((g) => g.i === 'player')!;
-      expect(player.h * shape.rowHeight + (player.h - 1) * GRID.gap).toBeGreaterThanOrEqual(80);
+      const openRows = player.h + (player.m?.o?.[1] ?? 0);
+      expect(openRows * shape.rowHeight + (openRows - 1) * GRID.gap).toBeGreaterThanOrEqual(80);
     }
   });
 });

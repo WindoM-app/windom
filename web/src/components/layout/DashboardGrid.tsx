@@ -52,6 +52,7 @@ export function DashboardGrid() {
           key={item.i}
           {...tileProps(item, layout, alignFor(item), {
             style: { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` },
+            grid: shape,
           })}
         >
           <ErrorBoundary name={WIDGETS[item.i].label} silent>

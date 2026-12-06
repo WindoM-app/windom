@@ -105,7 +105,7 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
       { i: 'finance', x: 1, y: 3, w: 7, h: 11 },
       { i: 'focus', x: 8, y: 9, w: 16, h: 4 },
       { i: 'quote', x: 8, y: 14, w: 16, h: 3 },
-      { i: 'player', x: 24, y: 12, w: 8, h: 4 },
+      { i: 'player', x: 30, y: 16, w: 2, h: 2, m: { h: [8, 0], o: [12, 4], an: 'se' } },
       { i: 'todo', x: 24, y: 3, w: 8, h: 5 },
       { i: 'calendar', x: 24, y: 8, w: 8, h: 4 },
     ],
