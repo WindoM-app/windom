@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
+    "templates:moderate": "tsx src/scripts/moderate-templates.ts",
     "audit:dead": "knip",
     "audit:dup": "jscpd src",
     "audit:sonar": "bash ../.github/scripts/sonar-scan.sh"

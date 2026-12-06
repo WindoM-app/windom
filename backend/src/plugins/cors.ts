@@ -33,7 +33,7 @@ export async function registerCors(app: FastifyInstance): Promise<void> {
       cb(Object.assign(new Error('CORS: origin not allowed'), { statusCode: 403 }), false);
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 }

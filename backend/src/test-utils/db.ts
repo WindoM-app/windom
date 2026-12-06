@@ -7,6 +7,9 @@ import {
   emailTokens,
   users,
   auditLogs,
+  communityTemplates,
+  templateLikes,
+  templateReports,
 } from '../db/schema.js';
 
 /**
@@ -14,6 +17,9 @@ import {
  * Call in beforeEach for integration tests to ensure a clean slate.
  */
 export async function truncateAll(): Promise<void> {
+  await db.delete(templateReports);
+  await db.delete(templateLikes);
+  await db.delete(communityTemplates);
   await db.delete(auditLogs);
   await db.delete(refreshSessions);
   await db.delete(oauthAccounts);

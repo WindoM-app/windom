@@ -9,6 +9,9 @@ import {
   emailTokens,
   userSettings,
   auditLogs,
+  communityTemplates,
+  templateLikes,
+  templateReports,
 } from '../db/schema.js';
 
 /**
@@ -111,6 +114,42 @@ export const EXPORT_POLICY = {
       userId: { kind: 'internal', reason: 'always the requesting user' },
     },
   }),
+  communityTemplates: policy({
+    table: communityTemplates,
+    // Published to everyone by the user's own choice; their own words and layout.
+    exported: [
+      'id',
+      'name',
+      'description',
+      'tags',
+      'data',
+      'v',
+      'minApp',
+      'likesCount',
+      'status',
+      'createdAt',
+      'updatedAt',
+    ],
+    withheld: {
+      authorId: { kind: 'internal', reason: 'always the requesting user' },
+      reportsCount: { kind: 'internal', reason: "moderation counter, not the author's data" },
+      search: { kind: 'internal', reason: 'derived full-text index of name, description and tags' },
+    },
+  }),
+  templateLikes: policy({
+    table: templateLikes,
+    exported: ['templateId', 'createdAt'],
+    withheld: {
+      userId: { kind: 'internal', reason: 'always the requesting user' },
+    },
+  }),
+  templateReports: policy({
+    table: templateReports,
+    exported: ['templateId', 'reason', 'createdAt'],
+    withheld: {
+      userId: { kind: 'internal', reason: 'always the requesting user' },
+    },
+  }),
 } as const;
 
 /**
@@ -163,31 +202,60 @@ interface UserExport {
   integrations: Record<string, unknown>[];
   emailTokens: Record<string, unknown>[];
   securityLog: Record<string, unknown>[];
+  communityTemplates: Record<string, unknown>[];
+  templateLikes: Record<string, unknown>[];
+  templateReports: Record<string, unknown>[];
   withheld: string[];
 }
 
 export async function buildUserExport(userId: string): Promise<UserExport> {
   const P = EXPORT_POLICY;
 
-  const [profileRows, passwordRows, sessionRows, deviceRows, accountRows, tokenRows, settingsRows, auditRows] =
-    await Promise.all([
-      db.select(pickColumns(P.users)).from(users).where(eq(users.id, userId)).limit(1),
-      // Read only to derive the hasPassword flag; the hash itself never leaves this function.
-      db.select({ hasPassword: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1),
-      db.select(pickColumns(P.refreshSessions)).from(refreshSessions).where(eq(refreshSessions.userId, userId)),
-      db
-        .select({ id: refreshSessions.id, ua: refreshSessions.userAgent })
-        .from(refreshSessions)
-        .where(eq(refreshSessions.userId, userId)),
-      db.select(pickColumns(P.oauthAccounts)).from(oauthAccounts).where(eq(oauthAccounts.userId, userId)),
-      db.select(pickColumns(P.emailTokens)).from(emailTokens).where(eq(emailTokens.userId, userId)),
-      db.select(pickColumns(P.userSettings)).from(userSettings).where(eq(userSettings.userId, userId)).limit(1),
-      db
-        .select(pickColumns(P.auditLogs))
-        .from(auditLogs)
-        .where(eq(auditLogs.userId, userId))
-        .orderBy(desc(auditLogs.createdAt)),
-    ]);
+  const [
+    profileRows,
+    passwordRows,
+    sessionRows,
+    deviceRows,
+    accountRows,
+    tokenRows,
+    settingsRows,
+    auditRows,
+    templateRows,
+    likeRows,
+    reportRows,
+  ] = await Promise.all([
+    db.select(pickColumns(P.users)).from(users).where(eq(users.id, userId)).limit(1),
+    // Read only to derive the hasPassword flag; the hash itself never leaves this function.
+    db.select({ hasPassword: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1),
+    db.select(pickColumns(P.refreshSessions)).from(refreshSessions).where(eq(refreshSessions.userId, userId)),
+    db
+      .select({ id: refreshSessions.id, ua: refreshSessions.userAgent })
+      .from(refreshSessions)
+      .where(eq(refreshSessions.userId, userId)),
+    db.select(pickColumns(P.oauthAccounts)).from(oauthAccounts).where(eq(oauthAccounts.userId, userId)),
+    db.select(pickColumns(P.emailTokens)).from(emailTokens).where(eq(emailTokens.userId, userId)),
+    db.select(pickColumns(P.userSettings)).from(userSettings).where(eq(userSettings.userId, userId)).limit(1),
+    db
+      .select(pickColumns(P.auditLogs))
+      .from(auditLogs)
+      .where(eq(auditLogs.userId, userId))
+      .orderBy(desc(auditLogs.createdAt)),
+    db
+      .select(pickColumns(P.communityTemplates))
+      .from(communityTemplates)
+      .where(eq(communityTemplates.authorId, userId))
+      .orderBy(desc(communityTemplates.createdAt)),
+    db
+      .select(pickColumns(P.templateLikes))
+      .from(templateLikes)
+      .where(eq(templateLikes.userId, userId))
+      .orderBy(desc(templateLikes.createdAt)),
+    db
+      .select(pickColumns(P.templateReports))
+      .from(templateReports)
+      .where(eq(templateReports.userId, userId))
+      .orderBy(desc(templateReports.createdAt)),
+  ]);
 
   // Same anonymous prefix GET /me/sessions shows as deviceId: a digest prefix, not the UA.
   const deviceIds = new Map(deviceRows.map((r) => [r.id, r.ua.slice(0, 12)]));
@@ -214,6 +282,9 @@ export async function buildUserExport(userId: string): Promise<UserExport> {
     integrations: accountRows,
     emailTokens: tokenRows,
     securityLog: auditRows,
+    communityTemplates: templateRows,
+    templateLikes: likeRows,
+    templateReports: reportRows,
     withheld,
   };
 }

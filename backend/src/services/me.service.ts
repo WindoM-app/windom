@@ -3,6 +3,7 @@ import { db } from '../db/client.js';
 import { emailTokens, users } from '../db/schema.js';
 import { revokeAllUserSessions, revokeOtherSessions } from './session.service.js';
 import { loadRevocableAccounts, revokeAccounts } from './provider-revoke.service.js';
+import { withdrawLikesOf } from './templates.service.js';
 import type { UserRecord } from '../types/auth.types.js';
 
 export async function getUserById(id: string): Promise<UserRecord | null> {
@@ -67,6 +68,8 @@ export async function deleteAccount(userId: string): Promise<void> {
   // Read the tokens before the cascade removes them; revoke only after the account is gone.
   const toRevoke = await loadRevocableAccounts(userId).catch(() => []);
   await revokeAllUserSessions(userId);
+  // Their likes cascade away with the account; take them off the counters of other people's templates first.
+  await withdrawLikesOf(userId);
   await db.delete(users).where(eq(users.id, userId));
   await revokeAccounts(toRevoke);
 }
