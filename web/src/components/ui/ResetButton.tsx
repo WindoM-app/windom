@@ -1,7 +1,8 @@
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 /** Reset behind a confirm: a small dialog above the button, Cancel focused, Escape closes it (and only it). */
-export function ResetButton({ onReset }: { onReset: () => void }) {
+export function ResetButton({ onReset, changed }: { onReset: () => void; changed: boolean }) {
   const [asking, setAsking] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -23,13 +24,21 @@ export function ResetButton({ onReset }: { onReset: () => void }) {
         type="button"
         ref={opener}
         className="grid-edit-btn"
+        data-variant="ghost"
         aria-haspopup="dialog"
         aria-expanded={asking}
-        onClick={() => setAsking(true)}
+        aria-disabled={!changed}
+        title={
+          changed
+            ? 'Put every widget back in its default place'
+            : 'Nothing to reset: the widgets are in their default places'
+        }
+        onClick={() => changed && setAsking(true)}
       >
+        <RotateCcw size={14} aria-hidden="true" />
         Reset
       </button>
-      {asking && (
+      {asking && changed && (
         <div className="grid-edit-confirm glass-panel" role="alertdialog" aria-label="Reset layout">
           <p>Put every widget back in its default place?</p>
           <div className="grid-edit-confirm-actions">

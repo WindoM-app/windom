@@ -12,10 +12,17 @@ export function LockToggle({ locked, disabled, onToggle }: Props) {
     <button
       type="button"
       className="grid-edit-btn grid-edit-lock"
+      data-variant="ghost"
       aria-pressed={locked}
-      disabled={disabled}
-      title={locked ? 'Unlock the selected widgets' : 'Lock the selected widgets in place'}
-      onClick={onToggle}
+      aria-disabled={disabled}
+      title={
+        disabled
+          ? 'Select a widget to lock it in place'
+          : locked
+            ? 'Unlock the selected widgets'
+            : 'Lock the selected widgets in place'
+      }
+      onClick={() => !disabled && onToggle()}
     >
       {locked ? <Lock size={14} aria-hidden="true" /> : <LockOpen size={14} aria-hidden="true" />}
       {locked ? 'Unlock' : 'Lock'}

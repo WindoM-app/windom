@@ -197,4 +197,22 @@
   --z-toast: 1500; /* Spotify notice */
   --z-onboarding: 2000;
   --z-loader: 9999; /* first-paint loader, over everything */
+
+  /* ── Editor controls (#669) ─────────────────────────────────────────────
+     Layout-editor chrome: 36px controls, one recessed track with one sliding
+     thumb, flat controls on a glass popover. Micro is hover/press, short is a
+     thumb or a disclosure, popover in/out. Animate transform, opacity and
+     grid-template-rows only. */
+  --ec-h: 36px;
+  --ec-h-mini: 32px;
+  --ec-r-control: 8px;
+  --ec-r-track: 10px;
+  --ec-r-thumb: 8px;
+  --ec-r-popover: 16px;
+  --ec-micro: 100ms;
+  --ec-short: 150ms;
+  --ec-in: 240ms;
+  --ec-out: 180ms;
+  --ec-ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ec-ease-in: cubic-bezier(0, 0, 0.38, 0.9);
 }

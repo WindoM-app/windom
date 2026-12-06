@@ -15,6 +15,7 @@ export function GroupButtons({ canGroup, canUngroup, onGroup, onUngroup }: Props
         <button
           type="button"
           className="grid-edit-btn grid-edit-group"
+          data-variant="ghost"
           title="Group the selected widgets so they move and lock together"
           onClick={onGroup}
         >
@@ -26,6 +27,7 @@ export function GroupButtons({ canGroup, canUngroup, onGroup, onUngroup }: Props
         <button
           type="button"
           className="grid-edit-btn grid-edit-ungroup"
+          data-variant="ghost"
           title="Take the selected group apart"
           onClick={onUngroup}
         >

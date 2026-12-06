@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReactGridLayout, noCompactor, type Compactor, type Layout, type LayoutItem } from 'react-grid-layout';
 import { absoluteStrategy } from 'react-grid-layout/core';
-import { Info, LockOpen } from 'lucide-react';
+import { Info, LockOpen, Undo2 } from 'lucide-react';
 import {
   GRID_GAP,
   GRID_PADDING,
@@ -350,13 +350,10 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     commit(next, next ? describePlace(next.find((d) => d.i === id)!) : `${WIDGETS[id].label} cannot go further`);
   };
 
-  const reset = () => {
-    const patch = resetPatch(shape);
-    commit(
-      layoutFor({ ...defaultLayout, ...patch }, shape, new Set<string>(hidden.keys())),
-      'Widgets back in their default places',
-    );
-  };
+  const resetTarget = () =>
+    layoutFor({ ...defaultLayout, ...resetPatch(shape) }, shape, new Set<string>(hidden.keys()));
+  const reset = () => commit(resetTarget(), 'Widgets back in their default places');
+  const atDefault = JSON.stringify(draft) === JSON.stringify(resetTarget());
 
   const outline = styled && preview && preview !== 'rest' ? modeRect(styled, preview, cols, rows) : null;
   const rowHeight = Math.max(1, (height - EDIT_STRIP - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows);
@@ -391,20 +388,39 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             Click selects (Shift adds); grouped widgets move together.
           </p>
         </details>
-        <AddWidgetTray addable={addable} waiting={waiting} onAdd={add} />
-        <LockToggle
-          locked={chosen.length > 0 && chosen.every(isLocked)}
-          disabled={chosen.length === 0}
-          onToggle={() => toggleLock(chosenIds)}
-        />
-        <GroupButtons {...actions} onGroup={group} onUngroup={ungroupChosen} />
         <span className="grid-edit-sep" aria-hidden="true" />
-        <button type="button" className="grid-edit-btn" onClick={undo} disabled={!canUndo}>
-          Undo
-        </button>
-        <ResetButton onReset={reset} />
+        <div className="grid-edit-group-box" role="group" aria-label="Arrange">
+          <AddWidgetTray addable={addable} waiting={waiting} onAdd={add} />
+          <LockToggle
+            locked={chosen.length > 0 && chosen.every(isLocked)}
+            disabled={chosen.length === 0}
+            onToggle={() => toggleLock(chosenIds)}
+          />
+          <GroupButtons {...actions} onGroup={group} onUngroup={ungroupChosen} />
+        </div>
         <span className="grid-edit-sep" aria-hidden="true" />
-        <button type="button" className="grid-edit-btn grid-edit-done" ref={doneRef} onClick={finish}>
+        <div className="grid-edit-group-box" role="group" aria-label="History">
+          <button
+            type="button"
+            className="grid-edit-btn"
+            data-variant="ghost"
+            onClick={() => canUndo && undo()}
+            aria-disabled={!canUndo}
+            title={canUndo ? 'Undo the last change' : 'Nothing to undo yet'}
+          >
+            <Undo2 size={14} aria-hidden="true" />
+            Undo
+          </button>
+          <ResetButton onReset={reset} changed={!atDefault} />
+        </div>
+        <span className="grid-edit-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className="grid-edit-btn grid-edit-done"
+          data-variant="primary"
+          ref={doneRef}
+          onClick={finish}
+        >
           Done
         </button>
       </div>
@@ -442,8 +458,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         dragConfig={{
           enabled: true,
           bounded: true,
-          cancel:
-            '.grid-edit-lock, .grid-edit-group, .grid-edit-ungroup, .grid-edit-remove, .grid-edit-align, .grid-edit-appearance, .position-picker, .grid-edit-direction',
+          cancel: '.grid-edit-lock, .grid-edit-group, .grid-edit-ungroup, .tile-toolbar',
         }}
         resizeConfig={{ enabled: true, handles: ['se'] }}
         compactor={overlapWhileDragging}
