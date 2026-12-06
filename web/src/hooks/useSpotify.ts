@@ -28,6 +28,8 @@ import {
   openSpotifyWebPlayer,
   type NowPlaying,
   type PlaybackAction,
+  type PlayerAction,
+  type RepeatMode,
   type SpotifyFailure,
   type SpotifyResult,
   type SpotifyTrack,
@@ -47,6 +49,9 @@ const NOTHING: NowPlaying = {
   repeat: 'off',
   deviceName: null,
 };
+
+/** Most we wait on a Retry-After, so a wild header cannot silence the player for long. */
+const MAX_BACKOFF_MS = 5 * 60_000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -86,6 +91,10 @@ function useSpotifyState(active: boolean) {
   const busyRef = useRef(false);
   /** True from a command until Spotify reflects it, so a poll cannot undo the click. */
   const settlingRef = useRef(false);
+  /** Value commands (volume, seek ...) in flight or awaiting confirmation; polls wait for them. */
+  const pendingRef = useRef(0);
+  /** The newest value command; an older one's confirmation must not overwrite it. */
+  const actionSeqRef = useRef(0);
   const polledAtRef = useRef(0);
   const pollingRef = useRef(false);
   const blockedUntilRef = useRef(0);
@@ -98,8 +107,23 @@ function useSpotifyState(active: boolean) {
     setState(data);
   }, []);
 
+  /** Change some fields in place; the progress clock restarts only if the position moved. */
+  const patch = useCallback((changes: Partial<NowPlaying>) => {
+    if (changes.progressMs !== undefined) anchorRef.current = { progressMs: changes.progressMs, at: Date.now() };
+    stateRef.current = { ...stateRef.current, ...changes };
+    setState(stateRef.current);
+  }, []);
+
+  /** Hold off polling after a 429, for as long as Spotify asked when it said. */
+  const backOff = useCallback((result: SpotifyResult<unknown>) => {
+    if (result.ok || result.failure !== 'RATE_LIMITED') return;
+    const wait = result.retryAfter ? result.retryAfter * 1000 : SPOTIFY_RATE_LIMIT_BACKOFF_MS;
+    blockedUntilRef.current = Date.now() + Math.min(wait, MAX_BACKOFF_MS);
+  }, []);
+
   const refresh = useCallback(async () => {
-    if (pollingRef.current || settlingRef.current || Date.now() < blockedUntilRef.current) return;
+    if (pollingRef.current || settlingRef.current || pendingRef.current > 0 || Date.now() < blockedUntilRef.current)
+      return;
     pollingRef.current = true;
     const epoch = epochRef.current;
     const result = await api.fetchNowPlaying();
@@ -112,11 +136,11 @@ function useSpotifyState(active: boolean) {
       setProblem((p) => problemAfterPoll(p, result.data));
       return;
     }
-    if (result.failure === 'RATE_LIMITED') blockedUntilRef.current = Date.now() + SPOTIFY_RATE_LIMIT_BACKOFF_MS;
+    backOff(result);
     // Keep the last track on screen, but stop claiming it is advancing.
     setState((prev) => ({ ...prev, isPlaying: false }));
     setProblem({ kind: result.failure, source: 'poll' });
-  }, [api, apply]);
+  }, [api, apply, backOff]);
 
   /** For when the user is about to look at, or click, the player. */
   const refreshIfStale = useCallback(() => {
@@ -137,6 +161,7 @@ function useSpotifyState(active: boolean) {
       epochRef.current += 1;
       busyRef.current = false;
       settlingRef.current = false;
+      pendingRef.current = 0;
       pollingRef.current = false;
       apply(NOTHING);
       setProblem(null);
@@ -243,6 +268,7 @@ function useSpotifyState(active: boolean) {
       setBusy(false);
 
       if (!result.ok) {
+        backOff(result);
         settlingRef.current = false;
         apply(before);
         setProblem({ kind: result.failure, source: 'command', at: Date.now() });
@@ -253,12 +279,111 @@ function useSpotifyState(active: boolean) {
       setProblem(null);
       await confirm(epoch, action, before);
     },
-    [api, player, apply, confirm, playOnWebPlayer, refresh],
+    [api, player, apply, backOff, confirm, playOnWebPlayer, refresh],
+  );
+
+  /**
+   * A command that sets a value: show it at once, send it, then read Spotify
+   * back until it agrees (or give up and show what Spotify says). Unlike
+   * `control` these may overlap - a volume drag sends several - so only the
+   * newest one's confirmation is applied.
+   */
+  const perform = useCallback(
+    async (action: PlayerAction, changes: Partial<NowPlaying>, reflected?: (now: NowPlaying) => boolean) => {
+      const epoch = epochRef.current;
+      const seq = ++actionSeqRef.current;
+      const undo = Object.fromEntries(Object.keys(changes).map((k) => [k, stateRef.current[k as keyof NowPlaying]]));
+      pendingRef.current += 1;
+      patch(changes);
+
+      const result = await api.sendPlayerAction(action);
+      if (epoch !== epochRef.current) return false;
+      if (!result.ok) {
+        pendingRef.current -= 1;
+        backOff(result);
+        if (seq === actionSeqRef.current) patch(undo);
+        setProblem({ kind: result.failure, source: 'command', at: Date.now() });
+        return false;
+      }
+      if (reflected) {
+        for (const [i, delay] of SPOTIFY_CONFIRM_DELAYS_MS.entries()) {
+          await sleep(delay);
+          if (epoch !== epochRef.current || seq !== actionSeqRef.current) break;
+          const read = await api.fetchNowPlaying();
+          if (epoch !== epochRef.current || seq !== actionSeqRef.current) break;
+          if (!read.ok) continue;
+          if (reflected(read.data) || i === SPOTIFY_CONFIRM_DELAYS_MS.length - 1) {
+            apply(read.data);
+            break;
+          }
+        }
+      }
+      if (epoch === epochRef.current) pendingRef.current -= 1;
+      return true;
+    },
+    [api, apply, backOff, patch],
+  );
+
+  const setVolume = useCallback(
+    (percent: number) => {
+      const volume = Math.round(Math.min(100, Math.max(0, percent)));
+      return perform({ kind: 'volume', percent: volume }, { volume }, (now) => now.volume === volume);
+    },
+    [perform],
+  );
+  const seek = useCallback(
+    (ms: number) => {
+      const progressMs = Math.round(Math.max(0, ms));
+      // Spotify's position lags the ticker by a moment, so allow some slack.
+      return perform(
+        { kind: 'seek', ms: progressMs },
+        { progressMs },
+        (now) => Math.abs(now.progressMs - progressMs) < 4000,
+      );
+    },
+    [perform],
+  );
+  const setShuffle = useCallback(
+    (on: boolean) => perform({ kind: 'shuffle', on }, { shuffle: on }, (now) => now.shuffle === on),
+    [perform],
+  );
+  const setRepeat = useCallback(
+    (mode: RepeatMode) => perform({ kind: 'repeat', mode }, { repeat: mode }, (now) => now.repeat === mode),
+    [perform],
+  );
+  const addToQueue = useCallback(() => {
+    const id = stateRef.current.track?.id;
+    return id ? perform({ kind: 'queue', uri: `spotify:track:${id}` }, {}) : Promise.resolve(false);
+  }, [perform]);
+  /** Move playback to another device, continuing if it is playing. */
+  const transfer = useCallback(
+    (device: { id: string; name: string }) =>
+      perform(
+        { kind: 'transfer', deviceId: device.id, play: stateRef.current.isPlaying },
+        { deviceName: device.name },
+        (now) => now.deviceName === device.name,
+      ),
+    [perform],
   );
 
   const openSpotify = useCallback(() => void openSpotifyWebPlayer({ focus: true }), []);
 
-  return { ...state, spotifyConnected, player, problem, busy, control, openSpotify, refreshIfStale };
+  return {
+    ...state,
+    spotifyConnected,
+    player,
+    problem,
+    busy,
+    control,
+    setVolume,
+    seek,
+    setShuffle,
+    setRepeat,
+    addToQueue,
+    transfer,
+    openSpotify,
+    refreshIfStale,
+  };
 }
 
 type SpotifyState = ReturnType<typeof useSpotifyState>;

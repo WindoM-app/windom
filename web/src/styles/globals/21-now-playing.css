@@ -8,7 +8,14 @@
   align-items: stretch;
   text-align: start;
 }
+.np-frame {
+  /* The container the card's tiers are measured against: its own, not the tile's. */
+  container: np / size;
+  width: 100%;
+  height: 100%;
+}
 .np-card {
+  position: relative;
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
@@ -144,7 +151,7 @@ a.np-title:hover {
 }
 
 /* Short tile: one line of details, a thin bar, the three playback buttons. */
-@container (max-height: 120px) {
+@container np (max-height: 120px) {
   .np-artist,
   .np-time,
   .np-controls .spotify-dock-library,
@@ -172,7 +179,7 @@ a.np-title:hover {
   }
 }
 /* Narrow tile: no times, no extra buttons. */
-@container (max-width: 320px) {
+@container np (max-width: 320px) {
   .np-time,
   .np-controls .spotify-dock-library,
   .np-controls .np-ctrl-spacer,
@@ -184,7 +191,7 @@ a.np-title:hover {
   }
 }
 /* Tall tile: the cover on top, large; the details and controls under it. */
-@container (min-height: 280px) and (max-aspect-ratio: 5 / 4) {
+@container np (min-height: 280px) and (max-aspect-ratio: 5 / 4) {
   .np-card {
     flex-direction: column;
     justify-content: center;
@@ -215,4 +222,199 @@ a.np-title:hover {
 
 .settings-group > .settings-hint + .segmented-control {
   margin-top: var(--space-2);
+}
+
+/* ---- Volume, seek, shuffle, repeat, like, queue, devices -------------------
+   Three tiers by the card's own size. Compact (default): play/pause, prev/next.
+   Roomy: + volume, shuffle, repeat, like. Full: + seek, queue, devices.
+   A tier's controls are display:none below it, so they leave the tab order. */
+.np-roomy,
+.np-full,
+.np-seek,
+.np-extras,
+.np-note:empty {
+  display: none;
+}
+@container np (min-width: 360px) and (min-height: 150px) {
+  .np-extras {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .np-roomy {
+    display: flex;
+  }
+  .np-note {
+    min-height: 1lh;
+    font-size: 12px;
+    color: var(--ink-tertiary);
+  }
+  .np-hint.np-roomy {
+    display: inline;
+  }
+}
+@container np (min-width: 460px) and (min-height: 200px) {
+  .np-full {
+    display: flex;
+  }
+  .np-ctrl.np-full {
+    display: flex;
+  }
+  .np-seek {
+    display: block;
+  }
+  .np-bar {
+    display: none;
+  }
+}
+.np-ctrl.np-on {
+  color: var(--brand-spotify);
+}
+.np-ctrl[aria-disabled='true'],
+.slider[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.np-ctrl svg {
+  width: 16px;
+  height: 16px;
+}
+.np-volume {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-secondary);
+}
+.np-volume svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.np-reconnect {
+  white-space: nowrap;
+}
+
+/* The shared slider: a native range, filled up to its value. */
+.slider {
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  accent-color: white;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--r-xs);
+  background: linear-gradient(to right, white var(--slider-fill), rgba(255, 255, 255, 0.18) var(--slider-fill));
+}
+.slider:dir(rtl)::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, white var(--slider-fill), rgba(255, 255, 255, 0.18) var(--slider-fill));
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: white;
+}
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: var(--r-xs);
+  background: rgba(255, 255, 255, 0.18);
+}
+.slider::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--r-xs);
+  background: white;
+}
+.slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: white;
+}
+.slider:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+.np-seek {
+  /* Replaces .np-bar in the full tier, in the same grid cell. */
+  grid-column: 2;
+  width: 100%;
+}
+
+/* Devices: a light-glass sheet over the card (the card clips overflow). */
+.np-devices {
+  display: flex;
+}
+.np-devices-panel {
+  position: absolute;
+  inset: var(--space-2);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.np-devices-note {
+  margin: 0;
+  padding: var(--space-2);
+  font-size: 13px;
+}
+.np-device {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--r-xs);
+  background: none;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.np-device:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.np-device:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.np-device[aria-current='true'] .np-device-state {
+  color: var(--brand-spotify);
+}
+.np-device[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.np-device-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.np-device-state {
+  flex: none;
+  color: var(--ink-tertiary);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-bar-fill,
+  .spotify-dock-ctrl {
+    transition: none;
+  }
 }
