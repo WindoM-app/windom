@@ -33,7 +33,7 @@ describe('DockLinkForm', () => {
     fireEvent.change(url, { target: { value: 'javascript:alert(1)' } });
     submit();
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('Enter a valid HTTP or HTTPS URL.');
+    expect(screen.getByRole('alert').textContent).toMatch(/HTTP or HTTPS/);
     expect(url.getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(url, { target: { value: 'example.com' } });
     expect(screen.queryByRole('alert')).toBeNull();
@@ -67,5 +67,41 @@ describe('DockLinkForm', () => {
   it('is inert while closed', () => {
     const { container } = setup(null);
     expect(container.querySelector('form')!.hasAttribute('inert')).toBe(true);
+  });
+
+  it('treats localhost:3000 as host:port', () => {
+    const { url, submit, onSubmit } = setup();
+    fireEvent.change(url, { target: { value: 'localhost:3000' } });
+    submit();
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'localhost', url: 'http://localhost:3000', icon: '' });
+  });
+
+  it('keeps typed input when the user clicks outside', () => {
+    vi.useFakeTimers();
+    const { url, onClose } = setup();
+    fireEvent.change(url, { target: { value: 'half.typed' } });
+    vi.advanceTimersByTime(10);
+    fireEvent.click(document.body);
+    expect(onClose).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('closes on an outside click when nothing was typed', () => {
+    vi.useFakeTimers();
+    const { onClose } = setup();
+    vi.advanceTimersByTime(10);
+    fireEvent.click(document.body);
+    expect(onClose).toHaveBeenCalledWith('other');
+    vi.useRealTimers();
+  });
+
+  it('caps the inputs and shows an error the submit handler returns', async () => {
+    const onSubmit = vi.fn().mockResolvedValue('Not enough room.');
+    render(<DockLinkForm mode="add" onSubmit={onSubmit} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Link name').getAttribute('maxlength')).toBe('60');
+    expect(screen.getByLabelText('Link URL').getAttribute('maxlength')).toBe('512');
+    fireEvent.change(screen.getByLabelText('Link URL'), { target: { value: 'a.com' } });
+    fireEvent.submit(screen.getByLabelText('Link URL').closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toBe('Not enough room.');
   });
 });

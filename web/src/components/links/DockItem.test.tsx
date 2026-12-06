@@ -32,6 +32,26 @@ describe('DockItem accessible names', () => {
   });
 });
 
+describe('DockItem icons and privacy', () => {
+  it('makes no image request by default and gives each site its own avatar colour', () => {
+    const { container } = render(
+      <>
+        <DockItem link={{ name: 'GitHub', url: 'https://github.com', icon: '' }} />
+        <DockItem link={{ name: 'Gmail', url: 'https://gmail.com', icon: '' }} />
+      </>,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    const avatars = [...container.querySelectorAll<HTMLElement>('.link-avatar')];
+    expect(avatars.map((a) => a.textContent)).toEqual(['G', 'G']);
+    expect(avatars[0]!.style.getPropertyValue('--avatar-h')).not.toBe(avatars[1]!.style.getPropertyValue('--avatar-h'));
+  });
+
+  it('loads a site icon only when switched on, with empty alt', () => {
+    const { container } = render(<DockItem link={{ name: 'GitHub', url: 'https://github.com', icon: '' }} siteIcons />);
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
+  });
+});
+
 it('keeps the link and its image from starting a native drag', () => {
   const { container } = render(<DockItem link={{ name: 'Mail', url: 'https://mail.example.com', icon: '' }} />);
   expect(container.querySelector('a')?.getAttribute('draggable')).toBe('false');
