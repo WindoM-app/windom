@@ -387,6 +387,19 @@
   border-radius: var(--r-xs);
   flex-shrink: 0;
 }
+.history-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-xs);
+  background: hsl(var(--avatar-h) 42% 30%);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+}
 .history-title {
   font-size: 0.72rem;
   color: rgba(255, 255, 255, 0.72);
