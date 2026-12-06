@@ -28,10 +28,32 @@ const watchlistSchema = z.array(z.string().max(100)).max(500);
 /** One widget's place on the dashboard grid (#591). Bounds are generous: the client clamps. */
 const gridItemSchema = z.object({
   i: z.string().min(1).max(32),
-  x: z.number().int().min(0).max(64),
-  y: z.number().int().min(0).max(64),
-  w: z.number().int().min(1).max(64),
-  h: z.number().int().min(1).max(64),
+  x: z.number().int().min(0).max(128),
+  y: z.number().int().min(0).max(128),
+  w: z.number().int().min(1).max(128),
+  h: z.number().int().min(1).max(128),
+  /** Where the content sits in its cells. */
+  a: z.enum(['start', 'center', 'end']).optional(),
+  /** Stacking order. */
+  z: z.number().int().min(-50).max(50).optional(),
+  /** Whether the item may overlap others. */
+  ov: z.boolean().optional(),
+  /** Appearance. Strict: an unknown key is a client bug, not something to keep. */
+  ap: z
+    .strictObject({
+      s: z.enum(['g', 't', 'o', 'c', 's']).optional(),
+      c: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
+        .optional(),
+      sh: z.number().int().min(0).max(3).optional(),
+      e: z
+        .array(z.enum(['b', 'n', 'g', 'i']))
+        .max(4)
+        .optional(),
+      r: z.number().int().min(0).max(4).optional(),
+    })
+    .optional(),
 });
 const gridLayoutSchema = z.array(gridItemSchema).max(40);
 /** Optional widgets (sidebar sections, search) the user put on the grid. */
@@ -160,11 +182,12 @@ export const settingsSectionSchema = z.object({
   /** The dashboard grid: where each widget sits. Whether it shows stays in its own section. */
   layout: z
     .object({
-      v: z.literal(1),
+      v: z.union([z.literal(1), z.literal(2)]),
       items: gridLayoutSchema,
       small: gridLayoutSchema,
       template: z.string().max(40),
       pinned: pinnedSchema,
+      off: pinnedSchema,
     })
     .partial()
     .optional(),
