@@ -10,6 +10,7 @@
 import { GRID, SCALE, fine } from './grid-engine/spec';
 import { LAYOUT_VERSION } from './grid-engine/migrate';
 import { normaliseAp, type ItemAppearance } from './grid-engine/appearance';
+import { isLayered, layerOf, overlaps } from './grid-engine/layers';
 
 export interface GridItem {
   /** Widget id. */
@@ -268,16 +269,12 @@ export function gridShape(width: number, height: number): GridShape {
   return { cols, rows, colWidth: cellSize(width, cols), rowHeight: Math.max(1, cellSize(height, rows)), small };
 }
 
-const overlaps = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inBounds = (p: Place, cols: number, rows: number) =>
+  p.x >= 0 && p.y >= 0 && p.x + p.w <= cols && p.y + p.h <= rows;
 
+/** Inside the grid and clear of every tile that is an obstacle: layered tiles are none (#639). */
 function fits(place: Place, taken: Place[], cols: number, rows: number): boolean {
-  return (
-    place.x >= 0 &&
-    place.y >= 0 &&
-    place.x + place.w <= cols &&
-    place.y + place.h <= rows &&
-    !taken.some((t) => overlaps(place, t))
-  );
+  return inBounds(place, cols, rows) && !taken.some((t) => !isLayered(t) && overlaps(place, t));
 }
 
 /** The first free spot of this size, reading the grid row by row; null when none. */
@@ -303,10 +300,10 @@ function isItem(value: unknown): value is GridItem {
 /** The item's alignment, if it is one we know; anything else is dropped. */
 const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.has(item.a) ? { a: item.a } : {});
 
-/** What an item says about itself besides its place: alignment and appearance, cleaned. Carried through every sanitise and placement. */
-const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance } => {
+/** What an item says about itself besides its place: alignment, appearance and layer, cleaned. Carried through every sanitise and placement. */
+const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance; ov?: true; z?: number } => {
   const ap = normaliseAp(item.ap, item.i);
-  return { ...alignOf(item), ...(ap ? { ap } : {}) };
+  return { ...alignOf(item), ...(ap ? { ap } : {}), ...layerOf(item) };
 };
 
 /** `id` with this appearance (cleaned; none puts the widget's own look back). */
@@ -359,7 +356,9 @@ export function sanitizeLayout(
     const h = Math.min(rows, Math.max(spec.minH, item.h));
     const clamped = { x: Math.min(Math.max(0, item.x), cols - w), y: Math.min(Math.max(0, item.y), rows - h), w, h };
     const fallback = WIDGETS[item.i][small ? 'small' : 'big'];
+    // A layered tile needs only the grid: it is no obstacle and meets none.
     const place =
+      (isLayered(item) ? clamped : undefined) ??
       [clamped, fallback].find((p) => fits(p, placed, cols, rows)) ??
       findSpot(w, h, placed, cols, rows) ??
       findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
@@ -379,8 +378,10 @@ export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: nu
   const moving = layout.find((g) => g.i === id);
   if (!moving) return null;
   const others = layout.filter((g) => g.i !== id);
-  if (to.x < 0 || to.y < 0 || to.x + to.w > cols || to.y + to.h > rows) return null;
-  const hit = others.filter((g) => overlaps(g, to));
+  if (!inBounds(to, cols, rows)) return null;
+  // A layered tile may land anywhere in the grid; and layered tiles are not in the way of the others.
+  if (isLayered(moving)) return layout.map((g) => (g.i === id ? { ...g, ...to } : g));
+  const hit = others.filter((g) => !isLayered(g) && overlaps(g, to));
   if (hit.length === 0) return layout.map((g) => (g.i === id ? { ...g, ...to } : g));
   if (hit.length > 1) return null;
   const [other] = hit;
@@ -459,7 +460,7 @@ export function keptFor(
   };
 }
 
-/** Resize `id` in place to `size`; null when it would leave the grid, go under its minimum, or cover another widget. */
+/** Resize `id` in place to `size`; null when it would leave the grid, go under its minimum, or (unless it is layered) cover another widget. */
 export function resizeWidget(
   layout: GridItem[],
   id: WidgetId,
@@ -470,15 +471,8 @@ export function resizeWidget(
   const item = layout.find((g) => g.i === id);
   if (!item || size.w < WIDGETS[id].minW || size.h < WIDGETS[id].minH) return null;
   const place = { x: item.x, y: item.y, ...size };
-  if (
-    !fits(
-      place,
-      layout.filter((g) => g.i !== id),
-      cols,
-      rows,
-    )
-  )
-    return null;
+  const taken = isLayered(item) ? [] : layout.filter((g) => g.i !== id);
+  if (!fits(place, taken, cols, rows)) return null;
   return layout.map((g) => (g.i === id ? { ...g, ...place } : g));
 }
 
@@ -518,9 +512,10 @@ export function placeWidget(
   const { cols, rows } = shape;
   const h = Math.max(spec.minH, Math.round((usual.h * rows) / STORED_ROWS));
   const want = { x: usual.x, w: Math.min(cols, usual.w), h, y: Math.round((usual.y * rows) / STORED_ROWS) };
-  const place = fits(want, layout, cols, rows)
-    ? want
-    : (findSpot(want.w, want.h, layout, cols, rows) ?? findSpot(spec.minW, spec.minH, layout, cols, rows));
+  const place =
+    (isLayered(usual) && inBounds(want, cols, rows)) || fits(want, layout, cols, rows)
+      ? want
+      : (findSpot(want.w, want.h, layout, cols, rows) ?? findSpot(spec.minW, spec.minH, layout, cols, rows));
   return place ? [...layout, { i: id, ...place, ...traitsOf(usual) }] : null;
 }
 

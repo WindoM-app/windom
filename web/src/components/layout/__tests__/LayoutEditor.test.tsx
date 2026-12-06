@@ -56,6 +56,9 @@ function setup({
   return { onSave, onDone, hide };
 }
 
+/** The editor's spoken status (the dialog's stepper is a status too). */
+const said = () => document.querySelector('p[role="status"]')?.textContent;
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
@@ -186,5 +189,35 @@ describe('LayoutEditor', () => {
     setup();
     fireEvent.keyDown(screen.getByLabelText(/^Weather:/), { key: 'a' });
     expect(screen.getByRole('dialog', { name: /Weather.*appearance/ })).toBeTruthy();
+  });
+
+  it('floats a tile above the others from the appearance dialog, keeps it over a tile, and undoes it', () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Weather appearance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Float above other widgets' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(said()).toBe('Weather: layer 1');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'weather', ov: true, z: 1 }));
+    // It floats, so a nudge into the links tile is accepted rather than refused.
+    const weather = screen.getByLabelText(/^Weather:/);
+    const free = WIDGETS.links.big.x - (WIDGETS.weather.big.x + WIDGETS.weather.big.w);
+    for (let n = 0; n <= free; n++) fireEvent.keyDown(weather, { key: 'ArrowRight' });
+    expect(said()).not.toMatch(/cannot/);
+    expect(weather.style.getPropertyValue('--z')).not.toBe('');
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    while (!undo.disabled) fireEvent.click(undo);
+    expect(weather.style.getPropertyValue('--z')).toBe('');
+  });
+
+  it('a floating tile over another is lifted in the editor as on the page', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Weather appearance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Float above other widgets' }));
+    const weather = screen.getByLabelText(/^Weather:/);
+    expect(weather.dataset.lift).toBeUndefined();
+    const free = WIDGETS.links.big.x - (WIDGETS.weather.big.x + WIDGETS.weather.big.w);
+    for (let n = 0; n <= free; n++) fireEvent.keyDown(weather, { key: 'ArrowRight' });
+    expect(weather.dataset.lift).toBe('2');
   });
 });

@@ -50,7 +50,7 @@ export function DashboardGrid() {
       {layout.map((item) => (
         <div
           key={item.i}
-          {...tileProps(item, alignFor(item), {
+          {...tileProps(item, layout, alignFor(item), {
             style: { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` },
           })}
         >

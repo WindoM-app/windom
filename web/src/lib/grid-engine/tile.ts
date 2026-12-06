@@ -2,22 +2,34 @@ import type { CSSProperties } from 'react';
 import type { Align, GridItem } from '../dashboard-grid';
 import { aspectOf, sizeClass } from './size';
 import { apProps } from './appearance';
+import { isLayered, liftOf, stackIndex } from './layers';
 
 /**
  * Everything a tile says about itself, as props for its element. The one place
  * a span of cells becomes CSS: `--span-w` / `--span-h` feed the density unit
  * `--u` (styles/globals/03-grid.css), `data-size` and `data-aspect` feed the
- * tier rules. Both the page and the editor spread this, so a widget looks the
- * same in each.
+ * tier rules. A layered tile (#639) also says where it is in the stack (`--z`)
+ * and, when it covers another tile, how high it floats (`data-lift`, 1..3,
+ * with the shadow to match). `items` is the layout the tile is in, so the page
+ * and the editor, which both spread this, stack identically.
  */
-export function tileProps(item: GridItem, align: Align, extra: { className?: string; style?: CSSProperties } = {}) {
-  const { style: apStyle, ...apAttrs } = apProps(item.ap, item.i);
+export function tileProps(
+  item: GridItem,
+  items: readonly GridItem[],
+  align: Align,
+  extra: { className?: string; style?: CSSProperties } = {},
+) {
+  const lift = liftOf(item, items);
+  // A tile that floats over another casts its shadow: the user's, or a medium one.
+  const { style: apStyle, ...apAttrs } = apProps(lift ? { ...item.ap, sh: lift } : item.ap, item.i);
+  const layer: Record<string, number> = isLayered(item) ? { '--z': stackIndex(item, items) } : {};
   return {
     ...apAttrs,
+    ...(lift ? { 'data-lift': lift } : {}),
     className: `grid-tile grid-tile-${item.i}${extra.className ? ` ${extra.className}` : ''}`,
     'data-align': align,
     'data-size': sizeClass(item.w, item.h),
     'data-aspect': aspectOf(item.w, item.h),
-    style: { '--span-w': item.w, '--span-h': item.h, ...apStyle, ...extra.style } as CSSProperties,
+    style: { '--span-w': item.w, '--span-h': item.h, ...layer, ...apStyle, ...extra.style } as CSSProperties,
   };
 }

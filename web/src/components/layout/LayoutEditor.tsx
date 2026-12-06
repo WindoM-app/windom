@@ -28,13 +28,15 @@ import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
+import { withLayer } from '../../lib/grid-engine/layers';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
 
-// Widgets may pass over each other while dragged; on drop moveWidget either
-// swaps with the one widget underneath or refuses, so nothing ends up stacked.
+// Widgets may pass over each other while dragged; on drop moveWidget lets a
+// floating (ov) tile stay over others and otherwise either swaps with the one
+// widget underneath or refuses, so nothing but a floating tile ends up stacked.
 const overlapWhileDragging: Compactor = { ...noCompactor, allowOverlap: true };
 
 interface Props {
@@ -295,7 +297,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         {draft.map((g) => (
           <div
             key={g.i}
-            {...tileProps(g, alignFor(g), { className: 'grid-edit-tile' })}
+            {...tileProps(g, draft, alignFor(g), { className: 'grid-edit-tile' })}
             tabIndex={0}
             aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
             onKeyDown={onTileKey(g.i)}
@@ -320,6 +322,12 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           anchor={styling.anchor}
           onChange={(ap) =>
             commit(withAppearance(draft, styling.id, ap), `${WIDGETS[styling.id].label}: appearance changed`)
+          }
+          onLayer={(patch) =>
+            commit(
+              withLayer(draft, styling.id, patch),
+              `${WIDGETS[styling.id].label}: ${patch.z === undefined ? (patch.ov ? 'floats above other widgets' : 'back in the grid') : `layer ${patch.z}`}`,
+            )
           }
           onClose={closeStyling}
         />
