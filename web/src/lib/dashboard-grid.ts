@@ -21,6 +21,15 @@ export interface GridItem {
   h: number;
   /** Where the content sits in its cells, when the user chose; the widget's own default otherwise. */
   a?: Align;
+  /** Where the content sits down the tile, and which way it runs. Same rules as `a`. */
+  va?: Align;
+  d?: 'row' | 'col';
+  /** Locked: cannot be moved, resized or removed. */
+  lk?: boolean;
+  /** Group id: tiles sharing one are selected, moved and locked together. */
+  g?: string;
+  /** Size modes: cells gained on hover (h) and when open (o), as [wider, taller], and the anchor they grow from. */
+  m?: { h?: [number, number]; o?: [number, number]; an?: 'nw' | 'n' | 'ne' | 'w' | 'c' | 'e' | 'sw' | 's' | 'se' };
   /** Stacking order (layout v2). */
   z?: number;
   /** May overlap other items (layout v2). */

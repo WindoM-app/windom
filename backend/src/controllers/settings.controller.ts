@@ -32,8 +32,25 @@ const gridItemSchema = z.object({
   y: z.number().int().min(0).max(128),
   w: z.number().int().min(1).max(128),
   h: z.number().int().min(1).max(128),
-  /** Where the content sits in its cells. */
+  /** Where the content sits in its cells, across (a) and down (va), and which way it runs (d). */
   a: z.enum(['start', 'center', 'end']).optional(),
+  va: z.enum(['start', 'center', 'end']).optional(),
+  d: z.enum(['row', 'col']).optional(),
+  /** Locked: cannot be moved, resized or removed. */
+  lk: z.boolean().optional(),
+  /** Group id: tiles with the same one are selected, moved and locked together. */
+  g: z.string().min(1).max(8).optional(),
+  /**
+   * Size modes: how many cells the tile grows by on hover (h) and when open (o), as [wider, taller],
+   * and from which corner or edge (an) it grows.
+   */
+  m: z
+    .strictObject({
+      h: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
+      o: z.tuple([z.number().int().min(0).max(64), z.number().int().min(0).max(64)]).optional(),
+      an: z.enum(['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se']).optional(),
+    })
+    .optional(),
   /** Stacking order. */
   z: z.number().int().min(-50).max(50).optional(),
   /** Whether the item may overlap others. */
@@ -51,7 +68,10 @@ const gridItemSchema = z.object({
         .array(z.enum(['b', 'n', 'g', 'i']))
         .max(4)
         .optional(),
+      /** Legacy corner step 0-4, read once and replaced by `rr`. */
       r: z.number().int().min(0).max(4).optional(),
+      /** Corner radius as a percent of the tile's short side; 100 is a pill or circle. */
+      rr: z.number().int().min(0).max(100).optional(),
     })
     .optional(),
 });

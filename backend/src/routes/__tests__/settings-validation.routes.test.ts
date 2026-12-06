@@ -204,6 +204,41 @@ describe('settings dashboard layout', () => {
     expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 2, items, off: ['finance'] } });
   });
 
+  it('keeps va, d, lk, g, m and a continuous radius', async () => {
+    const items = [
+      {
+        i: 'player',
+        x: 0,
+        y: 0,
+        w: 8,
+        h: 4,
+        va: 'end',
+        d: 'col',
+        lk: true,
+        g: 'ab12',
+        m: { h: [4, 2], o: [20, 12], an: 'se' },
+        ap: { rr: 100 },
+      },
+    ];
+    expect((await put({ v: 2, items })).statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 2, items } });
+  });
+
+  it.each([
+    [{ va: 'middle' }],
+    [{ d: 'diag' }],
+    [{ lk: 'yes' }],
+    [{ g: '' }],
+    [{ g: 'toolonggroup' }],
+    [{ m: { h: [1] } }],
+    [{ m: { an: 'up' } }],
+    [{ m: { nope: 1 } }],
+    [{ ap: { rr: 101 } }],
+  ])('refuses a bad item field %#', async (extra) => {
+    const res = await put({ v: 2, items: [{ i: 'clock', x: 0, y: 0, w: 1, h: 1, ...extra }] });
+    expect(res.statusCode).toBe(400);
+  });
+
   it.each([
     [{ c: 'red' }],
     [{ c: '#12345' }],
