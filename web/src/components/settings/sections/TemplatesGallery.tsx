@@ -15,6 +15,7 @@ import {
   applyTemplate,
   captureTemplate,
   shownInTemplate,
+  templatesFit,
   type SettingsTemplate,
 } from '../../../lib/templates';
 
@@ -98,7 +99,12 @@ export function TemplatesGallery() {
     const trimmed = name.trim();
     if (!trimmed || saved.length >= MAX_SAVED_TEMPLATES) return;
     const id = `mine-${Date.now().toString(36)}`;
-    void update('templates', { saved: [...saved, captureTemplate(settings, trimmed, id)] });
+    const next = [...saved, captureTemplate(settings, trimmed, id)];
+    if (!templatesFit(next)) {
+      setStatus('This layout is too large to save with your other templates. Delete one first.');
+      return;
+    }
+    void update('templates', { saved: next });
     void update('layout', { template: id });
     setName('');
     setStatus(`Saved ${trimmed}`);

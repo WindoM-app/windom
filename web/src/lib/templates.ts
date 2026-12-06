@@ -145,6 +145,14 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
 
 export const TEMPLATES: SettingsTemplate[] = COARSE_TEMPLATES.map((t) => ({ ...t, layout: scaleItems(t.layout) }));
 
+/** Most of chrome.storage.sync's 8192 bytes per item the saved templates may take, with room for the key. */
+const TEMPLATES_BUDGET_BYTES = 7600;
+
+/** Whether this list of saved templates still fits one sync item. Appearance makes a template's size depend on what it holds, so the count alone is not a guard. */
+export function templatesFit(saved: readonly SavedTemplate[]): boolean {
+  return new TextEncoder().encode('templates' + JSON.stringify({ saved })).length <= TEMPLATES_BUDGET_BYTES;
+}
+
 /** The settings patch that applies a template, built-in or saved. */
 export function applyTemplate(
   template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned'>,

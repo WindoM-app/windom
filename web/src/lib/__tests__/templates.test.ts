@@ -10,7 +10,14 @@ import {
   sanitizeLayout,
   type GridItem,
 } from '../dashboard-grid';
-import { MAX_SAVED_TEMPLATES, TEMPLATES, applyTemplate, captureTemplate, shownInTemplate } from '../templates';
+import {
+  MAX_SAVED_TEMPLATES,
+  TEMPLATES,
+  applyTemplate,
+  captureTemplate,
+  shownInTemplate,
+  templatesFit,
+} from '../templates';
 
 const overlap = (a: GridItem, b: GridItem) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -83,5 +90,20 @@ describe('saved templates', () => {
     const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
     const saved = Array.from({ length: MAX_SAVED_TEMPLATES }, () => one);
     expect(itemBytes('templates', { saved })).toBeLessThan(7600);
+  });
+
+  it('templatesFit refuses a list that would not fit one sync item, appearance included', () => {
+    const ap: NonNullable<GridItem['ap']> = { s: 't', c: '#aabbcc', sh: 3, e: ['b', 'n', 'g', 'i'], r: 4 };
+    const items = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+      ap,
+    }));
+    const one = { ...captureTemplate(settings, 'x'.repeat(40), 'mine-zzzzzzzzz'), items };
+    expect(templatesFit([one])).toBe(true);
+    expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => one))).toBe(false);
   });
 });
