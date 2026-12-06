@@ -74,7 +74,7 @@ export function useDashboardLayout(): {
   /** Stores the drawn layout; a reason when it would not fit sync storage and so was not stored. */
   save: (drawn: GridItem[]) => string | void;
   /** Reset's part outside the drawn tiles: hidden core widgets come back, the template badge goes. */
-  resetShared: () => void;
+  resetShared: () => () => void;
   /** The layout's stored places, for putting a widget back where it was. */
   remembered: (id: WidgetId) => GridItem | undefined;
   hidden: Map<WidgetId, HiddenReason>;
@@ -110,7 +110,12 @@ export function useDashboardLayout(): {
     },
     [update, patchFor, stored],
   );
-  const resetShared = useCallback(() => void update('layout', { off: [], template: '' }), [update]);
+  const resetShared = useCallback(() => {
+    const off = stored.off ?? [];
+    void update('layout', { off: [], template: '' });
+    // Undo of the reset turns the same widgets back off.
+    return () => void update('layout', { off: [...off] });
+  }, [update, stored.off]);
   const remembered = useCallback(
     (id: WidgetId) => (shape.small ? stored.small : stored.items)?.find((g) => g.i === id),
     [stored, shape.small],

@@ -35,7 +35,9 @@ function setup({
   hidden = new Map(),
   show = vi.fn(() => true),
   remembered = vi.fn(() => undefined),
+  onResetShared,
 }: {
+  onResetShared?: () => () => void;
   hidden?: Map<WidgetId, HiddenReason>;
   show?: (id: WidgetId, reason: HiddenReason) => boolean;
   remembered?: (id: WidgetId) => GridItem | undefined;
@@ -52,6 +54,7 @@ function setup({
       height={800}
       onSave={onSave}
       onDone={onDone}
+      onResetShared={onResetShared}
       hidden={hidden}
       hide={hide}
       show={show}
@@ -363,6 +366,75 @@ describe('LayoutEditor', () => {
       fireEvent.keyDown(tile('Quote'), { key: 'l' });
       expect(said()).toBe('2 widgets locked');
       expect(tile('Main focus').dataset.locked).toBe('true');
+    });
+  });
+
+  describe('undo takes back what a step switched, not only the tiles', () => {
+    const undo = () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    it('undoing the removal of a core widget turns it back on', () => {
+      const show = vi.fn(() => true);
+      const { hide } = setup({ show });
+      fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'Delete' });
+      expect(hide).toHaveBeenCalledWith('quote');
+      undo();
+      expect(screen.getByLabelText(/^Quote:/)).toBeTruthy();
+      expect(show).toHaveBeenCalledWith('quote', 'off');
+    });
+
+    it('undoing an add turns a switched-off widget back off', () => {
+      const show = vi.fn(() => true);
+      const remembered = vi.fn(() => ({ i: 'quote' as const, ...quotePlace }));
+      const { hide } = setup({ hidden: new Map([['quote', 'off']]), show, remembered });
+      fireEvent.click(screen.getByRole('button', { name: 'Add a widget' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Quote\s*Turned off$/ }));
+      undo();
+      expect(screen.queryByLabelText(/^Quote:/)).toBeNull();
+      expect(hide).toHaveBeenCalledWith('quote');
+    });
+
+    it('undoing a reset puts back the widgets it brought back', () => {
+      const restore = vi.fn();
+      const onResetShared = vi.fn(() => restore);
+      setup({ onResetShared });
+      fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowRight' });
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+      expect(onResetShared).toHaveBeenCalledTimes(1);
+      expect(restore).not.toHaveBeenCalled();
+      undo();
+      expect(restore).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('the window changes shape while editing', () => {
+    const narrow = gridShape(900, 800);
+    const narrowLayout = layoutFor(defaultLayout, narrow);
+
+    it('saves the wide edits as wide, then edits the narrow layout from scratch (no wide draft in narrow cells)', () => {
+      const onSave = vi.fn();
+      const props = {
+        onDone: vi.fn(),
+        hidden: new Map<WidgetId, HiddenReason>(),
+        hide: vi.fn(),
+        show: vi.fn(() => true),
+        remembered: () => undefined,
+        onSave,
+      };
+      const { rerender } = render(<LayoutEditor shape={shape} layout={layout} width={1280} height={800} {...props} />);
+      fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowRight' });
+      rerender(<LayoutEditor shape={narrow} layout={narrowLayout} width={900} height={800} {...props} />);
+      // The pending wide edit is stored on the way out, not lost and not written into the narrow list.
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0]![0]).toContainEqual({ i: 'quote', ...quotePlace, x: quotePlace.x + 1 });
+      // What is drawn and what a later save carries is the narrow layout, inside the narrow grid.
+      act(() => vi.advanceTimersByTime(1000));
+      for (const g of narrowLayout) expect(screen.getByLabelText(new RegExp(`^${WIDGETS[g.i].label}:`))).toBeTruthy();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowLeft' });
+      act(() => vi.advanceTimersByTime(1000));
+      const saved = onSave.mock.lastCall![0] as GridItem[];
+      for (const g of saved) expect(g.x + g.w, `${g.i} inside ${narrow.cols} columns`).toBeLessThanOrEqual(narrow.cols);
     });
   });
 });

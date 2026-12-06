@@ -52,6 +52,28 @@ describe('TemplatesGallery', () => {
     expect(screen.getByText(/the most there is room for/)).toBeTruthy();
   });
 
+  it('says that locks and groups on the current layout are replaced, and Undo brings them back', () => {
+    const items = [
+      { i: 'clock', x: 10, y: 4, w: 32, h: 10, lk: true },
+      { i: 'quote', x: 10, y: 16, w: 16, h: 6, g: 'g1' },
+      { i: 'focus', x: 30, y: 16, w: 16, h: 6, g: 'g1' },
+    ];
+    settings = { ...defaultSettings, layout: { ...defaultSettings.layout, items } as never };
+    render(<TemplatesGallery />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Minimal' }));
+    expect(screen.getByText(/Applied Minimal.*lock.*group.*replaced/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(updateMultiple).toHaveBeenLastCalledWith(
+      expect.objectContaining({ layout: expect.objectContaining({ items }) }),
+    );
+  });
+
+  it('adds nothing to the message when there were no locks or groups', () => {
+    render(<TemplatesGallery />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Minimal' }));
+    expect(screen.getByText('Applied Minimal')).toBeTruthy();
+  });
+
   it('shows a visible status with Undo after applying, and the saved count', () => {
     render(<TemplatesGallery />);
     expect(screen.getByText('0 of 6 saved')).toBeTruthy();

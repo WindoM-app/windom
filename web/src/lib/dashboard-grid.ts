@@ -588,6 +588,30 @@ export function resizeWidget(
   return layout.map((g) => (g.i === id ? { ...g, ...place } : g));
 }
 
+/**
+ * A floating tile put back in the grid (its layer cleared). A tile that covers others cannot stay where it is,
+ * as two solid tiles would share cells: it takes the first free spot of its size. Null when there is none, or
+ * when the tile is locked and would have to move.
+ */
+export function putBackInGrid(layout: GridItem[], id: WidgetId, cols: number, rows: number): GridItem[] | null {
+  const item = layout.find((g) => g.i === id);
+  if (!item) return null;
+  const solid = layout.filter((g) => g.i !== id && !isLayered(g));
+  let place: Place = { x: item.x, y: item.y, w: item.w, h: item.h };
+  if (!fits(place, solid, cols, rows)) {
+    const spot = isLocked(item) ? null : findSpot(item.w, item.h, solid, cols, rows);
+    if (!spot) return null;
+    place = spot;
+  }
+  return layout.map((g) => {
+    if (g.i !== id) return g;
+    const next = { ...g, ...place };
+    delete next.ov;
+    delete next.z;
+    return next;
+  });
+}
+
 /** The layout without `id` (a group it was in is dissolved if that leaves it short); null when the tile is locked or not there. */
 export function removeWidget(layout: GridItem[], id: WidgetId): GridItem[] | null {
   const item = layout.find((g) => g.i === id);
