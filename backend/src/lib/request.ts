@@ -8,13 +8,18 @@ import type { SessionMeta } from '../types/auth.types.js';
  *   - A https://*.chromiumapp.org URI - if `extensionRedirectBase` is set, only URIs that
  *     start with that base are accepted (locks to a specific extension ID); otherwise any
  *     chromiumapp.org URI is accepted (dev/test fallback).
+ *   - An exact match against one of `extraAllowed` (fixed, code-owned URIs such as the website's sign-in page).
  */
+export const WEB_SIGNIN_REDIRECT_URIS: readonly string[] = ['https://windom.app/signin'];
+
 export function isAllowedRedirectUri(
   uri: string,
   configured: string | undefined,
   extensionRedirectBase?: string,
+  extraAllowed: readonly string[] = [],
 ): boolean {
   if (configured && uri === configured) return true;
+  if (extraAllowed.includes(uri)) return true;
   try {
     const u = new URL(uri);
     if (u.protocol === 'https:' && u.hostname.endsWith('.chromiumapp.org')) {
