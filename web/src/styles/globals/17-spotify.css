@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   flex-direction: row;
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
   overflow: hidden;
   cursor: default;
   flex-shrink: 0;

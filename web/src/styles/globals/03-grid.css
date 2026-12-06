@@ -23,6 +23,8 @@
    (Unregistered, so the cq units resolve where --u is used, in the tile.) */
 .grid-tile {
   container-type: size;
+  /* One continuous corner radius (#645): --ap-rr percent of the short side, 100 = pill. Unset when the tile has no rr, so var(--tile-r, own) falls back. cq units resolve where it is used, in the tile. */
+  --tile-r: calc(min(100cqi, 100cqb) * var(--ap-rr) / 200);
   --u: min(calc(100cqi / var(--span-w, 1)), calc(100cqb / var(--span-h, 1)));
   /* One row of controls (a pill, a dock row, a search box): about two cells
      tall, and never taller than the tile it is in. Everything that was a fixed
@@ -40,15 +42,34 @@
 body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting-overlay) .grid-tile > * {
   pointer-events: auto;
 }
+/* Content position (#646): --ax runs along the start-to-end axis, --ay down the tile. A column
+   (the default) puts --ax on the cross axis; a row swaps them. Logical start/end, so RTL is free. */
+.grid-tile {
+  --ax: center;
+  --ay: center;
+  align-items: var(--ax);
+  justify-content: var(--ay);
+}
 .grid-tile[data-align='start'] {
-  align-items: flex-start;
+  --ax: flex-start;
 }
 .grid-tile[data-align='center'] {
-  align-items: center;
+  --ax: center;
   text-align: center;
 }
 .grid-tile[data-align='end'] {
-  align-items: flex-end;
+  --ax: flex-end;
+}
+.grid-tile[data-valign='start'] {
+  --ay: flex-start;
+}
+.grid-tile[data-valign='end'] {
+  --ay: flex-end;
+}
+.grid-tile[data-dir='row'] {
+  flex-direction: row;
+  align-items: var(--ay);
+  justify-content: var(--ax);
 }
 .grid-tile-focus > * {
   max-width: 100%;
@@ -302,26 +323,57 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   border-radius: var(--r-pill);
   background: rgba(0, 0, 0, 0.55);
 }
-.grid-edit-align button {
+.grid-edit-align {
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: var(--r-inner);
+}
+.position-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 12px);
+  grid-auto-rows: 9px;
+  gap: 1px;
+}
+.position-picker button,
+.grid-edit-direction {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 20px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
+  border: 0;
   background: none;
   color: inherit;
-  opacity: 0.65;
   cursor: pointer;
 }
-.grid-edit-align button:hover {
+.position-picker button::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.position-picker button:hover::after {
   opacity: 1;
 }
-.grid-edit-align button[aria-pressed='true'] {
-  border-color: rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.18);
+.position-picker button[aria-checked='true']::after {
+  width: 7px;
+  height: 7px;
   opacity: 1;
+}
+.grid-edit-direction {
+  width: 22px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  opacity: 0.65;
+}
+.grid-edit-direction:hover {
+  opacity: 1;
+}
+.grid-edit-direction[aria-pressed='true'] {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
 }
 /* Appearance: its own button, left of the alignment control. */
 .grid-edit-appearance {
@@ -379,17 +431,23 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   align-items: stretch;
   text-align: start;
 }
+/* A tile laid out in a row has no cross-axis stretch to fill its width: ask for it. */
+.grid-tile[data-dir='row'] > :is(.grid-card, .grid-search) {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .grid-card {
   position: relative;
   display: flex;
   height: 100%;
   min-height: 0;
-  border-radius: var(--r-card);
+  border-radius: var(--tile-r, var(--r-card));
 }
 .grid-card-scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--space-4);
+  /* A round corner (#645) would cut the first line: inset by ~30% of the radius. */
+  padding: max(var(--space-4), calc(var(--tile-r, 0px) * 0.3));
   overflow-y: auto;
 }
 .grid-card:has(.grid-card-scroll:empty) {
@@ -402,7 +460,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   height: 100%;
   max-height: calc(var(--ctl-h) * 1.1);
   padding: 0 calc(var(--ctl-h) * 0.3);
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
 }
 .grid-search svg {
   flex-shrink: 0;

@@ -75,7 +75,7 @@
 }
 /* While it floats over other tiles it casts the lift shadow (22-tile-surface.css, level 2). */
 .grid-tile[data-modes] > .size-box:is([data-mode='hover'], [data-mode='open']) > .np-frame {
-  border-radius: var(--r-card);
+  border-radius: var(--tile-r, var(--r-card));
   box-shadow:
     0 2px 3px -1px rgba(0, 0, 0, 0.2),
     0 10px 16px -8px rgba(0, 0, 0, 0.3);

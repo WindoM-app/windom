@@ -126,6 +126,26 @@ describe('saved templates', () => {
     expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => heavy))).toBe(false);
   });
 
+  it('counts the content position and direction of every tile (#646): four such templates fit, six are refused', () => {
+    // Worst case: every widget at its minimum, each carrying a, va and d (about 3 KB more over six templates).
+    const placed = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+      a: 'start' as const,
+      va: 'start' as const,
+      d: 'row' as const,
+    }));
+    const full = { ...settings, layout: { ...settings.layout, items: placed, pinned: [...pinnedAll] } };
+    const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
+    const list = (n: number) => Array.from({ length: n }, () => one);
+    expect(itemBytes('templates', { saved: list(6) })).toBeGreaterThan(8192);
+    expect(templatesFit(list(4))).toBe(true);
+    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
+  });
+
   it('a saved template keeps what floats', () => {
     const layout = {
       ...settings.layout,

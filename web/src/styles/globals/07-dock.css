@@ -18,7 +18,7 @@
 
 .dock-bar {
   padding: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
   /* Fixed to exactly one row height so extra rows are hidden */
   overflow: hidden;
 }
