@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withAppearance, type GridItem } from '../../../lib/dashboard-grid';
+import { withLayer } from '../../../lib/grid-engine/layers';
 import type { ItemAppearance } from '../../../lib/grid-engine/appearance';
 import { AppearanceEditor } from '../AppearanceEditor';
 
@@ -19,11 +20,13 @@ function Harness({
   id = 'clock',
   start,
   onChange,
+  onLayer,
   onClose,
 }: {
   id?: GridItem['i'];
   start?: ItemAppearance;
   onChange?: (ap: ItemAppearance | undefined) => void;
+  onLayer?: (patch: { ov?: boolean; z?: number }) => void;
   onClose?: () => void;
 }) {
   const [item, setItem] = useState(base(id, start));
@@ -38,6 +41,10 @@ function Harness({
           onChange={(ap) => {
             onChange?.(ap);
             setItem(withAppearance([item], id, ap)[0]);
+          }}
+          onLayer={(patch) => {
+            onLayer?.(patch);
+            setItem(withLayer([item], id, patch)[0]);
           }}
           onClose={onClose ?? (() => {})}
         />
@@ -120,6 +127,24 @@ describe('AppearanceEditor', () => {
     expect((more as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(less);
     expect(onChange).toHaveBeenLastCalledWith({ sh: 2 });
+  });
+
+  it('floats the tile above others and orders it, the stepper showing only once it floats', () => {
+    const onLayer = vi.fn();
+    render(<Harness onLayer={onLayer} />);
+    expect(screen.queryByRole('button', { name: 'Forward' })).toBeNull();
+    const float = screen.getByRole('button', { name: 'Float above other widgets' });
+    expect(float.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(float);
+    expect(onLayer).toHaveBeenLastCalledWith({ ov: true });
+    expect(float.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onLayer).toHaveBeenLastCalledWith({ z: 1 });
+    expect(screen.getByRole('group', { name: 'Order' }).textContent).toContain('1');
+    fireEvent.click(float);
+    expect(screen.queryByRole('button', { name: 'Forward' })).toBeNull();
   });
 
   it('toggles effects, which combine, in a fixed order', () => {

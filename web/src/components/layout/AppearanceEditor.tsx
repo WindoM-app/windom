@@ -12,6 +12,7 @@ import {
   type ItemAppearance,
   type Surface,
 } from '../../lib/grid-engine/appearance';
+import { Z_MAX, Z_MIN, isLayered } from '../../lib/grid-engine/layers';
 import { ColourField } from '../ui/ColourField';
 import { Segmented } from '../ui/Segmented';
 import { Stepper } from '../ui/Stepper';
@@ -22,6 +23,8 @@ interface Props {
   anchor: HTMLElement;
   /** The cleaned appearance, or undefined for none (the widget's own look). */
   onChange: (ap: ItemAppearance | undefined) => void;
+  /** Float the tile over others, and where in the stack (#639). */
+  onLayer: (patch: { ov?: boolean; z?: number }) => void;
   onClose: () => void;
 }
 
@@ -35,7 +38,7 @@ const HAS_COLOUR: ReadonlySet<Surface> = new Set(['t', 'o', 's']);
  * closes it (and only it, not edit mode) and focus goes back to where it
  * came from. Keys never reach the tile, whose arrows would move it.
  */
-export function AppearanceEditor({ item, anchor, onChange, onClose }: Props) {
+export function AppearanceEditor({ item, anchor, onChange, onLayer, onClose }: Props) {
   const label = WIDGETS[item.i].label;
   const ref = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(document.activeElement);
@@ -109,6 +112,29 @@ export function AppearanceEditor({ item, anchor, onChange, onClose }: Props) {
           </button>
         ))}
       </div>
+      <div className="appearance-effects appearance-layer" role="group" aria-label="Layer">
+        <button
+          type="button"
+          className="appearance-toggle"
+          aria-pressed={isLayered(item)}
+          onClick={() => onLayer({ ov: !isLayered(item) })}
+        >
+          Float above other widgets
+        </button>
+      </div>
+      {isLayered(item) && (
+        <div className="appearance-row">
+          <span className="appearance-name">Order</span>
+          <Stepper
+            label="Order"
+            value={item.z ?? 0}
+            min={Z_MIN}
+            max={Z_MAX}
+            steps={{ less: 'Back', more: 'Forward' }}
+            onChange={(z) => onLayer({ z })}
+          />
+        </div>
+      )}
       <button type="button" className="appearance-reset" disabled={!item.ap} onClick={() => onChange(undefined)}>
         Reset to default
       </button>

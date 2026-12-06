@@ -136,11 +136,11 @@ describe('apProps', () => {
   });
   it('tileProps spreads them, so the page and the editor agree', () => {
     const item: GridItem = { i: 'clock', x: 0, y: 0, w: 4, h: 4, ap: { s: 'o', c: '#ffd166' } };
-    const t = tileProps(item, 'center');
+    const t = tileProps(item, [item], 'center');
     expect(t['data-surface']).toBe('o');
     expect((t.style as Record<string, unknown>)['--ap-c']).toBe('#ffd166');
     expect((t.style as Record<string, unknown>)['--span-w']).toBe(4);
-    expect(tileProps({ ...item, ap: undefined }, 'center')).not.toHaveProperty('data-surface');
+    expect(tileProps({ ...item, ap: undefined }, [item], 'center')).not.toHaveProperty('data-surface');
   });
 });
 

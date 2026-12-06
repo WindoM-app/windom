@@ -106,4 +106,35 @@ describe('saved templates', () => {
     expect(templatesFit([one])).toBe(true);
     expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => one))).toBe(false);
   });
+
+  it('counts the layer of a floating tile: ov and z cost bytes, and a template of them still fits', () => {
+    const plain = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+    }));
+    const floating = plain.map((g) => ({ ...g, ov: true, z: -50 }));
+    const of = (items: GridItem[]) => ({ ...captureTemplate(settings, 'x'.repeat(40), 'mine-zzzzzzzzz'), items });
+    const bytes = (items: GridItem[]) => itemBytes('templates', { saved: [of(items)] });
+    expect(bytes(floating)).toBeGreaterThan(bytes(plain));
+    expect(templatesFit([of(floating)])).toBe(true);
+    // Eight of them with every widget floating and styled is still caught by the budget.
+    const ap: NonNullable<GridItem['ap']> = { s: 't', c: '#aabbcc', sh: 3, e: ['b', 'n', 'g', 'i'], r: 4 };
+    const heavy = of(floating.map((g) => ({ ...g, ap })));
+    expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => heavy))).toBe(false);
+  });
+
+  it('a saved template keeps what floats', () => {
+    const layout = {
+      ...settings.layout,
+      items: [
+        { i: 'clock' as const, x: 8, y: 4, w: 16, h: 6 },
+        { i: 'weather' as const, x: 10, y: 5, w: 8, h: 4, ov: true, z: 2 },
+      ],
+    };
+    const t = captureTemplate({ ...settings, layout }, 'n', 'mine-zzzzzzzzz');
+    expect(t.items.find((g) => g.i === 'weather')).toMatchObject({ ov: true, z: 2 });
+  });
 });

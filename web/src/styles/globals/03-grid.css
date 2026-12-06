@@ -33,6 +33,8 @@
   justify-content: center;
   min-width: 0;
   min-height: 0;
+  /* Only a tile that floats over others (#639) sets --z; the rest keep the cascade's order. */
+  z-index: var(--z, auto);
 }
 /* Widgets take clicks, except while focus mode hides them. */
 body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting-overlay) .grid-tile > * {
