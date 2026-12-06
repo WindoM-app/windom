@@ -5,7 +5,11 @@
 .settings-container {
   position: fixed;
   bottom: 10px;
-  left: 10px;
+  inset-inline-start: 10px;
+  /* The paper every block of writing in Settings sits on. Measured: white text at
+     the hint colour keeps >= 4.5:1 over it even above a pure white wallpaper. */
+  --settings-paper: rgba(14, 14, 18, 0.76);
+  --settings-ink-soft: rgba(255, 255, 255, 0.84);
   z-index: var(--z-modal);
   width: 42px;
   height: 42px;
@@ -86,7 +90,7 @@
 .settings-inner {
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: var(--settings-w);
   height: var(--settings-h);
   display: flex;
@@ -115,19 +119,19 @@
    than sitting on bare glass. This is the pattern throughout: the pane is a
    lens, regions that carry writing are paper laid on it. */
 .settings-nav {
-  background: var(--glass-ink);
+  background: var(--settings-paper);
   width: 140px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   padding: 20px 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .settings-nav-btn {
   background: transparent;
   border: none;
-  text-align: left;
+  text-align: start;
   padding: 10px 16px;
   font-size: var(--text-base);
   /* Was implicit 400 at 40% white - normal weight, barely-there colour, and
@@ -159,10 +163,11 @@
 
 .settings-close {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  width: 36px;
-  height: 36px;
+  top: 8px;
+  inset-inline-end: 12px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -171,7 +176,7 @@
   border: none;
   color: inherit;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.8;
   transition: all 0.25s ease;
 }
 .settings-close:hover {
@@ -181,15 +186,39 @@
 /* Settings Body */
 .settings-body {
   padding: 24px;
+  padding-block-start: 44px;
   overflow-y: auto;
   flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.5) transparent;
+}
+/* More below the fold: a fade says so, and goes when the end is reached. */
+.settings-main::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 36px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(14, 14, 18, 0.7));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.settings-main[data-more='true']::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-main::after {
+    transition: none;
+  }
 }
 
 /* The scrolling body sat flush against the panel's right edge, so its
    scrollbar ran straight into a 20px rounded corner and was clipped at both
    ends. Inset it far enough to clear the curve. */
 .settings-main {
-  padding-right: var(--space-2);
+  padding-inline-end: var(--space-2);
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -203,7 +232,7 @@
    This is the grouping element the settings sections already use - 35 of them
    across 20 files - so one rule grounds the whole surface. */
 .settings-group {
-  background: var(--glass-ink);
+  background: var(--settings-paper);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--r-control);
   padding: var(--space-4);
@@ -352,7 +381,7 @@ input[type='checkbox']:focus-visible {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  opacity: 0.6;
+  color: var(--settings-ink-soft);
 }
 .settings-hint a {
   color: rgba(255, 255, 255, 0.8);
@@ -460,7 +489,7 @@ input[type='checkbox']:focus-visible {
   justify-content: space-between;
   gap: 8px;
   padding: 0 6px 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-secondary);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -682,4 +711,132 @@ input[type='checkbox']:focus-visible {
   background: rgba(239, 68, 68, 0.2);
   border-color: rgba(239, 68, 68, 0.45);
   transform: scale(1.05);
+}
+
+/* ── Nav footer, status message ───────────────────────────── */
+.settings-nav-hint {
+  margin: auto 16px 0;
+  font-size: 12px;
+  color: var(--settings-ink-soft);
+}
+.settings-nav-hint kbd {
+  font: inherit;
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: var(--r-xs);
+}
+.settings-status-region {
+  position: sticky;
+  top: -20px;
+  z-index: 4;
+}
+.settings-message.success {
+  background: linear-gradient(rgba(34, 197, 94, 0.22), rgba(34, 197, 94, 0.22)), rgb(18, 18, 22);
+}
+.settings-message.error {
+  background: linear-gradient(rgba(239, 68, 68, 0.22), rgba(239, 68, 68, 0.22)), rgb(18, 18, 22);
+}
+
+/* ── Buttons shared by the confirm dialog and the danger zone ─ */
+.settings-btn {
+  padding: 9px 16px;
+  border-radius: var(--r-control);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.settings-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.settings-btn-primary {
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+  border-color: transparent;
+}
+.settings-btn-primary:hover {
+  background: #fff;
+}
+.settings-btn-danger {
+  background: rgba(220, 38, 38, 0.85);
+  border-color: rgba(252, 165, 165, 0.6);
+}
+.settings-btn-danger:hover {
+  background: rgba(220, 38, 38, 1);
+}
+.settings-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-confirm-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(0, 0, 0, 0.45);
+}
+.settings-confirm {
+  max-width: 380px;
+  padding: var(--space-5);
+  border-radius: var(--r-card);
+  background: rgba(14, 14, 18, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.settings-confirm-title {
+  margin: 0 0 var(--space-2);
+  font-size: 16px;
+  font-weight: 600;
+}
+.settings-confirm-body {
+  font-size: 14px;
+  color: var(--settings-ink-soft);
+}
+.settings-confirm-body ul {
+  margin: var(--space-2) 0;
+  padding-inline-start: 18px;
+}
+.settings-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.settings-danger {
+  border-color: rgba(248, 113, 113, 0.4);
+}
+.settings-danger .settings-section-heading {
+  color: #fecaca;
+}
+.settings-inline-error {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--error-edge);
+  background: rgba(127, 29, 29, 0.35);
+  font-size: 13px;
+  color: #fecaca;
+}
+.settings-btn-danger-outline {
+  border-color: rgba(252, 165, 165, 0.7);
+  color: #fecaca;
+}
+.settings-btn-danger-outline:hover {
+  background: rgba(220, 38, 38, 0.35);
+}
+.settings-readonly {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+/* Between the papers the pane is still clear glass, so the page behind (clock, greeting) read through the gaps. A light scrim quietens it. */
+.settings-main {
+  background: rgba(14, 14, 18, 0.34);
 }

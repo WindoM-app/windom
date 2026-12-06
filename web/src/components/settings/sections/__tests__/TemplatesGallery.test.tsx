@@ -16,7 +16,7 @@ const { TemplatesGallery } = await import('../TemplatesGallery');
 beforeEach(() => {
   vi.clearAllMocks();
   settings = defaultSettings;
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 describe('TemplatesGallery', () => {
@@ -50,5 +50,24 @@ describe('TemplatesGallery', () => {
     render(<TemplatesGallery />);
     expect((screen.getByLabelText('Template name') as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(/the most there is room for/)).toBeTruthy();
+  });
+
+  it('shows a visible status with Undo after applying, and the saved count', () => {
+    render(<TemplatesGallery />);
+    expect(screen.getByText('0 of 6 saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Minimal' }));
+    expect(screen.getByText('Applied Minimal')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(updateMultiple).toHaveBeenCalledTimes(2);
+  });
+
+  it('suffixes a name that is already taken', () => {
+    const one = captureTemplate(defaultSettings, 'Work', 'mine-x');
+    settings = { ...defaultSettings, templates: { saved: [one] } };
+    render(<TemplatesGallery />);
+    fireEvent.change(screen.getByLabelText('Template name'), { target: { value: 'work' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save current' }));
+    const patch = update.mock.calls[0][1] as Settings['templates'];
+    expect(patch.saved.map((t) => t.name)).toEqual(['Work', 'work 2']);
   });
 });

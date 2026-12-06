@@ -130,7 +130,7 @@ export function WeatherSettings() {
     <div>
       <div className="settings-group">
         <span id={unitLabelId} className="settings-label">
-          Temperature Unit:
+          Temperature unit
         </span>
         <GlassSelect
           labelledBy={unitLabelId}
@@ -144,7 +144,7 @@ export function WeatherSettings() {
       </div>
       <div className="settings-group" ref={containerRef} style={{ position: 'relative' }}>
         <label htmlFor={locationInputId} className="settings-label">
-          Location:
+          Location
         </label>
         <input
           id={locationInputId}
@@ -169,9 +169,19 @@ export function WeatherSettings() {
             {locating ? 'Locating…' : 'Use my current location'}
           </button>
         )}
-        {locationHint && (
-          <p id={locationHintId} className="settings-hint" role={locateError ? 'status' : undefined}>
-            {locationHint}
+        {locationHint &&
+          (locateError || (permission === 'denied' && !settings.weather.location.trim()) ? (
+            <p id={locationHintId} className="settings-inline-error" role="alert">
+              {locationHint}
+            </p>
+          ) : (
+            <p id={locationHintId} className="settings-hint">
+              {locationHint}
+            </p>
+          ))}
+        {settings.weather.location.trim() && (
+          <p className="settings-hint">
+            Currently: <strong>{settings.weather.location.trim()}</strong>
           </p>
         )}
         {open && results.length > 0 && (
