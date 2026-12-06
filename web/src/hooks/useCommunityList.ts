@@ -11,6 +11,12 @@ interface State {
   error: string | null;
 }
 
+/** More items without the ones already listed: a template whose likes changed between two pages can come up again. */
+function appendNew(have: CommunitySummary[], more: CommunitySummary[]): CommunitySummary[] {
+  const seen = new Set(have.map((t) => t.id));
+  return [...have, ...more.filter((t) => !seen.has(t.id))];
+}
+
 const FIRST: State = { items: [], next: null, loading: true, loadingMore: false, error: null };
 
 /**
@@ -54,7 +60,7 @@ export function useCommunityList(query: string, sort: Sort) {
     listCommunity({ q: debounced, sort, cursor })
       .then((page) => {
         if (mine === seq.current)
-          setState((s) => ({ ...s, loadingMore: false, items: [...s.items, ...page.items], next: page.nextCursor }));
+          setState((s) => ({ ...s, loadingMore: false, items: appendNew(s.items, page.items), next: page.nextCursor }));
       })
       .catch((err: unknown) => {
         if (mine === seq.current)

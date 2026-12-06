@@ -83,7 +83,14 @@ export function parseTemplateRef(input: string): string | null {
   const text = input.trim();
   if (!text) return null;
   const link = /^https?:\/\/(?:www\.)?windom\.app\/templates\/([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(text);
-  const id = link?.[1] ? decodeURIComponent(link[1]) : text;
+  let id = text;
+  if (link?.[1]) {
+    try {
+      id = decodeURIComponent(link[1]);
+    } catch {
+      return null; // a malformed %-escape is not an id
+    }
+  }
   return /^[A-Za-z0-9_-]{6,64}$/.test(id) ? id : null;
 }
 

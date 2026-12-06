@@ -78,7 +78,7 @@ function addressKey(url: string): string {
   try {
     const u = new URL(url);
     const path = u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '');
-    return `${u.protocol}//${u.hostname.replace(/^www\./, '').toLowerCase()}${u.port}${path}${u.search}${u.hash}`;
+    return `${u.protocol}//${u.hostname.replace(/^www\./, '').toLowerCase()}:${u.port}${path}${u.search}${u.hash}`;
   } catch {
     return url.trim().toLowerCase();
   }
@@ -124,7 +124,13 @@ export function parseImport(text: string, existing: readonly QuickLink[]): Impor
   let duplicates = 0;
   let invalid = 0;
   let truncated = 0;
-  for (const row of d.links as unknown[]) {
+  const rows = d.links as unknown[];
+  for (const [index, row] of rows.entries()) {
+    // Room is gone: the rest are not looked at (a huge file would otherwise be parsed row by row for nothing).
+    if (existing.length + add.length >= MAX_LINKS) {
+      truncated = rows.length - index;
+      break;
+    }
     const r = row as { name?: unknown; url?: unknown } | null;
     if (!r || typeof r.url !== 'string') {
       invalid++;
@@ -137,10 +143,6 @@ export function parseImport(text: string, existing: readonly QuickLink[]): Impor
     }
     if (known.some((u) => sameAddress(u, resolved.link.url))) {
       duplicates++;
-      continue;
-    }
-    if (existing.length + add.length >= MAX_LINKS) {
-      truncated++;
       continue;
     }
     known.push(resolved.link.url);
