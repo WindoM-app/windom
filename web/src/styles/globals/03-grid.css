@@ -251,6 +251,39 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
+.grid-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.grid-edit-btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.22);
+}
+/* Selection (#648): an outline on every selected tile, a badge for a locked or grouped one. */
+.grid-edit-tile[data-selected='true'] {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.95);
+  outline: 2px solid rgba(120, 180, 255, 0.9);
+  outline-offset: 1px;
+}
+.grid-edit-tile[data-locked='true'] {
+  cursor: not-allowed;
+}
+.grid-edit-tile[data-locked='true'] .react-resizable-handle {
+  display: none;
+}
+.grid-edit-badges {
+  position: absolute;
+  bottom: 4px;
+  left: 6px;
+  z-index: var(--z-raised);
+  display: flex;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
 .grid-edit-done {
   background: rgba(255, 255, 255, 0.9);
   color: #111;

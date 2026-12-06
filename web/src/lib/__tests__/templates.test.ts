@@ -146,6 +146,36 @@ describe('saved templates', () => {
     expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
   });
 
+  it('counts a lock and a group id on every tile (#648)', () => {
+    // Worst case: every widget at its minimum, locked and in one group with an 8-character id.
+    const placed = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+      lk: true as const,
+      g: 'abcdefgh',
+    }));
+    const plain = placed.map(({ lk: _lk, g: _g, ...rest }) => rest);
+    const full = { ...settings, layout: { ...settings.layout, items: placed, pinned: [...pinnedAll] } };
+    const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
+    expect(one.items.every((g) => g.lk === true && g.g === 'abcdefgh')).toBe(true);
+    const bare = captureTemplate(
+      { ...full, layout: { ...full.layout, items: plain } },
+      'x'.repeat(40),
+      'mine-zzzzzzzzz',
+    );
+    const list = (n: number) => Array.from({ length: n }, () => one);
+    const per = itemBytes('templates', { saved: [one] });
+    // Measured, reported in the PR: the cost per template, and how many of them the 7600-byte budget lets in.
+    expect(per - itemBytes('templates', { saved: [bare] })).toBeGreaterThan(0);
+    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
+    // 1411 bytes a template: five fit the 7600-byte budget, the sixth does not.
+    expect(per).toBe(1411);
+    expect(templatesFit(list(5))).toBe(true);
+  });
+
   it('a saved template keeps what floats', () => {
     const layout = {
       ...settings.layout,

@@ -12,6 +12,7 @@ import {
   moveWidget,
   withAppearance,
   resetPatch,
+  removeWidget,
   resizeWidget,
   defaultLayout,
   isOptional,
@@ -31,6 +32,17 @@ import { withDirection, withPosition, type Position } from '../../lib/grid-engin
 import { positionName } from '../ui/PositionPicker';
 import { withLayer } from '../../lib/grid-engine/layers';
 import { modeRect, withModes, type SizeMode } from '../../lib/grid-engine/modes';
+import {
+  groupItems,
+  isLocked,
+  membersOf,
+  moveGroup,
+  resizeGroup,
+  setLock,
+  ungroup,
+} from '../../lib/grid-engine/groups';
+import { GroupButtons } from '../ui/GroupButtons';
+import { LockToggle } from '../ui/LockToggle';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -91,13 +103,47 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     onDone();
   }, [flush, onDone]);
 
+  // The selection (#648): tiles clicked, whole groups at a time. Stale ids (removed, undone away) are ignored.
+  const [picked, setPicked] = useState<ReadonlySet<WidgetId>>(new Set());
+  const chosen = draft.filter((g) => picked.has(g.i));
+  const chosenIds = chosen.map((g) => g.i);
+  const clearPicked = useCallback(() => setPicked(new Set()), []);
+  const hasPicked = picked.size > 0;
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') finish();
+      if (event.key !== 'Escape') return;
+      // Escape clears a selection first; with none, it leaves edit mode.
+      if (hasPicked) clearPicked();
+      else finish();
+    };
+    // A click on empty ground clears the selection; tiles, the toolbar and dialogs keep it.
+    const onClick = (event: MouseEvent) => {
+      if (!(event.target as Element | null)?.closest?.('.grid-edit-tile, .grid-edit-toolbar, [role="dialog"]'))
+        clearPicked();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [finish]);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
+  }, [finish, hasPicked, clearPicked]);
+
+  /** Click selects the tile and its whole group; Shift-click adds to (or takes from) the selection. */
+  const select = (id: WidgetId, additive: boolean) => {
+    const ids = membersOf(draft, id).map((g) => g.i);
+    setPicked((now) => {
+      if (!additive) return new Set(ids);
+      const next = new Set(now);
+      const all = ids.every((i) => now.has(i));
+      for (const i of ids) {
+        if (all) next.delete(i);
+        else next.add(i);
+      }
+      return next;
+    });
+  };
 
   const place = (item: LayoutItem | null) => item && { x: item.x, y: item.y, w: item.w, h: item.h };
 
@@ -107,8 +153,14 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     const id = oldItem.i as WidgetId;
     setDrag(null);
     if (to.x === oldItem.x && to.y === oldItem.y) return;
+    // One tile of a group dragged: the whole group moves by the same cells, as one undo step.
+    if (membersOf(draft, id).length > 1) {
+      const moved = moveGroup(draft, id, { dx: to.x - oldItem.x, dy: to.y - oldItem.y }, cols, rows);
+      return commit(moved, moved ? `Group moved with ${WIDGETS[id].label}` : 'The group cannot go there');
+    }
+    const locked = isLocked(draft.find((g) => g.i === id)!);
     // Dropped near the middle: exactly on it, if any snapped place is allowed.
-    for (const option of snapToCentre(id, to, cols, rows)) {
+    for (const option of snapToCentre(id, to, cols, rows, locked)) {
       const snapped = moveWidget(draft, id, option.place, cols, rows);
       if (!snapped) continue;
       const next = option.centred
@@ -133,9 +185,9 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     if (!oldItem || !to) return;
     const id = oldItem.i as WidgetId;
     const current = draft.find((g) => g.i === id)!;
+    const resize = membersOf(draft, id).length > 1 ? resizeGroup : resizeWidget;
     // A resize from the corner keeps the top-left cell.
-    const next =
-      to.x === current.x && to.y === current.y ? resizeWidget(draft, id, { w: to.w, h: to.h }, cols, rows) : null;
+    const next = to.x === current.x && to.y === current.y ? resize(draft, id, { w: to.w, h: to.h }, cols, rows) : null;
     commit(
       next,
       next ? describePlace(next.find((g) => g.i === id)!) : `${WIDGETS[id].label} cannot be that size there`,
@@ -175,12 +227,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
 
   const remove = (id: WidgetId) => {
     if (!canRemove(id)) return;
+    const next = removeWidget(draft, id);
+    if (!next) return commit(null, `${WIDGETS[id].label} is locked: unlock it to remove it`);
     if (!isOptional(id)) hide(id);
     const where = isOptional(id) && id !== 'search' ? ', back in the sidebar' : '. Add a widget brings it back';
-    commit(
-      draft.filter((g) => g.i !== id),
-      `${WIDGETS[id].label} removed${where}`,
-    );
+    commit(next, `${WIDGETS[id].label} removed${where}`);
     doneRef.current?.focus();
   };
 
@@ -200,7 +251,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const centre = (id: WidgetId) => {
     const g = draft.find((d) => d.i === id)!;
     const mid = { ...g, x: Math.floor((cols - g.w) / 2) };
-    for (const option of snapToCentre(id, mid, cols, rows).filter((o) => o.centred && !o.middle)) {
+    for (const option of snapToCentre(id, mid, cols, rows, isLocked(g)).filter((o) => o.centred && !o.middle)) {
       const next = moveWidget(draft, id, option.place, cols, rows);
       // Into free cells only: a key press should not push a neighbour away.
       const others = (l: GridItem[]) => JSON.stringify(l.filter((d) => d.i !== id));
@@ -210,7 +261,43 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     commit(null, `${WIDGETS[id].label} cannot be centred there`);
   };
 
+  /** Lock the tiles (and their groups), or unlock them when every one is already locked. */
+  const toggleLock = (ids: readonly WidgetId[]) => {
+    const all = [...new Set(ids.flatMap((id) => membersOf(draft, id).map((g) => g.i)))];
+    if (all.length === 0) return;
+    const lock = !all.every((id) => isLocked(draft.find((g) => g.i === id)!));
+    commit(
+      setLock(draft, all, lock),
+      `${all.length === 1 ? WIDGETS[all[0]].label : `${all.length} widgets`} ${lock ? 'locked' : 'unlocked'}`,
+    );
+  };
+  const group = () => {
+    const next = groupItems(draft, chosenIds);
+    commit(next, next ? `${chosenIds.length} widgets grouped` : 'Select two or more widgets to group');
+  };
+  const ungroupChosen = () => {
+    const next = chosen.reduce((l, g) => (g.g ? ungroup(l, g.i) : l), draft);
+    commit(next, 'Group taken apart');
+  };
+  const allSameGroup = chosen.length > 0 && chosen.every((g) => g.g && g.g === chosen[0].g);
+
   const onTileKey = (id: WidgetId) => (event: React.KeyboardEvent) => {
+    if (event.key === 'l' || event.key === 'L') {
+      event.preventDefault();
+      toggleLock([id]);
+      return;
+    }
+    const locked = isLocked(draft.find((g) => g.i === id)!);
+    const refuses = ['Delete', 'Backspace', 'c', 'C', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    if (
+      locked &&
+      refuses.includes(event.key) &&
+      (event.key.startsWith('Arrow') || canRemove(id) || /c/i.test(event.key))
+    ) {
+      event.preventDefault();
+      commit(null, `${WIDGETS[id].label} is locked: unlock it first`);
+      return;
+    }
     if ((event.key === 'Delete' || event.key === 'Backspace') && canRemove(id)) {
       event.preventDefault();
       remove(id);
@@ -231,9 +318,13 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     event.preventDefault();
     const g = draft.find((d) => d.i === id)!;
     const [dx, dy] = step;
+    const grouped = membersOf(draft, id).length > 1;
+    const resize = grouped ? resizeGroup : resizeWidget;
     const next = event.shiftKey
-      ? resizeWidget(draft, id, { w: g.w + dx, h: g.h + dy }, cols, rows)
-      : moveWidget(draft, id, { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h }, cols, rows);
+      ? resize(draft, id, { w: g.w + dx, h: g.h + dy }, cols, rows)
+      : grouped
+        ? moveGroup(draft, id, { dx, dy }, cols, rows)
+        : moveWidget(draft, id, { x: g.x + dx, y: g.y + dy, w: g.w, h: g.h }, cols, rows);
     commit(next, next ? describePlace(next.find((d) => d.i === id)!) : `${WIDGETS[id].label} cannot go further`);
   };
 
@@ -249,7 +340,15 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const rowHeight = Math.max(1, (height - EDIT_STRIP - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows);
   const colWidth = (width - 2 * GRID_PADDING - (cols - 1) * GRID_GAP) / cols;
 
-  const gridLayout = draft.map((g) => ({ ...g, minW: WIDGETS[g.i].minW, minH: WIDGETS[g.i].minH, moved: flip }));
+  const gridLayout = draft.map((g) => ({
+    ...g,
+    minW: WIDGETS[g.i].minW,
+    minH: WIDGETS[g.i].minH,
+    moved: flip,
+    // A locked tile is not picked up or stretched.
+    isDraggable: !isLocked(g),
+    isResizable: !isLocked(g),
+  }));
 
   return (
     <>
@@ -266,10 +365,22 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           </summary>
           <p className="grid-edit-help-text glass-panel">
             Drag to move; near the middle a widget snaps to the centre. Drop on a widget to swap, drag a corner to
-            resize. Keys: arrows move, Shift+arrows resize, C centres, A opens appearance, Delete removes.
+            resize. Keys: arrows move, Shift+arrows resize, C centres, L locks, A opens appearance, Delete removes.
+            Click selects (Shift adds); grouped widgets move together.
           </p>
         </details>
         <AddWidgetTray addable={addable} waiting={waiting} onAdd={add} />
+        <LockToggle
+          locked={chosen.length > 0 && chosen.every(isLocked)}
+          disabled={chosen.length === 0}
+          onToggle={() => toggleLock(chosenIds)}
+        />
+        <GroupButtons
+          canGroup={chosen.length >= 2 && !allSameGroup}
+          canUngroup={chosen.some((g) => g.g)}
+          onGroup={group}
+          onUngroup={ungroupChosen}
+        />
         <button type="button" className="grid-edit-btn" onClick={undo} disabled={!canUndo}>
           Undo
         </button>
@@ -297,7 +408,8 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         dragConfig={{
           enabled: true,
           bounded: true,
-          cancel: '.grid-edit-remove, .grid-edit-align, .grid-edit-appearance, .position-picker, .grid-edit-direction',
+          cancel:
+            '.grid-edit-lock, .grid-edit-group, .grid-edit-ungroup, .grid-edit-remove, .grid-edit-align, .grid-edit-appearance, .position-picker, .grid-edit-direction',
         }}
         resizeConfig={{ enabled: true, handles: ['se'] }}
         compactor={overlapWhileDragging}
@@ -313,7 +425,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             key={g.i}
             {...tileProps(g, draft, alignFor(g), { className: 'grid-edit-tile' })}
             tabIndex={0}
-            aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
+            data-selected={picked.has(g.i) || undefined}
+            data-locked={isLocked(g) || undefined}
+            data-group={g.g}
+            aria-label={`${describePlace(g)}${isLocked(g) ? ', locked' : ''}${g.g ? ', grouped' : ''}. Arrows move, Shift and arrows resize, C centres, L locks, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
+            onClick={(event) => select(g.i, event.shiftKey)}
             onKeyDown={onTileKey(g.i)}
           >
             <TileControls

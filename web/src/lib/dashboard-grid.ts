@@ -12,6 +12,7 @@ import { LAYOUT_VERSION } from './grid-engine/migrate';
 import { normaliseAp, type ItemAppearance } from './grid-engine/appearance';
 import { isLayered, layerOf, overlaps } from './grid-engine/layers';
 import { mirrorModes, normaliseModes, type SizeModes } from './grid-engine/modes';
+import { cleanGroup, dissolveIfBroken, isLocked } from './grid-engine/groups';
 
 export interface GridItem {
   /** Widget id. */
@@ -329,10 +330,21 @@ const traitsOf = (
   ov?: true;
   z?: number;
   m?: SizeModes;
+  lk?: true;
+  g?: string;
 } => {
   const ap = normaliseAp(item.ap, item.i);
   const m = normaliseModes(item.m);
-  return { ...alignOf(item), ...(ap ? { ap } : {}), ...layerOf(item), ...(m ? { m } : {}) };
+  const g = cleanGroup(item.g);
+  return {
+    ...alignOf(item),
+    ...(ap ? { ap } : {}),
+    ...layerOf(item),
+    ...(m ? { m } : {}),
+    // Locked and grouped are what an untouched tile is not: store nothing for the defaults.
+    ...(isLocked(item) ? { lk: true as const } : {}),
+    ...(g ? { g } : {}),
+  };
 };
 
 /** `id` with this appearance (cleaned; none puts the widget's own look back). */
@@ -399,7 +411,8 @@ export function sanitizeLayout(
       findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
     if (place) placed.push({ i: item.i, ...place, ...traitsOf(item) });
   }
-  return placed;
+  // A group needs two tiles on the grid: one left alone (the rest hidden or unplaceable) is just a tile.
+  return dissolveIfBroken(placed);
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -411,7 +424,7 @@ const NONE: ReadonlySet<string> = new Set();
  */
 export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: number, rows: number): GridItem[] | null {
   const moving = layout.find((g) => g.i === id);
-  if (!moving) return null;
+  if (!moving || isLocked(moving)) return null;
   const others = layout.filter((g) => g.i !== id);
   if (!inBounds(to, cols, rows)) return null;
   // A layered tile may land anywhere in the grid; and layered tiles are not in the way of the others.
@@ -420,6 +433,8 @@ export function moveWidget(layout: GridItem[], id: WidgetId, to: Place, cols: nu
   if (hit.length === 0) return layout.map((g) => (g.i === id ? { ...g, ...to } : g));
   if (hit.length > 1) return null;
   const [other] = hit;
+  // A locked tile stays where it is: it is no swap target.
+  if (isLocked(other)) return null;
   const rest = others.filter((g) => g.i !== other.i);
   // First the other widget takes the moved one's old place at its own size.
   const swapped = { x: moving.x, y: moving.y, w: other.w, h: other.h };
@@ -510,11 +525,18 @@ export function resizeWidget(
   rows: number,
 ): GridItem[] | null {
   const item = layout.find((g) => g.i === id);
-  if (!item || size.w < WIDGETS[id].minW || size.h < WIDGETS[id].minH) return null;
+  if (!item || isLocked(item) || size.w < WIDGETS[id].minW || size.h < WIDGETS[id].minH) return null;
   const place = { x: item.x, y: item.y, ...size };
   const taken = isLayered(item) ? [] : layout.filter((g) => g.i !== id);
   if (!fits(place, taken, cols, rows)) return null;
   return layout.map((g) => (g.i === id ? { ...g, ...place } : g));
+}
+
+/** The layout without `id` (a group it was in is dissolved if that leaves it short); null when the tile is locked or not there. */
+export function removeWidget(layout: GridItem[], id: WidgetId): GridItem[] | null {
+  const item = layout.find((g) => g.i === id);
+  if (!item || isLocked(item)) return null;
+  return dissolveIfBroken(layout.filter((g) => g.i !== id));
 }
 
 /** A layout drawn at `shape` in the coordinates it is stored in. */
@@ -578,7 +600,10 @@ export function snapToCentre(
   place: Place,
   cols: number,
   rows: number,
+  locked = false,
 ): { place: Place; centred: boolean; middle: boolean }[] {
+  // A locked tile stays where it is.
+  if (locked) return [];
   const spec = WIDGETS[id];
   const axis = (start: number, size: number, total: number, min: number): number[][] => {
     if (Math.abs(start + size / 2 - total / 2) > SNAP_CELLS) return [];
