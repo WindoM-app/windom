@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Settings } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
+import { Settings, X } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
 import { SETTINGS_EVENT } from '../../lib/settings-events';
 import { SettingsNav, type SettingsTab } from './SettingsNav';
-import { SettingsMessage } from './SettingsMessage';
+import { SettingsMessage, showSettingsMessage } from './SettingsMessage';
 import { GeneralSettings } from './sections/GeneralSettings';
 import { ClockSettings } from './sections/ClockSettings';
 import { BackgroundSettings } from './sections/BackgroundSettings';
@@ -25,6 +25,9 @@ export function SettingsPanel() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [openAppId, setOpenAppId] = useState<AppId | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const [moreBelow, setMoreBelow] = useState(false);
   const wasOpen = useRef(false);
 
   // Keyboard users: opening moves focus to the first tab; closing returns it to
@@ -33,7 +36,7 @@ export function SettingsPanel() {
   useEffect(() => {
     const container = glassRef.current;
     if (isOpen) {
-      container?.querySelector<HTMLElement>('.settings-nav-btn')?.focus();
+      container?.querySelector<HTMLElement>('.settings-nav-btn.active')?.focus();
     } else if (wasOpen.current) {
       const active = document.activeElement;
       if (!active || active === document.body || container?.contains(active)) toggleRef.current?.focus();
@@ -131,11 +134,30 @@ export function SettingsPanel() {
 
   const closeApp = useCallback(() => setOpenAppId(null), []);
 
+  // The page re-renders from the defaults by itself; connected-app flags are
+  // re-read from the server by the integration sync, so no reload is needed.
   const handleReset = useCallback(async () => {
-    if (!confirm('Are you sure you want to reset all settings to defaults? This cannot be undone.')) return;
     await reset();
-    setTimeout(() => window.location.reload(), 500);
+    showSettingsMessage('Everything is back to its defaults.');
   }, [reset]);
+
+  // A fade at the foot of the body says there is more to scroll to.
+  const measure = useCallback(() => {
+    const body = bodyRef.current;
+    if (body) setMoreBelow(body.scrollHeight - body.scrollTop - body.clientHeight > 4);
+  }, []);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!isOpen || !body) return;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    if (body.firstElementChild) observer.observe(body.firstElementChild);
+    return () => observer.disconnect();
+  }, [isOpen, activeTab, measure]);
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   return (
     <>
@@ -144,7 +166,7 @@ export function SettingsPanel() {
         ref={glassRef}
         className={`settings-container glass-panel${isOpen ? ' open' : ''}`}
         role={isOpen ? 'dialog' : undefined}
-        aria-label={isOpen ? 'Settings' : undefined}
+        aria-labelledby={isOpen ? titleId : undefined}
       >
         {/* Collapsed state: gear button - direct child so it's always visible.
             A real button (it was a clickable div, unreachable by keyboard). */}
@@ -162,10 +184,21 @@ export function SettingsPanel() {
 
         {/* Expanded state: full panel content */}
         <div className="settings-inner" inert={!isOpen}>
-          <h2 className="sr-only">Settings</h2>
+          <h2 id={titleId} className="sr-only">
+            Settings
+          </h2>
           <SettingsNav active={activeTab} onChange={setActiveTab} />
-          <div className="settings-main">
-            <div className="settings-body">
+          <div className="settings-main" data-more={moreBelow}>
+            <button
+              type="button"
+              className="settings-close"
+              aria-label="Close settings"
+              title="Close (Esc)"
+              onClick={() => setIsOpen(false)}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+            <div className="settings-body" ref={bodyRef} onScroll={measure}>
               <SettingsMessage />
 
               {activeTab === 'general' && <GeneralSettings onReset={handleReset} />}

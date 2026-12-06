@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Heart, Trash2 } from 'lucide-react';
+import { Check, Heart, Trash2 } from 'lucide-react';
 import type { PhotoRecord } from '../../types/photos';
 import { showSettingsMessage } from './SettingsMessage';
 import '../ui/feedback.css';
@@ -11,10 +11,12 @@ interface PhotoGridProps {
   photos: PhotoRecord[];
   onLike: PhotoAction;
   onSelect: (photo: PhotoRecord) => void;
+  /** The photo on the page now: marked with a check and pressed. */
+  activeId?: string | null;
   onDelete?: PhotoAction;
 }
 
-export function PhotoGrid({ photos, onLike, onSelect, onDelete }: PhotoGridProps) {
+export function PhotoGrid({ photos, onLike, onSelect, activeId, onDelete }: PhotoGridProps) {
   // Photos with a like/delete write in flight; their buttons are disabled
   // until it settles so a double click cannot fire the action twice.
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
@@ -62,7 +64,14 @@ export function PhotoGrid({ photos, onLike, onSelect, onDelete }: PhotoGridProps
           role="button"
           tabIndex={0}
           aria-label={`Select photo by ${photo.photographer}`}
+          aria-pressed={photo.id === activeId}
+          data-active={photo.id === activeId || undefined}
         >
+          {photo.id === activeId && (
+            <span className="photo-thumb-check" aria-hidden="true">
+              <Check size={12} strokeWidth={3} />
+            </span>
+          )}
           <img src={photo.thumbUrl} alt="" loading="lazy" />
           <div className="photo-thumb-overlay">
             <span className="photo-thumb-credit">{photo.photographer}</span>

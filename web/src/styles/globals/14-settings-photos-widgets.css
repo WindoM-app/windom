@@ -44,7 +44,7 @@
   opacity: 1;
 }
 .photo-thumb-credit {
-  font-size: 10px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.9);
 }
 
@@ -208,4 +208,24 @@
 .toggle-switch input:checked + .toggle-track .toggle-knob {
   transform: translateX(18px);
   background: rgba(255, 255, 255, 0.95);
+}
+
+/* The photo on the page now. */
+.photo-thumb[data-active] {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.photo-thumb-check {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
 }

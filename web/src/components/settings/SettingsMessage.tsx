@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const MESSAGE_DISMISS_MS = 3_000;
 
@@ -17,17 +17,24 @@ export function showSettingsMessage(text: string, type: 'success' | 'error' = 's
 export function SettingsMessage() {
   const [msg, setMsg] = useState<Message | null>(null);
 
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   useEffect(() => {
     _show = (m) => {
       setMsg(m);
-      setTimeout(() => setMsg(null), MESSAGE_DISMISS_MS);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setMsg(null), MESSAGE_DISMISS_MS);
     };
     return () => {
+      clearTimeout(timer.current);
       _show = () => {};
     };
   }, []);
 
-  if (!msg) return null;
-
-  return <div className={`settings-message ${msg.type}`}>{msg.text}</div>;
+  // Always mounted so the live region exists before its text arrives; sticky so it is seen wherever the body is scrolled.
+  return (
+    <div className="settings-status-region" role="status" aria-live="polite">
+      {msg && <div className={`settings-message ${msg.type}`}>{msg.text}</div>}
+    </div>
+  );
 }
