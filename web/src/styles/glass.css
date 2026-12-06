@@ -42,7 +42,7 @@
    dropped the panel into the flow. `:where()` contributes nothing to
    specificity, so any component rule wins and this only applies to panes that
    have not said otherwise. */
-:where(.glass-panel, .glass-sidebar, .glass-quote, .glass-credit, .glass-dock) {
+:where(.glass-panel, .glass-sidebar, .glass-quote, .glass-credit, .glass-dock, .tile-glass) {
   position: relative;
 }
 
@@ -50,7 +50,8 @@
 .glass-sidebar,
 .glass-quote,
 .glass-credit,
-.glass-dock {
+.glass-dock,
+.tile-glass {
   isolation: isolate;
 
   /* Lit from the upper left until the pointer says otherwise, so the material
@@ -110,7 +111,7 @@
 
    Only discrete state changes belong here anyway; the continuous light values
    are sprung in the hook. */
-:where(.glass-panel, .glass-sidebar, .glass-quote, .glass-credit, .glass-dock) {
+:where(.glass-panel, .glass-sidebar, .glass-quote, .glass-credit, .glass-dock, .tile-glass) {
   transition:
     border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
@@ -133,7 +134,8 @@
 .glass-sidebar::after,
 .glass-quote::after,
 .glass-credit::after,
-.glass-dock::after {
+.glass-dock::after,
+.tile-glass::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -165,7 +167,8 @@
 .glass-sidebar::before,
 .glass-quote::before,
 .glass-credit::before,
-.glass-dock::before {
+.glass-dock::before,
+.tile-glass::before {
   content: '';
   position: absolute;
   inset: 0;

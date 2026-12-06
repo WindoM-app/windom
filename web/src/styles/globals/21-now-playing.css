@@ -415,20 +415,14 @@ a.np-title:hover {
   flex: 1;
 }
 
-/* The glass behind the controls: more blur (this one pane only, the exception to glass.css's
-   no-backdrop-filter rule) and a little more fill, still light. Wallpaper and the
-   quote behind the card smear out instead of reading through the buttons. */
+/* The card's own glass: a little more fill than a plain pane, no backdrop-filter (glass.css's
+   rule; the Blur effect on its tile is the way to frost it). */
 .np-card.glass-panel {
   background-color: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(22px) saturate(130%);
 }
 /* The sheets inside the card (devices) are placed against the card, not the body. */
 .np-card > .np-body {
   position: static;
-}
-.grid-tile-player[data-surface='g'] {
-  --ap-fill: rgba(255, 255, 255, 0.14);
-  --ap-blur: blur(22px) saturate(130%);
 }
 
 /* Devices: a light-glass sheet over the card (the card clips overflow). */

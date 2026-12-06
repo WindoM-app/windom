@@ -164,15 +164,15 @@
 }
 
 /* ── A styled tile with size modes paints its surface on the box, so it grows with it ── */
-.grid-tile[data-surface][data-modes]::before,
-.grid-tile[data-surface][data-modes]::after {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes]::before,
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes]::after {
   display: none;
 }
-.grid-tile[data-surface][data-modes] > .size-box {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes] > .size-box {
   isolation: isolate;
 }
-.grid-tile[data-surface][data-modes] > .size-box::before,
-.grid-tile[data-surface][data-modes] > .size-box::after {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes] > .size-box::before,
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes] > .size-box::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -180,18 +180,21 @@
   border-radius: var(--tile-r, var(--r-card));
   pointer-events: none;
 }
-.grid-tile[data-surface][data-modes] > .size-box::before {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes] > .size-box::before {
   background: var(--ap-fill);
   backdrop-filter: var(--ap-blur);
   box-shadow: var(--ap-edge), var(--ap-rim), var(--ap-glow), var(--ap-shadow, 0 0 0 0 transparent);
 }
-.grid-tile[data-surface][data-modes] > .size-box::after {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes] > .size-box::after {
   background-image: var(--ap-gloss), var(--ap-grain);
   background-size:
     auto,
     160px 160px;
 }
-.grid-tile[data-surface][data-modes]:has(> .size-box:is([data-mode='hover'], [data-mode='open'])) > .size-box::before {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])[data-modes]:has(
+    > .size-box:is([data-mode='hover'], [data-mode='open'])
+  )
+  > .size-box::before {
   box-shadow:
     var(--ap-edge),
     var(--ap-rim),
@@ -211,4 +214,9 @@
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* The grown box of a glass tile casts the lift shadow itself: it is the pane. */
+.grid-tile[data-modes] > .size-box:is([data-mode='hover'], [data-mode='open']) > .tile-glass {
+  --ap-shadow: 0 2px 3px -1px rgba(0, 0, 0, 0.2), 0 10px 16px -8px rgba(0, 0, 0, 0.3);
 }

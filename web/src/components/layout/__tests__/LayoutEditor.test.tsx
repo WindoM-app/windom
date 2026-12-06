@@ -17,6 +17,7 @@ vi.mock('../widget-content', () => ({
 vi.mock('../../../hooks/useLiquidGlass', () => ({
   remeasureGlass: vi.fn(),
   useLiquidGlass: () => ({ current: null }),
+  attachGlass: vi.fn(() => vi.fn()),
 }));
 
 const { LayoutEditor } = await import('../LayoutEditor');

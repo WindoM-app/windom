@@ -542,7 +542,7 @@
   box-sizing: border-box;
   border-radius: var(--ec-r-popover);
   border: 1px solid color-mix(in oklab, white 10%, transparent);
-  background-color: color-mix(in oklab, #14161a 84%, transparent);
+  background-color: color-mix(in oklab, #14161a 92%, transparent);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   color: var(--ink-primary);
   font-size: 13px;
@@ -596,7 +596,7 @@
   top: calc(var(--caret-y) - 6px);
   width: 12px;
   height: 12px;
-  background: color-mix(in oklab, #14161a 84%, transparent);
+  background: color-mix(in oklab, #14161a 92%, transparent);
   border: 1px solid color-mix(in oklab, white 10%, transparent);
   rotate: 45deg;
   pointer-events: none;
