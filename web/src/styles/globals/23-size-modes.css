@@ -238,3 +238,35 @@
     0 2px 3px -1px rgba(0, 0, 0, 0.2),
     0 10px 16px -8px rgba(0, 0, 0, 0.3);
 }
+
+/* Round D: the mode badge on its outline, the cells unit, and a readable "Grows from" picker. */
+.grid-edit-mode-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--edit-r-control);
+  background: rgba(0, 0, 0, 0.7);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.size-modes-title {
+  margin: 0;
+}
+.size-modes-unit {
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-secondary);
+}
+.size-modes-anchor-name {
+  display: block;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: capitalize;
+  color: var(--ink-secondary);
+}
+.size-modes-anchor {
+  border-color: rgba(255, 255, 255, 0.6);
+}

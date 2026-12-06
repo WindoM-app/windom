@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReactGridLayout, noCompactor, type Compactor, type Layout, type LayoutItem } from 'react-grid-layout';
 import { absoluteStrategy } from 'react-grid-layout/core';
-import { Info } from 'lucide-react';
+import { Info, LockOpen } from 'lucide-react';
 import {
   GRID_GAP,
   GRID_PADDING,
@@ -42,8 +42,10 @@ import {
   setLock,
   ungroup,
 } from '../../lib/grid-engine/groups';
+import { groupHulls, lockedNotice, selectionActions } from '../../lib/grid-engine/edit-ui';
 import { GroupButtons } from '../ui/GroupButtons';
 import { LockToggle } from '../ui/LockToggle';
+import { ResetButton } from '../ui/ResetButton';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -85,6 +87,8 @@ function nearMiddle(start: number, size: number, total: number): Nearness {
 
 /** Height kept free under the grid for the toolbar (globals.css --edit-strip). */
 const EDIT_STRIP = 56;
+/** How far a group's hull stands outside its members. */
+const HULL_PAD = 6;
 
 /**
  * Edit mode for the dashboard grid (#591): drag a widget to move it, drop it
@@ -95,6 +99,23 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const { cols, rows } = shape;
   const { draft, message, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
   const doneRef = useRef<HTMLButtonElement>(null);
+
+  // A refused move of a locked tile: the tile shakes (an outline flash under reduced motion) and a toast offers Unlock.
+  const [shake, setShake] = useState<WidgetId | null>(null);
+  const [toast, setToast] = useState<{ id: WidgetId; text: string } | null>(null);
+  const shakeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const refuseLocked = (id: WidgetId, said = `${lockedNotice(WIDGETS[id].label)}: unlock it first`) => {
+    commit(null, said);
+    setShake(id);
+    setToast({ id, text: lockedNotice(WIDGETS[id].label) });
+    clearTimeout(shakeTimer.current);
+    shakeTimer.current = setTimeout(() => {
+      setShake(null);
+      setToast(null);
+    }, 4000);
+  };
+  useEffect(() => () => clearTimeout(shakeTimer.current), []);
+  const press = useRef<{ id: WidgetId; x: number; y: number } | null>(null);
 
   useEffect(() => remeasureGlass(), [draft]);
   useEffect(() => doneRef.current?.focus(), []);
@@ -229,7 +250,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const remove = (id: WidgetId) => {
     if (!canRemove(id)) return;
     const next = removeWidget(draft, id);
-    if (!next) return commit(null, `${WIDGETS[id].label} is locked: unlock it to remove it`);
+    if (!next) return refuseLocked(id, `${lockedNotice(WIDGETS[id].label)}: unlock it to remove it`);
     if (!isOptional(id)) hide(id);
     const where = isOptional(id) && id !== 'search' ? ', back in the sidebar' : '. Add a widget brings it back';
     commit(next, `${WIDGETS[id].label} removed${where}`);
@@ -280,7 +301,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     const next = chosen.reduce((l, g) => (g.g ? ungroup(l, g.i) : l), draft);
     commit(next, 'Group taken apart');
   };
-  const allSameGroup = chosen.length > 0 && chosen.every((g) => g.g && g.g === chosen[0].g);
+  const actions = selectionActions(chosen);
 
   const onTileKey = (id: WidgetId) => (event: React.KeyboardEvent) => {
     if (event.key === 'l' || event.key === 'L') {
@@ -296,7 +317,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
       (event.key.startsWith('Arrow') || canRemove(id) || /c/i.test(event.key))
     ) {
       event.preventDefault();
-      commit(null, `${WIDGETS[id].label} is locked: unlock it first`);
+      refuseLocked(id);
       return;
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && canRemove(id)) {
@@ -376,18 +397,13 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           disabled={chosen.length === 0}
           onToggle={() => toggleLock(chosenIds)}
         />
-        <GroupButtons
-          canGroup={chosen.length >= 2 && !allSameGroup}
-          canUngroup={chosen.some((g) => g.g)}
-          onGroup={group}
-          onUngroup={ungroupChosen}
-        />
+        <GroupButtons {...actions} onGroup={group} onUngroup={ungroupChosen} />
+        <span className="grid-edit-sep" aria-hidden="true" />
         <button type="button" className="grid-edit-btn" onClick={undo} disabled={!canUndo}>
           Undo
         </button>
-        <button type="button" className="grid-edit-btn" onClick={reset}>
-          Reset
-        </button>
+        <ResetButton onReset={reset} />
+        <span className="grid-edit-sep" aria-hidden="true" />
         <button type="button" className="grid-edit-btn grid-edit-done" ref={doneRef} onClick={finish}>
           Done
         </button>
@@ -395,6 +411,23 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
       <p className="sr-only" role="status">
         {message}
       </p>
+      {toast && (
+        <div className="grid-edit-toast glass-panel" role="group" aria-label="Locked">
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="grid-edit-btn"
+            onClick={() => {
+              toggleLock([toast.id]);
+              setToast(null);
+              setShake(null);
+            }}
+          >
+            <LockOpen size={14} aria-hidden="true" />
+            Unlock
+          </button>
+        </div>
+      )}
       <ReactGridLayout
         width={width}
         layout={gridLayout}
@@ -428,7 +461,19 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             tabIndex={0}
             data-selected={picked.has(g.i) || undefined}
             data-locked={isLocked(g) || undefined}
+            data-shake={shake === g.i || undefined}
             data-group={g.g}
+            onPointerDown={(event) => {
+              press.current = isLocked(g) ? { id: g.i, x: event.clientX, y: event.clientY } : null;
+            }}
+            onPointerMove={(event) => {
+              const p = press.current;
+              if (!p || p.id !== g.i || Math.hypot(event.clientX - p.x, event.clientY - p.y) < 6) return;
+              press.current = null;
+              refuseLocked(g.i, `${lockedNotice(WIDGETS[g.i].label)}: unlock it first`);
+            }}
+            onPointerUp={() => (press.current = null)}
+            onPointerCancel={() => (press.current = null)}
             aria-label={`${describePlace(g)}${isLocked(g) ? ', locked' : ''}${g.g ? ', grouped' : ''}. Arrows move, Shift and arrows resize, C centres, L locks, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
             onClick={(event) => select(g.i, event.shiftKey)}
             onKeyDown={onTileKey(g.i)}
@@ -449,10 +494,26 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           </div>
         ))}
       </ReactGridLayout>
+      {groupHulls(draft).map((h) => (
+        <div
+          key={h.group}
+          className="grid-edit-hull"
+          aria-hidden="true"
+          style={{
+            left: GRID_PADDING + h.x * (colWidth + GRID_GAP) - HULL_PAD,
+            top: GRID_PADDING + h.y * (rowHeight + GRID_GAP) - HULL_PAD,
+            width: h.w * colWidth + (h.w - 1) * GRID_GAP + 2 * HULL_PAD,
+            height: h.h * rowHeight + (h.h - 1) * GRID_GAP + 2 * HULL_PAD,
+          }}
+        >
+          <span className="grid-edit-hull-chip">Group ({h.count})</span>
+        </div>
+      ))}
       {outline && (
         <div
           className="grid-edit-mode-outline"
           aria-hidden="true"
+          data-mode={preview}
           style={{
             ...(radiusOf(styled?.ap) === undefined ? {} : { '--ap-rr': radiusOf(styled?.ap) }),
             left: GRID_PADDING + outline.x * (colWidth + GRID_GAP),
@@ -460,7 +521,9 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             width: outline.w * colWidth + (outline.w - 1) * GRID_GAP,
             height: outline.h * rowHeight + (outline.h - 1) * GRID_GAP,
           }}
-        />
+        >
+          <span className="grid-edit-mode-badge">{preview === 'hover' ? 'Hover size' : 'Open size'}</span>
+        </div>
       )}
       {styling && styled && (
         <AppearanceEditor

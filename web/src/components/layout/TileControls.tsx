@@ -1,4 +1,4 @@
-import { Columns2, Link2, Lock, Palette, Rows2 } from 'lucide-react';
+import { Columns2, Lock, Palette, Rows2 } from 'lucide-react';
 import { WIDGETS, directionFor, type GridItem } from '../../lib/dashboard-grid';
 import { positionOf, type Position } from '../../lib/grid-engine/align';
 import { canRemove } from '../../lib/widget-visibility';
@@ -32,7 +32,11 @@ export function TileControls({ item, onPosition, onDirection, onAppearance, onRe
           className="grid-edit-direction"
           tabIndex={-1}
           aria-label={`${label} content in a row`}
-          title="Lay content out in a row"
+          title={
+            directionFor(item) === 'row'
+              ? 'Content in a row: switch to a column'
+              : 'Content in a column: switch to a row'
+          }
           aria-pressed={directionFor(item) === 'row'}
           onClick={() => onDirection(directionFor(item) === 'row' ? 'col' : 'row')}
         >
@@ -54,18 +58,19 @@ export function TileControls({ item, onPosition, onDirection, onAppearance, onRe
       >
         <Palette size={12} aria-hidden="true" />
       </button>
-      {(item.lk || item.g) && (
+      {item.lk && (
         <span className="grid-edit-badges" aria-hidden="true">
-          {item.lk && <Lock size={12} className="grid-edit-lock-badge" />}
-          {item.g && <Link2 size={12} className="grid-edit-group-badge" />}
+          <Lock size={16} className="grid-edit-lock-badge" />
+          Locked
         </span>
       )}
-      {canRemove(item.i) && (
+      {canRemove(item.i) && !item.lk && (
         <button
           type="button"
           className="grid-edit-remove"
           tabIndex={-1}
           aria-label={`Remove ${label}`}
+          title={`Remove ${label} (Delete)`}
           onClick={onRemove}
         >
           ×

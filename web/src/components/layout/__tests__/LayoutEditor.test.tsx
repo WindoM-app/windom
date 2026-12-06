@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   WIDGETS,
@@ -25,6 +25,7 @@ const layout = layoutFor(defaultLayout, shape);
 const where = (label: string, p: { x: number; y: number; w: number; h: number }, dx = 0, dy = 0) =>
   `${label}: column ${p.x + dx + 1}, row ${p.y + dy + 1}, ${p.w} by ${p.h}`;
 const quotePlace = WIDGETS.quote.big;
+const tile0 = (label: string) => screen.getByLabelText(new RegExp(`^${label}:`));
 
 function setup({
   hidden = new Map(),
@@ -90,6 +91,7 @@ describe('LayoutEditor', () => {
       `column ${quotePlace.x + 1}, row ${quotePlace.y + 1}`,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDone).toHaveBeenCalled();
     expect(onSave).toHaveBeenLastCalledWith(layout);
@@ -234,6 +236,23 @@ describe('LayoutEditor', () => {
     expect(weather.dataset.lift).toBe('2');
   });
 
+  describe('reset confirm', () => {
+    it('asks first: Cancel and Escape leave the layout, Escape does not leave edit mode', () => {
+      const { onDone } = setup();
+      fireEvent.keyDown(tile0('Quote'), { key: 'ArrowRight' });
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(screen.getByRole('alertdialog', { name: 'Reset layout' })).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(onDone).not.toHaveBeenCalled();
+      expect(said()).not.toMatch(/default places/);
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+      expect(said()).toBe('Widgets back in their default places');
+    });
+  });
+
   describe('selection, lock and groups (#648)', () => {
     const tile = (label: string) => screen.getByLabelText(new RegExp(`^${label}:`));
 
@@ -262,11 +281,13 @@ describe('LayoutEditor', () => {
 
     it('groups two selected tiles, selects them together, and moves them with one key press and one undo', () => {
       const { onSave } = setup();
-      const groupButton = screen.getByRole('button', { name: /^Group/ }) as HTMLButtonElement;
-      expect(groupButton.disabled).toBe(true);
+      expect(screen.queryByRole('button', { name: /^Group/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Ungroup/ })).toBeNull();
       fireEvent.click(tile('Quote'));
+      expect(screen.queryByRole('button', { name: /^Group/ })).toBeNull();
       fireEvent.click(tile('Main focus'), { shiftKey: true });
-      fireEvent.click(groupButton);
+      fireEvent.click(screen.getByRole('button', { name: /^Group/ }));
+      expect(screen.getByText('Group (2)')).toBeTruthy();
       expect(said()).toBe('2 widgets grouped');
       fireEvent.click(tile('Weather'));
       fireEvent.click(tile('Quote'));
@@ -305,15 +326,17 @@ describe('LayoutEditor', () => {
       }
       fireEvent.keyDown(tile('Quote'), { key: 'ArrowRight', shiftKey: true });
       expect(said()).toBe('Quote is locked: unlock it first');
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Quote' }));
-      expect(said()).toBe('Quote is locked: unlock it to remove it');
+      expect(screen.queryByRole('button', { name: 'Remove Quote' })).toBeNull();
+      // The refusal is also shown: the tile shakes and a toast offers Unlock.
+      expect(tile('Quote').dataset.shake).toBe('true');
+      expect(screen.getByRole('group', { name: 'Locked' }).textContent).toBe('Quote is lockedUnlock');
       expect(hide).not.toHaveBeenCalled();
       expect(tile('Quote').getAttribute('aria-label')!.split('.')[0]).toBe(before);
 
       act(() => vi.advanceTimersByTime(1000));
       expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'quote', lk: true }));
 
-      fireEvent.click(screen.getByRole('button', { name: /^Unlock/ }));
+      fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: /^Unlock/ }));
       expect(tile('Quote').dataset.locked).toBeUndefined();
       fireEvent.keyDown(tile('Quote'), { key: 'ArrowRight' });
       expect(said()).not.toMatch(/locked/);

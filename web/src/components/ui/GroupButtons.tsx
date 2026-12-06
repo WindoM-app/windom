@@ -7,30 +7,32 @@ interface Props {
   onUngroup: () => void;
 }
 
-/** Group the selected tiles so they move and lock together, or take their group apart. */
+/** Group the selected tiles so they move and lock together, or take their group apart; each shows only when it applies. */
 export function GroupButtons({ canGroup, canUngroup, onGroup, onUngroup }: Props) {
   return (
     <>
-      <button
-        type="button"
-        className="grid-edit-btn grid-edit-group"
-        disabled={!canGroup}
-        title="Group the selected widgets (Shift-click adds to the selection)"
-        onClick={onGroup}
-      >
-        <Link2 size={14} aria-hidden="true" />
-        Group
-      </button>
-      <button
-        type="button"
-        className="grid-edit-btn grid-edit-ungroup"
-        disabled={!canUngroup}
-        title="Take the selected group apart"
-        onClick={onUngroup}
-      >
-        <Unlink2 size={14} aria-hidden="true" />
-        Ungroup
-      </button>
+      {canGroup && (
+        <button
+          type="button"
+          className="grid-edit-btn grid-edit-group"
+          title="Group the selected widgets so they move and lock together"
+          onClick={onGroup}
+        >
+          <Link2 size={14} aria-hidden="true" />
+          Group
+        </button>
+      )}
+      {canUngroup && (
+        <button
+          type="button"
+          className="grid-edit-btn grid-edit-ungroup"
+          title="Take the selected group apart"
+          onClick={onUngroup}
+        >
+          <Unlink2 size={14} aria-hidden="true" />
+          Ungroup
+        </button>
+      )}
     </>
   );
 }
