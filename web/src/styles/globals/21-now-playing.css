@@ -364,9 +364,12 @@ a.np-title:hover {
   padding: var(--space-2);
   overflow-y: auto;
   border-radius: var(--r-control);
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  /* Light and nearly opaque: the card's own text sits right behind this sheet, and
+     glass here let it show through the device names. Dark ink on light, never dark glass. */
+  background: rgba(246, 248, 250, 0.95);
+  color: #14202b;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 .np-devices-note {
   margin: 0;
@@ -381,21 +384,21 @@ a.np-title:hover {
   border: none;
   border-radius: var(--r-xs);
   background: none;
-  color: white;
+  color: inherit;
   font: inherit;
   font-size: 13px;
   text-align: start;
   cursor: pointer;
 }
 .np-device:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(20, 32, 43, 0.08);
 }
 .np-device:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -2px;
 }
 .np-device[aria-current='true'] .np-device-state {
-  color: var(--brand-spotify);
+  color: #12783a;
 }
 .np-device[aria-disabled='true'] {
   opacity: 0.5;
@@ -409,7 +412,7 @@ a.np-title:hover {
 }
 .np-device-state {
   flex: none;
-  color: var(--ink-tertiary);
+  color: rgba(20, 32, 43, 0.62);
   font-size: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
