@@ -105,7 +105,7 @@ interface WidgetSpec {
 const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   weather: {
     label: 'Weather',
-    minW: 4,
+    minW: 8,
     minH: 2,
     align: 'start',
     big: { x: 0, y: 0, w: 6, h: 2 },
@@ -113,7 +113,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   links: {
     label: 'Quick links',
-    minW: 6,
+    minW: 11,
     minH: 2,
     align: 'end',
     big: { x: 7, y: 0, w: 11, h: 2 },
