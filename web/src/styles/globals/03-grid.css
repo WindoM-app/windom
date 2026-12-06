@@ -612,18 +612,14 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
     -webkit-line-clamp: 1;
   }
 }
-/* Spotify's frame has two layouts, 80px and 152px tall: take the larger that fits.
-   Hung from the top of its tile, so a corner tile keeps clear of the settings button. */
+/* Spotify's frame changes layout with its height (80px compact, 152px, a track list from about
+   300px): it fills its tile, never less than the 80px it needs, so a tall tile shows the list. */
 .grid-tile-player {
   justify-content: flex-start;
 }
 .grid-tile-player .spotify-embed {
-  height: 80px;
-}
-@container (min-height: 152px) {
-  .grid-tile-player .spotify-embed {
-    height: 152px;
-  }
+  height: 100%;
+  min-height: 80px;
 }
 
 /* Spotify's embedded player, filling its grid tile. Their frame is shown

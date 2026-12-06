@@ -32,9 +32,10 @@ export function SpotifyCorner() {
       </SizeModeBox>
     );
   }
-  // Spotify's frame cannot work small: it stays at the open size.
+  // Spotify's frame cannot work small, and it is not WindoM's to grow: it fills its tile and the
+  // tile's size modes (`m`) never apply, or it would swell over the widgets around it.
   return (
-    <SizeModeBox pin="open">
+    <SizeModeBox pin="rest">
       <SpotifyEmbed />
     </SizeModeBox>
   );
