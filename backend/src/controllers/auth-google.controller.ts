@@ -2,7 +2,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import { config } from '../config.js';
 import { COOKIE_NAME } from '../types/constants.js';
 import { refreshCookieOptions } from '../lib/cookies.js';
-import { extractSessionMeta, isAllowedRedirectUri } from '../lib/request.js';
+import { extractSessionMeta, isAllowedRedirectUri, WEB_SIGNIN_REDIRECT_URIS } from '../lib/request.js';
 import * as authService from '../services/auth.service.js';
 import * as oauthService from '../services/oauth.service.js';
 import { exchangeSchema } from './oauth-link-exchange.js';
@@ -63,7 +63,14 @@ export async function startGoogleAuthController(req: FastifyRequest, reply: Fast
   }
 
   // Validate redirect URI before creating state (fail fast - avoids orphaned state rows)
-  if (!isAllowedRedirectUri(effectiveUri, config.GOOGLE_REDIRECT_URI, config.EXTENSION_REDIRECT_BASE)) {
+  if (
+    !isAllowedRedirectUri(
+      effectiveUri,
+      config.GOOGLE_REDIRECT_URI,
+      config.EXTENSION_REDIRECT_BASE,
+      WEB_SIGNIN_REDIRECT_URIS,
+    )
+  ) {
     void reply.status(400).send({
       error: 'Redirect URI not allowed',
       message: 'This extension ID is not registered for Google sign-in. Contact support.',
@@ -90,7 +97,14 @@ export async function exchangeGoogleAuthController(req: FastifyRequest, reply: F
     return;
   }
 
-  if (!isAllowedRedirectUri(parsed.data.redirectUri, config.GOOGLE_REDIRECT_URI, config.EXTENSION_REDIRECT_BASE)) {
+  if (
+    !isAllowedRedirectUri(
+      parsed.data.redirectUri,
+      config.GOOGLE_REDIRECT_URI,
+      config.EXTENSION_REDIRECT_BASE,
+      WEB_SIGNIN_REDIRECT_URIS,
+    )
+  ) {
     void reply.status(400).send({ error: 'Redirect URI not allowed' });
     return;
   }
