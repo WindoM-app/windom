@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
 import { authenticate } from '../middleware/authenticate.js';
 import {
   getSpotifyMeController,
@@ -11,6 +11,16 @@ import {
   myPlaylistsController,
   myAlbumsController,
   likedController,
+  volumeController,
+  seekController,
+  shuffleController,
+  repeatController,
+  transferController,
+  queueController,
+  likeController,
+  devicesController,
+  queueReadController,
+  likedStateController,
 } from '../controllers/spotify.controller.js';
 
 const security = [{ bearerAuth: [] }];
@@ -19,6 +29,7 @@ const emptyOk = { type: 'object', properties: { success: { type: 'boolean' } } }
 const trackSchema = {
   type: 'object',
   properties: {
+    id: { type: ['string', 'null'] },
     name: { type: 'string' },
     artist: { type: 'string' },
     album: { type: 'string' },
@@ -110,12 +121,15 @@ export function spotifyRoutes(app: FastifyInstance): void {
       preHandler: authenticate,
       schema: {
         tags: ['Spotify'],
-        summary: 'Get linked Spotify user profile',
+        summary: 'Connection status and plan (product: premium | free | unknown)',
         security,
         response: {
           200: {
             type: 'object',
-            properties: { connected: { type: 'boolean' } },
+            properties: {
+              connected: { type: 'boolean' },
+              product: { type: 'string', enum: ['premium', 'free', 'unknown'] },
+            },
           },
           401: errorResponse,
           403: errorResponse,
@@ -139,6 +153,10 @@ export function spotifyRoutes(app: FastifyInstance): void {
             properties: {
               isPlaying: { type: 'boolean' },
               progressMs: { type: 'integer' },
+              volume: { type: ['integer', 'null'] },
+              shuffle: { type: 'boolean' },
+              repeat: { type: 'string', enum: ['off', 'track', 'context'] },
+              deviceName: { type: ['string', 'null'] },
               // The serializer drops whatever is not named here.
               track: { ...trackSchema, type: ['object', 'null'] },
             },
@@ -231,5 +249,101 @@ export function spotifyRoutes(app: FastifyInstance): void {
       },
     },
     previousController,
+  );
+  const commands: Array<[string, string, RouteHandlerMethod]> = [
+    ['/volume', 'Set the volume - { percent 0-100 }', volumeController],
+    ['/seek', 'Seek in the current track - { ms }', seekController],
+    ['/shuffle', 'Turn shuffle on or off - { on }', shuffleController],
+    ['/repeat', 'Set repeat - { mode: off | track | context }', repeatController],
+    ['/transfer', 'Move playback to a device - { deviceId, play? }', transferController],
+    ['/queue', 'Add a track or episode to the queue - { uri }', queueController],
+    ['/like', 'Save or remove a track in the library - { id, on }', likeController],
+  ];
+  for (const [path, summary, handler] of commands) {
+    app.post(
+      path,
+      {
+        preHandler: authenticate,
+        schema: {
+          tags: ['Spotify'],
+          summary,
+          security,
+          response: { 200: emptyOk, 401: errorResponse, 403: errorResponse },
+        },
+      },
+      handler,
+    );
+  }
+
+  app.get(
+    '/devices',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: 'Devices Spotify can play on',
+        security,
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              devices: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    name: { type: 'string' },
+                    type: { type: 'string' },
+                    isActive: { type: 'boolean' },
+                    volume: { type: ['integer', 'null'] },
+                    isRestricted: { type: 'boolean' },
+                  },
+                },
+              },
+            },
+          },
+          401: errorResponse,
+          403: errorResponse,
+        },
+      },
+    },
+    devicesController,
+  );
+
+  app.get(
+    '/queue',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: 'What plays next (at most 10)',
+        security,
+        response: {
+          200: { type: 'object', properties: { queue: { type: 'array', items: trackSchema } } },
+          401: errorResponse,
+          403: errorResponse,
+        },
+      },
+    },
+    queueReadController,
+  );
+
+  app.get(
+    '/liked',
+    {
+      preHandler: authenticate,
+      schema: {
+        tags: ['Spotify'],
+        summary: 'Which tracks are saved - ?ids=a,b (1-50 track ids)',
+        security,
+        response: {
+          200: { type: 'object', properties: { liked: { type: 'object', additionalProperties: { type: 'boolean' } } } },
+          401: errorResponse,
+          403: errorResponse,
+        },
+      },
+    },
+    likedStateController,
   );
 }

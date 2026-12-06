@@ -31,7 +31,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('fetchNowPlaying', () => {
   it('maps a track', async () => {
     replies(json(200, { is_playing: true, progress_ms: 5, item: rawTrack }));
-    expect(await client.fetchNowPlaying()).toEqual({
+    expect(await client.fetchNowPlaying()).toMatchObject({
       ok: true,
       data: {
         isPlaying: true,

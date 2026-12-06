@@ -76,7 +76,7 @@ describe('signInOnDevice', () => {
     expect(params.get('redirect_uri')).toBe('https://ext.chromiumapp.org/');
     expect(params.get('scope')).toBe(
       'user-read-currently-playing user-read-playback-state user-modify-playback-state user-top-read ' +
-        'playlist-read-private playlist-read-collaborative user-library-read',
+        'playlist-read-private playlist-read-collaborative user-library-read user-library-modify user-read-private',
     );
     expect(params.get('state')!.length).toBeGreaterThan(20);
     expect(params.get('code_challenge')!.length).toBeGreaterThan(20);
@@ -114,7 +114,8 @@ describe('signInOnDevice', () => {
     fetchMock.mockResolvedValue(json(200, tokens));
     await signInOnDevice('app', { player: true });
     const scope = asked().get('scope')!;
-    expect(scope.endsWith(' streaming user-read-email user-read-private')).toBe(true);
+    expect(scope.endsWith(' streaming user-read-email')).toBe(true);
+    expect(scope.match(/user-read-private/g)).toHaveLength(1);
     expect(store.get(SPOTIFY_DEVICE_KEY)).toMatchObject({ scopes: scope, player: true });
   });
 

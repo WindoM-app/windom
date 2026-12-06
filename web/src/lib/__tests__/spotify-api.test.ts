@@ -53,14 +53,28 @@ describe('SPOTIFY_FAILURES', () => {
 describe('fetchNowPlaying', () => {
   it('asks the server and fills in what it leaves out', async () => {
     apiFetch.mockResolvedValue(json(200, { isPlaying: true }));
-    expect(await fetchNowPlaying()).toEqual({ ok: true, data: { isPlaying: true, progressMs: 0, track: null } });
+    expect(await fetchNowPlaying()).toEqual({
+      ok: true,
+      data: {
+        isPlaying: true,
+        progressMs: 0,
+        track: null,
+        volume: null,
+        shuffle: false,
+        repeat: 'off',
+        deviceName: null,
+      },
+    });
     expect(apiFetch).toHaveBeenCalledWith('/spotify/now-playing', undefined);
   });
 
   it('keeps what the server sends', async () => {
     apiFetch.mockResolvedValue(json(200, { isPlaying: 'yes', progressMs: 42, track }));
     // Only a real `true` counts as playing.
-    expect(await fetchNowPlaying()).toEqual({ ok: true, data: { isPlaying: false, progressMs: 42, track } });
+    expect(await fetchNowPlaying()).toEqual({
+      ok: true,
+      data: { isPlaying: false, progressMs: 42, track, volume: null, shuffle: false, repeat: 'off', deviceName: null },
+    });
   });
 
   it('reports a body that is not JSON', async () => {

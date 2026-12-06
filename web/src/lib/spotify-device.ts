@@ -10,7 +10,8 @@ import { SPOTIFY_RESUME_KEY } from './spotify-player-protocol';
 import type { SpotifyTokenSource } from './spotify-token';
 
 export const SPOTIFY_DEVICE_KEY = 'windom_spotify';
-const SPOTIFY_DEVICE_SCOPES = [
+/** Must match SPOTIFY_SCOPES in backend/src/types/constants.ts; a test compares them. */
+export const SPOTIFY_DEVICE_SCOPES = [
   'user-read-currently-playing',
   'user-read-playback-state',
   'user-modify-playback-state',
@@ -19,12 +20,15 @@ const SPOTIFY_DEVICE_SCOPES = [
   'playlist-read-private',
   'playlist-read-collaborative',
   'user-library-read',
+  // Like, and /me's `product` (Premium).
+  'user-library-modify',
+  'user-read-private',
 ].join(' ');
 /**
  * Asked for only when the user turns on playback inside WindoM. Spotify's player
- * requires the two account scopes; WindoM never reads or stores the email.
+ * also wants the email scope (user-read-private is already in the base list); WindoM never reads or stores the email.
  */
-const SPOTIFY_PLAYER_SCOPES = 'streaming user-read-email user-read-private';
+const SPOTIFY_PLAYER_SCOPES = 'streaming user-read-email';
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
