@@ -11,6 +11,7 @@ import {
   layoutFor,
   moveWidget,
   withAppearance,
+  putBackInGrid,
   resetPatch,
   removeWidget,
   resizeWidget,
@@ -67,7 +68,7 @@ interface Props {
   height: number;
   onSave: (drawn: GridItem[]) => string | void;
   /** Reset also brings back core widgets that were taken off and clears the template badge. */
-  onResetShared?: () => void;
+  onResetShared?: () => () => void;
   onDone: () => void;
   /** Widgets off the grid for now, and why. */
   hidden: Map<WidgetId, HiddenReason>;
@@ -98,7 +99,12 @@ const HULL_PAD = 6;
  * on another to swap them, drag its corner to resize, or use the keyboard
  * (arrows move, Shift+arrows resize). Undo, reset and Done in the toolbar.
  */
-export function LayoutEditor({
+export function LayoutEditor(props: Props) {
+  // The draft is in one grid's cells: a window that changes shape (narrow, short) starts a fresh editor, which stores the old one's pending edit on the way out.
+  return <ArrangeEditor key={`${props.shape.cols}x${props.shape.rows}`} {...props} />;
+}
+
+function ArrangeEditor({
   shape,
   layout,
   width,
@@ -114,6 +120,11 @@ export function LayoutEditor({
   const { cols, rows } = shape;
   const { draft, message, refused, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
   const doneRef = useRef<HTMLButtonElement>(null);
+  // Undo runs later than the step it undoes, so it must call the widget switches as they are by then, not as they were.
+  const switches = useRef({ show, hide });
+  useEffect(() => {
+    switches.current = { show, hide };
+  });
 
   // A refused move of a locked tile: the tile shakes (an outline flash under reduced motion) and a toast offers Unlock.
   const [shake, setShake] = useState<WidgetId | null>(null);
@@ -268,6 +279,8 @@ export function LayoutEditor({
       next
         ? `${describePlace(next.find((g) => g.i === id)!)}. Added`
         : `No room for ${WIDGETS[id].label}: make some space first`,
+      // The switch that put it back on goes back off with the step.
+      reason === 'off' ? () => switches.current.hide(id) : undefined,
     );
   };
 
@@ -277,7 +290,11 @@ export function LayoutEditor({
     if (!next) return refuseLocked(id, `${lockedNotice(WIDGETS[id].label)}: unlock it to remove it`);
     if (!isOptional(id)) hide(id);
     const where = isOptional(id) && id !== 'search' ? ', back in the sidebar' : '. Add a widget brings it back';
-    commit(next, `${WIDGETS[id].label} removed${where}`);
+    commit(
+      next,
+      `${WIDGETS[id].label} removed${where}`,
+      isOptional(id) ? undefined : () => void switches.current.show(id, 'off'),
+    );
     doneRef.current?.focus();
   };
 
@@ -380,8 +397,8 @@ export function LayoutEditor({
     return layoutFor({ ...defaultLayout, ...resetPatch(shape) }, shape, new Set<string>(stillHidden));
   };
   const reset = () => {
-    onResetShared?.();
-    commit(resetTarget(), 'Widgets back in their default places');
+    const restore = onResetShared?.();
+    commit(resetTarget(), 'Widgets back in their default places', restore);
   };
   const atDefault = JSON.stringify(draft) === JSON.stringify(resetTarget());
 
@@ -584,8 +601,11 @@ export function LayoutEditor({
           }
           onLayer={(patch) =>
             commit(
-              withLayer(draft, styling.id, patch),
-              `${WIDGETS[styling.id].label}: ${patch.z === undefined ? (patch.ov ? 'floats above other widgets' : 'back in the grid') : `layer ${patch.z}`}`,
+              // Back in the grid: a tile that covers others needs a free spot, or the change is refused.
+              patch.ov === false ? putBackInGrid(draft, styling.id, cols, rows) : withLayer(draft, styling.id, patch),
+              patch.ov === false
+                ? `${WIDGETS[styling.id].label}: back in the grid`
+                : `${WIDGETS[styling.id].label}: ${patch.z === undefined ? 'floats above other widgets' : `layer ${patch.z}`}`,
             )
           }
           onModes={(m) => commit(withModes(draft, styling.id, m), `${WIDGETS[styling.id].label}: size modes changed`)}
