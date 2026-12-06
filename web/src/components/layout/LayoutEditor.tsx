@@ -26,6 +26,7 @@ import { canRemove, type HiddenReason } from '../../lib/widget-visibility';
 import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
+import { tileProps } from '../../lib/grid-engine/tile';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
@@ -278,8 +279,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         {draft.map((g) => (
           <div
             key={g.i}
-            className={`grid-tile grid-tile-${g.i} grid-edit-tile`}
-            data-align={alignFor(g)}
+            {...tileProps(g, alignFor(g), { className: 'grid-edit-tile' })}
             tabIndex={0}
             aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres${canRemove(g.i) ? ', Delete removes' : ''}.`}
             onKeyDown={onTileKey(g.i)}
