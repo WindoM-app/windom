@@ -321,12 +321,35 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   background: rgba(255, 255, 255, 0.18);
   opacity: 1;
 }
-/* The clock has no remove button: its alignment control takes that corner. */
+/* Appearance: its own button, left of the alignment control. */
+.grid-edit-appearance {
+  position: absolute;
+  top: 4px;
+  right: 112px;
+  z-index: var(--z-raised);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.55);
+  color: inherit;
+  cursor: pointer;
+}
+.grid-edit-appearance:hover {
+  background: rgba(0, 0, 0, 0.8);
+}
+/* The clock has no remove button: its controls take that corner. */
 .grid-tile-clock .grid-edit-align {
   right: 6px;
 }
+.grid-tile-clock .grid-edit-appearance {
+  right: 82px;
+}
 /* Too small a tile for the control next to its label: show it on hover/focus only. */
-.grid-edit-tile:not(:hover, :focus-within) .grid-edit-align {
+.grid-edit-tile:not(:hover, :focus-within) :is(.grid-edit-align, .grid-edit-appearance) {
   opacity: 0;
 }
 .grid-edit-remove {

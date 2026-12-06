@@ -9,6 +9,7 @@
 
 import { GRID, SCALE, fine } from './grid-engine/spec';
 import { LAYOUT_VERSION } from './grid-engine/migrate';
+import { normaliseAp, type ItemAppearance } from './grid-engine/appearance';
 
 export interface GridItem {
   /** Widget id. */
@@ -25,14 +26,6 @@ export interface GridItem {
   ov?: boolean;
   /** Appearance (layout v2). */
   ap?: ItemAppearance;
-}
-
-interface ItemAppearance {
-  s?: 'g' | 't' | 'o' | 'c' | 's';
-  c?: string;
-  sh?: number;
-  e?: ('b' | 'n' | 'g' | 'i')[];
-  r?: number;
 }
 
 export type Align = 'start' | 'center' | 'end';
@@ -310,6 +303,23 @@ function isItem(value: unknown): value is GridItem {
 /** The item's alignment, if it is one we know; anything else is dropped. */
 const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.has(item.a) ? { a: item.a } : {});
 
+/** What an item says about itself besides its place: alignment and appearance, cleaned. Carried through every sanitise and placement. */
+const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance } => {
+  const ap = normaliseAp(item.ap, item.i);
+  return { ...alignOf(item), ...(ap ? { ap } : {}) };
+};
+
+/** `id` with this appearance (cleaned; none puts the widget's own look back). */
+export function withAppearance(layout: GridItem[], id: WidgetId, ap: ItemAppearance | undefined): GridItem[] {
+  return layout.map((g) => {
+    if (g.i !== id) return g;
+    const clean = normaliseAp(ap, id);
+    const next = { ...g, ap: clean };
+    if (!clean) delete next.ap;
+    return next;
+  });
+}
+
 /** Where a tile's content sits: the user's choice, else the widget's default. */
 export const alignFor = (item: GridItem): Align => alignOf(item).a ?? WIDGETS[item.i].align;
 
@@ -353,7 +363,7 @@ export function sanitizeLayout(
       [clamped, fallback].find((p) => fits(p, placed, cols, rows)) ??
       findSpot(w, h, placed, cols, rows) ??
       findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
-    if (place) placed.push({ i: item.i, ...place, ...alignOf(item) });
+    if (place) placed.push({ i: item.i, ...place, ...traitsOf(item) });
   }
   return placed;
 }
@@ -469,7 +479,7 @@ export function resizeWidget(
     )
   )
     return null;
-  return layout.map((g) => (g.i === id ? { i: id, ...place } : g));
+  return layout.map((g) => (g.i === id ? { ...g, ...place } : g));
 }
 
 /** A layout drawn at `shape` in the coordinates it is stored in. */
@@ -511,7 +521,7 @@ export function placeWidget(
   const place = fits(want, layout, cols, rows)
     ? want
     : (findSpot(want.w, want.h, layout, cols, rows) ?? findSpot(spec.minW, spec.minH, layout, cols, rows));
-  return place ? [...layout, { i: id, ...place, ...alignOf(usual) }] : null;
+  return place ? [...layout, { i: id, ...place, ...traitsOf(usual) }] : null;
 }
 
 /** An optional widget onto the grid (#599). */

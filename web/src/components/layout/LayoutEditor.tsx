@@ -10,6 +10,7 @@ import {
   describePlace,
   layoutFor,
   moveWidget,
+  withAppearance,
   resetPatch,
   resizeWidget,
   defaultLayout,
@@ -27,6 +28,7 @@ import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
+import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
@@ -174,6 +176,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     doneRef.current?.focus();
   };
 
+  // The tile whose appearance is being edited, and the button it hangs from.
+  const [styling, setStyling] = useState<{ id: WidgetId; anchor: HTMLElement } | null>(null);
+  const closeStyling = useCallback(() => setStyling(null), []);
+  const styled = styling && draft.find((g) => g.i === styling.id);
+
   const setAlign = (id: WidgetId, a: Align) =>
     commit(withAlign(draft, id, a), `${WIDGETS[id].label}: content ${a === 'center' ? 'centred' : 'to the ' + a}`);
 
@@ -195,6 +202,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     if ((event.key === 'Delete' || event.key === 'Backspace') && canRemove(id)) {
       event.preventDefault();
       remove(id);
+      return;
+    }
+    if (event.key === 'a' || event.key === 'A') {
+      event.preventDefault();
+      setStyling({ id, anchor: event.currentTarget as HTMLElement });
       return;
     }
     if (event.key === 'c' || event.key === 'C') {
@@ -238,7 +250,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           </summary>
           <p className="grid-edit-help-text glass-panel">
             Drag to move; near the middle a widget snaps to the centre. Drop on a widget to swap, drag a corner to
-            resize. Keys: arrows move, Shift+arrows resize, C centres, Delete removes.
+            resize. Keys: arrows move, Shift+arrows resize, C centres, A opens appearance, Delete removes.
           </p>
         </details>
         <AddWidgetTray addable={addable} waiting={waiting} onAdd={add} />
@@ -266,7 +278,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           containerPadding: [GRID_PADDING, GRID_PADDING],
           maxRows: rows,
         }}
-        dragConfig={{ enabled: true, bounded: true, cancel: '.grid-edit-remove, .grid-edit-align' }}
+        dragConfig={{
+          enabled: true,
+          bounded: true,
+          cancel: '.grid-edit-remove, .grid-edit-align, .grid-edit-appearance',
+        }}
         resizeConfig={{ enabled: true, handles: ['se'] }}
         compactor={overlapWhileDragging}
         positionStrategy={absoluteStrategy}
@@ -281,10 +297,15 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             key={g.i}
             {...tileProps(g, alignFor(g), { className: 'grid-edit-tile' })}
             tabIndex={0}
-            aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres${canRemove(g.i) ? ', Delete removes' : ''}.`}
+            aria-label={`${describePlace(g)}. Arrows move, Shift and arrows resize, C centres, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
             onKeyDown={onTileKey(g.i)}
           >
-            <TileControls item={g} onAlign={(a) => setAlign(g.i, a)} onRemove={() => remove(g.i)} />
+            <TileControls
+              item={g}
+              onAlign={(a) => setAlign(g.i, a)}
+              onAppearance={(anchor) => setStyling({ id: g.i, anchor })}
+              onRemove={() => remove(g.i)}
+            />
             <div className="grid-edit-content" inert>
               <ErrorBoundary name={WIDGETS[g.i].label} silent>
                 {WIDGET_CONTENT[g.i]()}
@@ -293,6 +314,16 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           </div>
         ))}
       </ReactGridLayout>
+      {styling && styled && (
+        <AppearanceEditor
+          item={styled}
+          anchor={styling.anchor}
+          onChange={(ap) =>
+            commit(withAppearance(draft, styling.id, ap), `${WIDGETS[styling.id].label}: appearance changed`)
+          }
+          onClose={closeStyling}
+        />
+      )}
     </>
   );
 }

@@ -164,4 +164,27 @@ describe('LayoutEditor', () => {
     fireEvent.keyDown(screen.getByLabelText(/^Weather:/), { key: 'c' });
     expect(screen.getByRole('status').textContent).toBe('Weather cannot be centred there');
   });
+  it('styles a tile from its appearance button, undoes it, and Escape closes only the dialog', () => {
+    const { onSave, onDone } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Quote appearance' }));
+    const dialog = screen.getByRole('dialog', { name: /Quote.*appearance/ });
+    fireEvent.click(screen.getByRole('radio', { name: 'Outline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More shadow' }));
+    const tile = screen.getByLabelText(/^Quote:/);
+    expect(tile.dataset.surface).toBe('o');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'quote', ap: { s: 'o', sh: 1 } }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(tile.dataset.surface).toBeUndefined();
+  });
+
+  it('A opens the appearance dialog for the focused tile', () => {
+    setup();
+    fireEvent.keyDown(screen.getByLabelText(/^Weather:/), { key: 'a' });
+    expect(screen.getByRole('dialog', { name: /Weather.*appearance/ })).toBeTruthy();
+  });
 });

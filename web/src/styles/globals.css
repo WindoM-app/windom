@@ -27,3 +27,4 @@
 @import './globals/19-onboarding.css'; /* onboarding modal, Spotify notice */
 @import './globals/20-guide.css'; /* guide button and panel */
 @import './globals/21-now-playing.css'; /* the now-playing card */
+@import './globals/22-tile-surface.css'; /* a tile's surface, shadow and effects (#635) */
