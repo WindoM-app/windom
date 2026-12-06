@@ -354,6 +354,33 @@ describe('useDashboardLayout', () => {
     ctx.update = first;
   });
 
+  it('refuses to store a layout that would not fit one sync item, and says why', () => {
+    const fat = { s: 't' as const, c: '#aabbcc80', e: ['b', 'n', 'g', 'i'] as ('b' | 'n' | 'g' | 'i')[], rr: 100 };
+    const huge = Array.from({ length: 60 }, (_, n) => ({
+      i: 'clock' as const,
+      x: n,
+      y: 0,
+      w: 1,
+      h: 1,
+      ap: fat,
+      g: 'abcd1234',
+      lk: true,
+      z: -50,
+      ov: true,
+      m: { h: [64, 64] as [number, number], an: 'se' as const },
+    }));
+    ctx.settings = withLayout({ small: huge });
+    const { result } = renderHook(() => useDashboardLayout());
+    expect(result.current.save(result.current.layout)).toMatch(/too large to save/);
+    expect(ctx.update).not.toHaveBeenCalled();
+  });
+
+  it('resetShared clears the off list and the template badge, nothing else', () => {
+    const { result } = renderHook(() => useDashboardLayout());
+    result.current.resetShared();
+    expect(ctx.update).toHaveBeenCalledWith('layout', { off: [], template: '' });
+  });
+
   it('remembers nothing in a narrow window when no small layout is stored', () => {
     ctx.settings = withLayout({ small: undefined as unknown as GridItem[] });
     setWindow(500, 400);

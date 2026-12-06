@@ -16,8 +16,21 @@ const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default:
  * Overlays, the settings button, the sidebar and the photo credit stay outside it.
  */
 export function DashboardGrid() {
-  const { shape, layout, width, height, editing, stopEditing, save, hidden, hide, show, remembered, unfit } =
-    useDashboardLayout();
+  const {
+    shape,
+    layout,
+    width,
+    height,
+    editing,
+    stopEditing,
+    save,
+    hidden,
+    hide,
+    show,
+    remembered,
+    unfit,
+    resetShared,
+  } = useDashboardLayout();
   if (editing) {
     return (
       <main id="main-content" className="dashboard-grid dashboard-grid-editing" tabIndex={-1}>
@@ -29,6 +42,7 @@ export function DashboardGrid() {
             width={width}
             height={height}
             onSave={save}
+            onResetShared={resetShared}
             onDone={stopEditing}
             hidden={hidden}
             hide={hide}

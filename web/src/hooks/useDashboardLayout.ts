@@ -14,6 +14,11 @@ import {
 import type { HiddenReason } from '../lib/widget-visibility';
 import { useWidgetVisibility } from './useWidgetVisibility';
 import { migrateLayout } from '../lib/grid-engine/migrate';
+import { layoutFits } from '../lib/templates';
+
+/** Said when an edit would take the layout past sync storage's limit per item, so it is kept off the page rather than failing to sync. */
+const LAYOUT_TOO_BIG =
+  'This layout is too large to save. Remove some styling, groups or size modes, or take a widget off.';
 import { LAYOUT_EVENT, SETTINGS_EVENT } from '../lib/settings-events';
 
 function windowSize() {
@@ -66,7 +71,10 @@ export function useDashboardLayout(): {
   height: number;
   editing: boolean;
   stopEditing: () => void;
-  save: (drawn: GridItem[]) => void;
+  /** Stores the drawn layout; a reason when it would not fit sync storage and so was not stored. */
+  save: (drawn: GridItem[]) => string | void;
+  /** Reset's part outside the drawn tiles: hidden core widgets come back, the template badge goes. */
+  resetShared: () => void;
   /** The layout's stored places, for putting a widget back where it was. */
   remembered: (id: WidgetId) => GridItem | undefined;
   hidden: Map<WidgetId, HiddenReason>;
@@ -95,12 +103,17 @@ export function useDashboardLayout(): {
   const stopEditing = useCallback(() => setEditing(false), []);
   // A hand-made layout no longer matches the template it came from.
   const save = useCallback(
-    (drawn: GridItem[]) => void update('layout', { ...patchFor(drawn), template: '' }),
-    [update, patchFor],
+    (drawn: GridItem[]) => {
+      const patch = { ...patchFor(drawn), template: '' };
+      if (!layoutFits({ ...stored, ...patch })) return LAYOUT_TOO_BIG;
+      void update('layout', patch);
+    },
+    [update, patchFor, stored],
   );
+  const resetShared = useCallback(() => void update('layout', { off: [], template: '' }), [update]);
   const remembered = useCallback(
     (id: WidgetId) => (shape.small ? stored.small : stored.items)?.find((g) => g.i === id),
     [stored, shape.small],
   );
-  return { shape, layout, width, height, editing, stopEditing, save, remembered, unfit, ...visibility };
+  return { shape, layout, width, height, editing, stopEditing, save, resetShared, remembered, unfit, ...visibility };
 }

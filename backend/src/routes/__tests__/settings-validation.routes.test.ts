@@ -182,15 +182,46 @@ describe('settings dashboard layout', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it.each([1, 2])('accepts layout v%i', async (v) => {
+  it.each([1, 2, 3, 9])('accepts layout v%i', async (v) => {
     expect((await put({ v })).statusCode).toBe(200);
+  });
+
+  it("keeps a saved template's version, off and pinned through a PUT (v2 must not come back as v1)", async () => {
+    const template = {
+      v: 2,
+      id: 'mine-1',
+      name: 'Mine',
+      items: [{ i: 'clock', x: 16, y: 8, w: 32, h: 12 }],
+      pinned: ['todo'],
+      off: ['spotify', 'finance'],
+      settings: { weather: { show: false } },
+    };
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/settings',
+      headers: { authorization },
+      payload: { templates: { saved: [template] } },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { templates: { saved: [template] } });
+  });
+
+  it('drops a widget id it does not know instead of refusing the upload', async () => {
+    const known = { i: 'clock', x: 8, y: 4, w: 16, h: 6 };
+    const res = await put({ v: 3, items: [known, { i: 'hologram', x: 0, y: 0, w: 4, h: 4 }], small: [] });
+    expect(res.statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 3, items: [known], small: [] } });
+  });
+
+  it('still refuses a malformed place on a known widget', async () => {
+    expect((await put({ items: [{ i: 'clock', x: 0, y: 0, w: 0, h: 1 }] })).statusCode).toBe(400);
   });
 
   it('keeps a, off, z, ov and ap on items', async () => {
     const items = [
       {
         i: 'clock',
-        x: 100,
+        x: 0,
         y: 120,
         w: 128,
         h: 3,
@@ -289,12 +320,16 @@ describe('settings dashboard layout', () => {
   it.each([
     { pinned: [''] },
     { pinned: Array.from({ length: 21 }, (_, n) => `w${n}`) },
-    { v: 3, items: [] },
-    { v: 1, items: [{ i: '', x: 0, y: 0, w: 1, h: 1 }] },
-    { v: 1, items: [{ i: 'a', x: -1, y: 0, w: 1, h: 1 }] },
-    { v: 1, items: [{ i: 'a', x: 0, y: 0, w: 0, h: 1 }] },
-    { v: 1, items: [{ i: 'a', x: 0.5, y: 0, w: 1, h: 1 }] },
-    { v: 1, items: Array.from({ length: 41 }, (_, n) => ({ i: `w${n}`, x: 0, y: 0, w: 1, h: 1 })) },
+    { v: 10, items: [] },
+    { v: 0, items: [] },
+    { v: 1.5, items: [] },
+    { v: 1, items: [{ i: 'clock', x: 120, y: 0, w: 20, h: 1 }] },
+    { v: 1, items: [{ i: 'clock', x: 0, y: 125, w: 1, h: 6 }] },
+    { v: 1, items: [{ i: 'clock', x: 0, y: 0, w: 1, h: 0 }] },
+    { v: 1, items: [{ i: 'clock', x: -1, y: 0, w: 1, h: 1 }] },
+    { v: 1, items: [{ i: 'clock', x: 0, y: 0, w: 0, h: 1 }] },
+    { v: 1, items: [{ i: 'clock', x: 0.5, y: 0, w: 1, h: 1 }] },
+    { v: 1, items: Array.from({ length: 41 }, (_, n) => ({ i: 'clock', x: n, y: 0, w: 1, h: 1 })) },
   ])('refuses a malformed layout %#', async (layout) => {
     expect((await put(layout)).statusCode).toBe(400);
     expect(saveSettings).not.toHaveBeenCalled();

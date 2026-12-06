@@ -45,7 +45,30 @@ describe('gridShape', () => {
   });
 });
 
+describe('reset', () => {
+  it.each([
+    ['wide', gridShape(1280, 800)],
+    ['narrow', gridShape(900, 800)],
+  ])('%s: puts back hidden core widgets and drops the template badge, and touches nothing else', (_, shape) => {
+    const patch = resetPatch(shape);
+    expect(patch).toMatchObject({ off: [], template: '', pinned: [] });
+    expect(Object.keys(patch).sort()).toEqual(
+      (shape.small ? ['small'] : ['items']).concat(['off', 'pinned', 'template']).sort(),
+    );
+  });
+});
+
 describe('defaults', () => {
+  it('the narrow layout is centred and consistent: clock, focus and quote share one column', () => {
+    const shape = gridShape(900, 800);
+    const byId = new Map(layoutFor(defaultLayout, shape).map((g) => [g.i, g]));
+    const mid = (g: { x: number; w: number }) => g.x + g.w / 2;
+    for (const id of ['clock', 'focus', 'quote'] as const) {
+      expect(mid(byId.get(id)!), id).toBe(shape.cols / 2);
+      expect(byId.get(id)!.w, id).toBe(byId.get('clock')!.w);
+    }
+  });
+
   it('hold every widget, without overlaps, in both layouts and both heights', () => {
     for (const [w, h] of [
       [1280, 800],
@@ -201,7 +224,7 @@ describe('storing', () => {
     const shape = gridShape(900, 800);
     expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['v', 'items', 'small', 'pinned']);
     expect(layoutPatch(layoutFor(defaultLayout, shape), shape).items).toBe(defaultLayout.items);
-    expect(resetPatch(shape)).toEqual({ small: [], pinned: [] });
+    expect(resetPatch(shape)).toEqual({ small: [], pinned: [], off: [], template: '' });
   });
   it('describes a place from 1', () => {
     expect(describePlace({ i: 'clock', x: fine(8), y: fine(4), w: fine(16), h: fine(6) })).toBe(

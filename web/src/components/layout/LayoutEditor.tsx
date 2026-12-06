@@ -23,7 +23,7 @@ import {
   type GridShape,
   type WidgetId,
 } from '../../lib/dashboard-grid';
-import { canRemove, type HiddenReason } from '../../lib/widget-visibility';
+import { canRemove, isFlagged, type HiddenReason } from '../../lib/widget-visibility';
 import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
@@ -64,7 +64,9 @@ interface Props {
   width: number;
   /** The window's height: edit mode draws the grid shorter by the toolbar's strip. */
   height: number;
-  onSave: (drawn: GridItem[]) => void;
+  onSave: (drawn: GridItem[]) => string | void;
+  /** Reset also brings back core widgets that were taken off and clears the template badge. */
+  onResetShared?: () => void;
   onDone: () => void;
   /** Widgets off the grid for now, and why. */
   hidden: Map<WidgetId, HiddenReason>;
@@ -95,9 +97,21 @@ const HULL_PAD = 6;
  * on another to swap them, drag its corner to resize, or use the keyboard
  * (arrows move, Shift+arrows resize). Undo, reset and Done in the toolbar.
  */
-export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hidden, hide, show, remembered }: Props) {
+export function LayoutEditor({
+  shape,
+  layout,
+  width,
+  height,
+  onSave,
+  onResetShared,
+  onDone,
+  hidden,
+  hide,
+  show,
+  remembered,
+}: Props) {
   const { cols, rows } = shape;
-  const { draft, message, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
+  const { draft, message, refused, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
   const doneRef = useRef<HTMLButtonElement>(null);
 
   // A refused move of a locked tile: the tile shakes (an outline flash under reduced motion) and a toast offers Unlock.
@@ -350,9 +364,15 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     commit(next, next ? describePlace(next.find((d) => d.i === id)!) : `${WIDGETS[id].label} cannot go further`);
   };
 
-  const resetTarget = () =>
-    layoutFor({ ...defaultLayout, ...resetPatch(shape) }, shape, new Set<string>(hidden.keys()));
-  const reset = () => commit(resetTarget(), 'Widgets back in their default places');
+  // Core widgets that were taken off come back; the ones their own setting hides stay hidden.
+  const resetTarget = () => {
+    const stillHidden = [...hidden].filter(([id, why]) => !(why === 'off' && !isFlagged(id))).map(([id]) => id);
+    return layoutFor({ ...defaultLayout, ...resetPatch(shape) }, shape, new Set<string>(stillHidden));
+  };
+  const reset = () => {
+    onResetShared?.();
+    commit(resetTarget(), 'Widgets back in their default places');
+  };
   const atDefault = JSON.stringify(draft) === JSON.stringify(resetTarget());
 
   const outline = styled && preview && preview !== 'rest' ? modeRect(styled, preview, cols, rows) : null;
@@ -427,6 +447,11 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
       <p className="sr-only" role="status">
         {message}
       </p>
+      {refused && (
+        <div className="grid-edit-toast glass-panel" role="alert">
+          <span>{refused}</span>
+        </div>
+      )}
       {toast && (
         <div className="grid-edit-toast glass-panel" role="group" aria-label="Locked">
           <span>{toast.text}</span>

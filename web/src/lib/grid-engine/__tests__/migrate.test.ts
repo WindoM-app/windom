@@ -15,7 +15,7 @@ import {
   type OptionalWidgetId,
   type SavedTemplate,
 } from '../../dashboard-grid';
-import { LAYOUT_VERSION, migrateLayout, migrateTemplate, scaleItems } from '../migrate';
+import { LAYOUT_VERSION, isNewerVersion, migrateLayout, migrateTemplate, scaleItems } from '../migrate';
 import { GRID, SCALE, fine } from '../spec';
 
 /** Cells of the first grid. */
@@ -122,6 +122,16 @@ describe('migrateLayout', () => {
     }
   });
 
+  it('never scales a layout from a newer client: its places are read as they are, never doubled again', () => {
+    const items = [{ i: 'clock' as const, x: 8, y: 4, w: 16, h: 6 }];
+    const out = migrateLayout({ ...v1({ items, small: items, pinned: ['todo'], off: ['finance'] }), v: 3 } as never);
+    expect(out.v).toBe(3);
+    expect(out.items).toEqual([]);
+    expect(out.small).toEqual([]);
+    expect(out.pinned).toEqual(['todo']);
+    expect(out.off).toEqual(['finance']);
+  });
+
   it('hands back a layout that is already current untouched', () => {
     expect(migrateLayout(defaultLayout)).toBe(defaultLayout);
   });
@@ -216,6 +226,14 @@ describe('migrateTemplate', () => {
       v: LAYOUT_VERSION,
       items: [{ i: 'clock', x: fine(8), y: fine(4), w: fine(16), h: fine(6), a: 'start' }],
     });
+  });
+
+  it('leaves a template from a newer client alone instead of scaling it', () => {
+    const newer = { ...saved([{ i: 'clock', x: 8, y: 4, w: 16, h: 6 }]), v: 3 } as never;
+    expect(migrateTemplate(newer)).toBe(newer);
+    expect(isNewerVersion(3)).toBe(true);
+    expect(isNewerVersion(2)).toBe(false);
+    expect(isNewerVersion(undefined)).toBe(false);
   });
 
   it('is idempotent and leaves a current template as it is', () => {

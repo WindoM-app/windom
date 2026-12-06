@@ -15,6 +15,7 @@ import {
   TEMPLATES,
   applyTemplate,
   captureTemplate,
+  layoutFits,
   shownInTemplate,
   templatesFit,
 } from '../templates';
@@ -45,6 +46,35 @@ describe('built-in templates', () => {
     expect(patch.weather).toEqual({ show: false });
   });
 
+  it('applying one sets which core widgets are off and pinned explicitly, whatever the page had', () => {
+    const current = { ...defaultSettings.layout, off: ['finance' as const], pinned: ['history' as const] };
+    expect(applyTemplate(TEMPLATES[0], current).layout).toMatchObject({
+      off: ['spotify', 'finance', 'player'],
+      pinned: [],
+    });
+    const dashboard = TEMPLATES.find((t) => t.id === 'dashboard')!;
+    expect(applyTemplate(dashboard, current).layout).toMatchObject({ off: [], pinned: ['todo', 'calendar'] });
+  });
+
+  it.each([
+    ['minimal', ['spotify', 'finance', 'player']],
+    ['night', ['spotify', 'finance', 'player']],
+    ['focus-only', ['spotify', 'finance', 'player']],
+    ['inspiration', ['spotify', 'finance', 'player']],
+    ['dashboard', []],
+  ])('%s hides what its description leaves out', (id, off) => {
+    expect(TEMPLATES.find((t) => t.id === id)!.off ?? []).toEqual(off);
+  });
+
+  it('Minimal and Inspiration show only what they say: no weather or links beyond the description', () => {
+    const inspiration = TEMPLATES.find((t) => t.id === 'inspiration')!;
+    expect(inspiration.settings.weather?.show).toBe(false);
+    const dashboard = TEMPLATES.find((t) => t.id === 'dashboard')!;
+    expect(dashboard.off ?? []).toEqual([]);
+    expect(dashboard.settings.weather?.show).toBe(true);
+    expect(dashboard.settings.widgets).toEqual({ showLinks: true, showFocus: true, showQuotes: true });
+  });
+
   it('a preview shows the clock always and what the template turns on', () => {
     expect([...shownInTemplate(TEMPLATES[0].settings)]).toEqual(['clock']);
     expect(shownInTemplate(TEMPLATES[3].settings).has('quote')).toBe(true);
@@ -70,6 +100,52 @@ describe('saved templates', () => {
     layout: { ...defaultSettings.layout, pinned: pinnedAll },
   };
   const itemBytes = (key: string, value: unknown) => new TextEncoder().encode(key + JSON.stringify(value)).length;
+
+  it('capture keeps the core widgets that are off, and apply puts them back off', () => {
+    const t = captureTemplate(
+      { ...settings, layout: { ...settings.layout, off: ['spotify', 'player'] } },
+      'n',
+      'mine-1',
+    );
+    expect(t.off).toEqual(['spotify', 'player']);
+    expect(applyTemplate({ ...t, layout: t.items }, defaultSettings.layout).layout!.off).toEqual(['spotify', 'player']);
+    expect(captureTemplate(settings, 'n', 'mine-2')).not.toHaveProperty('off');
+  });
+
+  it('the real worst-case layout section (all 15 widgets, fully styled, locked and grouped, in both lists) still fits, and an impossible one is caught', () => {
+    const ap: NonNullable<GridItem['ap']> = { s: 't', c: '#aabbcc80', sh: 3, e: ['b', 'n', 'g', 'i'], rr: 100 };
+    const heavy = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+      a: 'start' as const,
+      va: 'end' as const,
+      d: 'col' as const,
+      lk: true,
+      g: 'abcd1234',
+      z: -50,
+      ov: true,
+      m: { h: [64, 64] as [number, number], o: [64, 64] as [number, number], an: 'se' as const },
+      ap,
+    }));
+    const full = {
+      ...defaultSettings.layout,
+      items: heavy,
+      small: heavy,
+      pinned: pinnedAll,
+      off: ['spotify' as const, 'finance' as const, 'player' as const],
+      template: `mine-${'z'.repeat(9)}`,
+    };
+    // Measured 2026-12: about 7.1 KB of the 7.6 KB budget; the 8,192 B item limit is not reachable with 15 widgets.
+    expect(itemBytes('layout', full)).toBeLessThan(7600);
+    expect(layoutFits(full)).toBe(true);
+    // More tiles than widgets (a hand-edited or corrupt import) is what the guard exists for.
+    const stuffed = { ...full, items: [...heavy, ...heavy], small: [...heavy, ...heavy] };
+    expect(layoutFits(stuffed)).toBe(false);
+    expect(layoutFits(defaultSettings.layout)).toBe(true);
+  });
 
   it('the fullest layout section fits sync storage with room to spare', () => {
     const items = sanitizeLayout([], BIG_COLS, STORED_ROWS, false, pinnedAll);

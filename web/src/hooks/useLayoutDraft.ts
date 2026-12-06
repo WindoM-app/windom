@@ -12,15 +12,23 @@ const HISTORY = 50;
  * draft stays, and `flip` toggles so react-grid-layout - which ignores a
  * layout prop equal to its last one - takes the draft back.
  */
-export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) => void) {
+export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) => string | void) {
   const [draft, setDraft] = useState(layout);
   const [history, setHistory] = useState<GridItem[][]>([]);
   const [refusals, setRefusals] = useState(0);
   const [message, setMessage] = useState('');
+  /** Why the last save was refused (the layout would not fit sync storage); cleared by the next change. */
+  const [refused, setRefused] = useState('');
   const pending = useRef<GridItem[] | null>(null);
 
   const flush = useCallback(() => {
-    if (pending.current) onSave(pending.current);
+    if (pending.current) {
+      const why = onSave(pending.current);
+      if (why) {
+        setRefused(why);
+        setMessage(why);
+      }
+    }
     pending.current = null;
   }, [onSave]);
 
@@ -34,6 +42,7 @@ export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) =
   const commit = useCallback(
     (next: GridItem[] | null, said: string) => {
       setMessage(said);
+      setRefused('');
       if (!next) {
         setRefusals((n) => n + 1);
         return;
@@ -52,7 +61,8 @@ export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) =
     setDraft(previous);
     pending.current = previous;
     setMessage('Undone');
+    setRefused('');
   }, [history]);
 
-  return { draft, message, commit, undo, flush, canUndo: history.length > 0, flip: refusals % 2 === 1 };
+  return { draft, message, refused, commit, undo, flush, canUndo: history.length > 0, flip: refusals % 2 === 1 };
 }

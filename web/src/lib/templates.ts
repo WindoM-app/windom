@@ -29,7 +29,12 @@ export interface SettingsTemplate {
   layout: GridItem[];
   /** Optional widgets it puts on the grid (they leave the sidebar). */
   pinned?: OptionalWidgetId[];
+  /** Core widgets with no setting of their own that it hides (`layout.off`); applying it sets exactly these. */
+  off?: WidgetId[];
 }
+
+/** Core widgets with no setting of their own: a template that leaves them out hides them. */
+const HIDE_EXTRAS: WidgetId[] = ['spotify', 'finance', 'player'];
 
 /**
  * At most this many saved templates: the whole layout section must stay under sync
@@ -43,6 +48,7 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
     id: 'minimal',
     name: 'Minimal',
     description: 'Clean slate - just the clock.',
+    off: HIDE_EXTRAS,
     accent: '#6366f1',
     settings: {
       clock: { style: 'default', weight: 200, size: 140, showDate: false },
@@ -77,10 +83,11 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
     id: 'inspiration',
     name: 'Inspiration',
     description: 'The daily quote front and center.',
+    off: HIDE_EXTRAS,
     accent: '#f59e0b',
     settings: {
       clock: { style: 'glass', weight: 100, size: 110, showDate: false },
-      weather: { show: true },
+      weather: { show: false },
       widgets: { showLinks: false, showFocus: false, showQuotes: true },
     },
     layout: [
@@ -110,7 +117,8 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
   {
     id: 'night',
     name: 'Night Owl',
-    description: 'Bold outline clock, no distractions.',
+    description: 'Bold outline clock and your focus, nothing else.',
+    off: HIDE_EXTRAS,
     accent: '#a78bfa',
     settings: {
       clock: { style: 'outline', weight: 100, size: 130, showDate: false, color: '#a78bfa' },
@@ -126,6 +134,7 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
     id: 'focus-only',
     name: 'Deep Focus',
     description: 'Just your intention for today.',
+    off: HIDE_EXTRAS,
     accent: '#fb7185',
     settings: {
       clock: { style: 'default', weight: 200, size: 90, showDate: false },
@@ -141,17 +150,23 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
 
 export const TEMPLATES: SettingsTemplate[] = COARSE_TEMPLATES.map((t) => ({ ...t, layout: scaleItems(t.layout) }));
 
-/** Most of chrome.storage.sync's 8192 bytes per item the saved templates may take, with room for the key. */
-const TEMPLATES_BUDGET_BYTES = 7600;
+/** Most of chrome.storage.sync's 8192 bytes per item a section may take, with room for the key. */
+const SYNC_BUDGET_BYTES = 7600;
+const bytesOf = (key: string, value: unknown) => new TextEncoder().encode(key + JSON.stringify(value)).length;
 
 /** Whether this list of saved templates still fits one sync item. Appearance makes a template's size depend on what it holds, so the count alone is not a guard. */
 export function templatesFit(saved: readonly SavedTemplate[]): boolean {
-  return new TextEncoder().encode('templates' + JSON.stringify({ saved })).length <= TEMPLATES_BUDGET_BYTES;
+  return bytesOf('templates', { saved }) <= SYNC_BUDGET_BYTES;
+}
+
+/** Whether the live `layout` section still fits one sync item: 12 styled, locked, grouped tiles in both lists can pass 8 KB. */
+export function layoutFits(layout: LayoutSettings): boolean {
+  return bytesOf('layout', layout) <= SYNC_BUDGET_BYTES;
 }
 
 /** The settings patch that applies a template, built-in or saved. */
 export function applyTemplate(
-  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned'>,
+  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned' | 'off'>,
   current: LayoutSettings,
 ): Partial<Settings> {
   const patch = Object.fromEntries(Object.entries(template.settings).filter(([, v]) => v)) as Partial<Settings>;
@@ -163,6 +178,8 @@ export function applyTemplate(
       v: LAYOUT_VERSION,
       items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
       pinned,
+      // Exactly what the template hides, not what the page had hidden before.
+      off: [...(template.off ?? [])],
       // Narrow windows take the defaults, arranged afresh.
       small: [],
       template: template.id,
@@ -179,6 +196,7 @@ export function captureTemplate(settings: Settings, name: string, id: string): S
     v: LAYOUT_VERSION,
     items: sanitizeLayout(migrateLayout(settings.layout).items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
     pinned: [...(settings.layout.pinned ?? [])],
+    ...(settings.layout.off?.length ? { off: [...settings.layout.off] } : {}),
     settings: {
       clock: { style, weight, size, showDate, color },
       weather: { show: settings.weather.show },

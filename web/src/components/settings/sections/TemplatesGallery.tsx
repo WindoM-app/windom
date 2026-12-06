@@ -9,7 +9,7 @@ import {
   type GridItem,
   type WidgetId,
 } from '../../../lib/dashboard-grid';
-import { migrateTemplate } from '../../../lib/grid-engine/migrate';
+import { isNewerVersion, migrateTemplate } from '../../../lib/grid-engine/migrate';
 import {
   MAX_SAVED_TEMPLATES,
   TEMPLATES,
@@ -126,7 +126,7 @@ export function TemplatesGallery() {
   }, [saved.length]);
 
   // Applying changes the page but takes nothing away, so it happens at once and can be undone.
-  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned'>) {
+  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned' | 'off'>) {
     const patch = applyTemplate(template, layout);
     const before = Object.fromEntries(
       (Object.keys(patch) as (keyof Settings)[]).map((key) => [key, settings[key]]),
@@ -210,17 +210,20 @@ export function TemplatesGallery() {
         </p>
         {saved.length > 0 && (
           <div className="templates-grid" ref={savedGrid}>
-            {saved.map(migrateTemplate).map((t) => (
-              <TemplateCard
-                key={t.id}
-                name={t.name}
-                layout={t.items}
-                shown={shownInTemplate(t.settings, t.pinned)}
-                active={layout.template === t.id}
-                onApply={() => apply({ ...t, layout: t.items })}
-                onDelete={() => remove(t.id, t.name)}
-              />
-            ))}
+            {saved
+              .filter((t) => !isNewerVersion(t.v))
+              .map(migrateTemplate)
+              .map((t) => (
+                <TemplateCard
+                  key={t.id}
+                  name={t.name}
+                  layout={t.items}
+                  shown={shownInTemplate(t.settings, t.pinned)}
+                  active={layout.template === t.id}
+                  onApply={() => apply({ ...t, layout: t.items })}
+                  onDelete={() => remove(t.id, t.name)}
+                />
+              ))}
           </div>
         )}
       </section>
