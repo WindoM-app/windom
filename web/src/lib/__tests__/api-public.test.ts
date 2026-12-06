@@ -41,3 +41,16 @@ describe('public and typed requests', () => {
     expect((fetchMock.mock.calls[0]![1] as RequestInit).method).toBe('DELETE');
   });
 });
+
+describe('a success that is not JSON', () => {
+  it('becomes a friendly ApiError, not a raw SyntaxError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>captive portal</html>', { status: 200 })),
+    );
+    const err = (await apiGetPublic('/templates').catch((e: unknown) => e)) as InstanceType<typeof ApiError>;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.message).toMatch(/unexpected response/i);
+    expect(err.message).not.toMatch(/JSON|token/);
+  });
+});

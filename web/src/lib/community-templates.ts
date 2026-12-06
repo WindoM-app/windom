@@ -94,6 +94,9 @@ export function parseTemplateRef(input: string): string | null {
   return /^[A-Za-z0-9_-]{6,64}$/.test(id) ? id : null;
 }
 
+/** A link with a username or password in it (`https://user:pass@host/...`): never accepted, and worth saying so. */
+export const hasLinkCredentials = (input: string): boolean => /^https?:\/\/[^/?#\s]*@/i.test(input.trim());
+
 /** Comma or space separated words as the server's tag slugs: lowercase, 2-24 characters, no repeats, at most five. */
 export function parseTags(input: string): string[] {
   const slugs = input

@@ -348,7 +348,12 @@ async function parseJson<T>(res: Response): Promise<T> {
     const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string; code?: string };
     throw new ApiError(payload.message ?? payload.error ?? `Request failed (${res.status})`, res.status, payload.code);
   }
-  return res.json() as Promise<T>;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    // A 200 with a body that is not JSON (a captive portal, a proxy error page): say so plainly.
+    throw new ApiError('The server sent an unexpected response. Try again in a moment.', res.status);
+  }
 }
 
 /**

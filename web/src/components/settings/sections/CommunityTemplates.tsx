@@ -10,6 +10,7 @@ import {
   describeError,
   getCommunity,
   getCommunityData,
+  hasLinkCredentials,
   likeCommunity,
   listMyLikes,
   parseTemplateRef,
@@ -36,13 +37,14 @@ interface CardProps {
   t: CommunitySummary;
   liked: boolean;
   busy: boolean;
+  liking: boolean;
   onApply: () => void;
   onSave: () => void;
   onLike: () => void;
   onReport: (reason: ReportReason) => void;
 }
 
-function CommunityCard({ t, liked, busy, onApply, onSave, onLike, onReport }: CardProps) {
+function CommunityCard({ t, liked, busy, liking, onApply, onSave, onLike, onReport }: CardProps) {
   const [reporting, setReporting] = useState(false);
   const newer = isNewerVersion(t.v);
   return (
@@ -93,6 +95,7 @@ function CommunityCard({ t, liked, busy, onApply, onSave, onLike, onReport }: Ca
           className="template-delete-btn community-like"
           aria-pressed={liked}
           aria-label={`${liked ? 'Unlike' : 'Like'} ${t.name}, ${t.likes} likes`}
+          disabled={liking}
           onClick={onLike}
         >
           <Heart size={14} aria-hidden="true" fill={liked ? 'currentColor' : 'none'} />
@@ -147,6 +150,8 @@ export function CommunityTemplates() {
   const list = useCommunityList(query, sort);
   const [likedIds, setLikedIds] = useState<ReadonlySet<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [likingId, setLikingId] = useState<string | null>(null);
+  const likingRef = useRef<string | null>(null);
   const [link, setLink] = useState('');
   const [linked, setLinked] = useState<CommunitySummary | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -220,6 +225,9 @@ export function CommunityTemplates() {
 
   async function toggleLike(t: CommunitySummary) {
     if (!user) return signInHint('like templates');
+    if (likingRef.current === t.id) return; // a second click while the first is in flight would repeat it, not reverse it
+    likingRef.current = t.id;
+    setLikingId(t.id);
     const was = likedIds.has(t.id);
     try {
       const res = await (was ? unlikeCommunity(t.id) : likeCommunity(t.id));
@@ -233,6 +241,9 @@ export function CommunityTemplates() {
       setLinked((l) => (l?.id === t.id ? { ...l, likes: res.likes } : l));
     } catch (err) {
       say({ text: describeError(err, 'like'), error: true });
+    } finally {
+      likingRef.current = null;
+      setLikingId(null);
     }
   }
 
@@ -249,6 +260,13 @@ export function CommunityTemplates() {
   async function openLink(event: React.SubmitEvent) {
     event.preventDefault();
     const id = parseTemplateRef(link);
+    if (!id && hasLinkCredentials(link)) {
+      say({
+        text: 'Links with a username or password are not allowed. Paste the plain windom.app/templates link.',
+        error: true,
+      });
+      return;
+    }
     if (!id) {
       say({ text: 'Paste a windom.app/templates link or a template id.', error: true });
       return;
@@ -273,6 +291,7 @@ export function CommunityTemplates() {
       t={t}
       liked={likedIds.has(t.id)}
       busy={busyId !== null}
+      liking={likingId === t.id}
       onApply={() => void applyCommunity(t)}
       onSave={() => void saveCommunity(t)}
       onLike={() => void toggleLike(t)}
