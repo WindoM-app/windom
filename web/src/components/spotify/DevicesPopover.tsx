@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { MonitorSpeaker } from 'lucide-react';
+import { Lock, MonitorSpeaker, X } from 'lucide-react';
 import { useSpotifyDevices } from '../../hooks/useSpotifyControls';
 import { SPOTIFY_FAILURES, type SpotifyDeviceInfo } from '../../lib/spotify-api';
 
@@ -50,7 +50,7 @@ export function DevicesPopover({ onTransfer, disabled = false, disabledReason }:
       <button
         ref={triggerRef}
         type="button"
-        className="spotify-dock-ctrl np-ctrl"
+        className={`spotify-dock-ctrl np-ctrl${disabled ? ' np-locked' : ''}`}
         aria-label="Playback devices"
         title={disabled ? disabledReason : 'Playback devices'}
         aria-expanded={open}
@@ -61,9 +61,18 @@ export function DevicesPopover({ onTransfer, disabled = false, disabledReason }:
         }}
       >
         <MonitorSpeaker aria-hidden="true" />
+        {disabled && <Lock className="np-lock" aria-hidden="true" />}
       </button>
       {open && (
         <div id={panelId} className="np-devices-panel" role="group" aria-label="Playback devices">
+          <div className="np-devices-head">
+            <span className="np-devices-title" aria-hidden="true">
+              Devices
+            </span>
+            <button type="button" className="np-devices-close" aria-label="Close devices" title="Close" onClick={close}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
           {status === 'loading' && <p className="np-devices-note">Looking for devices…</p>}
           {status === 'ready' && devices.length === 0 && (
             <p className="np-devices-note">{SPOTIFY_FAILURES.NO_DEVICE.long}</p>

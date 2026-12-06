@@ -24,6 +24,11 @@
     border-radius var(--dur-lg-out) var(--ease-in),
     opacity var(--dur-sm-out) var(--ease-in);
 }
+.settings-container:not(.open) {
+  opacity: 1;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
 .settings-container:not(.open):hover {
   opacity: 1;
   background: rgba(255, 255, 255, 0.1);
