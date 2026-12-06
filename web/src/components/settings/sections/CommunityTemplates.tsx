@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Heart, Search } from 'lucide-react';
+import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useSettings, useSettingsSection } from '../../../contexts/SettingsContext';
 import { isNewerVersion, migrateTemplate } from '../../../lib/grid-engine/migrate';
@@ -133,6 +134,11 @@ export function CommunityTemplates() {
   const { user } = useAuth();
   const { settings, update } = useSettings();
   const saved = useSettingsSection('templates').saved ?? [];
+  // The list as of now, not as of the click: a save waits on the network, and another may land first.
+  const savedNow = useRef(saved);
+  useEffect(() => {
+    savedNow.current = saved;
+  });
   const { status, say } = useStatus();
   const apply = useApplyTemplate(say);
 
@@ -190,6 +196,7 @@ export function CommunityTemplates() {
 
   const saveCommunity = (t: CommunitySummary) =>
     withData(t, (m) => {
+      const saved = savedNow.current;
       if (saved.length >= MAX_SAVED_TEMPLATES) {
         say({
           text: `You have ${MAX_SAVED_TEMPLATES} saved templates, the most there is room for. Delete one first.`,
@@ -249,9 +256,14 @@ export function CommunityTemplates() {
     try {
       setLinked(await getCommunity(id));
       setLink('');
-    } catch {
+    } catch (err) {
       setLinked(null);
-      say({ text: 'No template found for that link. It may have been removed.', error: true });
+      const gone = err instanceof ApiError && err.status === 404;
+      say({
+        text:
+          gone || !(err instanceof Error) ? 'No template found for that link. It may have been removed.' : err.message,
+        error: true,
+      });
     }
   }
 
@@ -260,7 +272,7 @@ export function CommunityTemplates() {
       key={t.id}
       t={t}
       liked={likedIds.has(t.id)}
-      busy={busyId === t.id}
+      busy={busyId !== null}
       onApply={() => void applyCommunity(t)}
       onSave={() => void saveCommunity(t)}
       onLike={() => void toggleLike(t)}
