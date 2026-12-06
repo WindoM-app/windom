@@ -182,7 +182,9 @@ describe('resizeWidget', () => {
   it('refuses to cover a widget, leave the grid or go under the minimum', () => {
     expect(resizeWidget(two, 'weather', { w: fine(11), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
     expect(resizeWidget(two, 'quote', { w: fine(23), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
-    expect(resizeWidget(two, 'weather', { w: fine(2), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
+    const { minW, minH } = WIDGETS.weather;
+    expect(resizeWidget(two, 'weather', { w: minW - 1, h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
+    expect(resizeWidget(two, 'weather', { w: fine(2), h: minH - 1 }, BIG_COLS, GRID.rows)).toBeNull();
   });
 });
 
