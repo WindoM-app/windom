@@ -264,9 +264,30 @@ export const SMALL_COLS = GRID.smallCols;
 export const GRID_GAP = GRID.gap;
 export const GRID_PADDING = GRID.padding;
 
+/**
+ * The composed default for a new or reset page (#662), in the coarse cells `fine()` expands:
+ * weather top-left, links and the Spotify pill along the top, a large clock a little above
+ * centre with focus and the quote under it, the player
+ * small at the bottom-left. Stored layouts are never rewritten to it. Every size is at or over
+ * its minimum (dashboard-grid.test.ts), and the Dashboard template is this same layout.
+ */
+export const COMPOSED_COARSE: GridItem[] = [
+  { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
+  { i: 'links', x: 7, y: 0, w: 9, h: 2 },
+  { i: 'spotify', x: 17, y: 0, w: 8, h: 2 },
+  { i: 'clock', x: 8, y: 4, w: 16, h: 5 },
+  { i: 'focus', x: 8, y: 10, w: 16, h: 3 },
+  { i: 'quote', x: 8, y: 14, w: 16, h: 3 },
+];
+
+const composedItem = (i: WidgetId): GridItem => {
+  const c = COMPOSED_COARSE.find((g) => g.i === i);
+  return c ? { ...c, x: fine(c.x), y: fine(c.y), w: fine(c.w), h: fine(c.h) } : { i, ...WIDGETS[i].big };
+};
+
 export const defaultLayout: LayoutSettings = {
   v: 2,
-  items: CORE_WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
+  items: CORE_WIDGET_IDS.map(composedItem),
   small: [],
   template: '',
   pinned: [],
@@ -513,6 +534,15 @@ export function layoutFor(stored: LayoutSettings, shape: GridShape, hidden: Read
   const pinned = stored.pinned ?? [];
   const base = sanitizeLayout(source, shape.cols, STORED_ROWS, shape.small, pinned, hidden);
   return sanitizeLayout(scaleRows(base, STORED_ROWS, shape.rows), shape.cols, shape.rows, shape.small, pinned, hidden);
+}
+
+/**
+ * Widgets that are on (not hidden, core or pinned) but have no place on `drawn`, the layout this
+ * window shape could draw - a narrow or short window leaves some out (#662).
+ */
+export function notDrawn(stored: LayoutSettings, drawn: readonly GridItem[], hidden: ReadonlySet<string>): WidgetId[] {
+  const on = [...CORE_WIDGET_IDS, ...(stored.pinned ?? []).filter(isOptional)];
+  return on.filter((id) => !hidden.has(id) && !drawn.some((g) => g.i === id));
 }
 
 /** What a save must carry over untouched: the stored places of hidden widgets, and hidden pins. */

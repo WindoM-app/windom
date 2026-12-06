@@ -4,6 +4,8 @@ import { GRID_GAP, WIDGETS, alignFor } from '../../lib/dashboard-grid';
 import { tileProps } from '../../lib/grid-engine/tile';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
+import { EditCoachMark } from './EditCoachMark';
+import { UnfitChip } from './UnfitChip';
 
 // The drag-and-drop library is loaded only when someone arranges widgets.
 const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default: m.LayoutEditor })));
@@ -14,7 +16,7 @@ const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default:
  * Overlays, the settings button, the sidebar and the photo credit stay outside it.
  */
 export function DashboardGrid() {
-  const { shape, layout, width, height, editing, stopEditing, save, hidden, hide, show, remembered } =
+  const { shape, layout, width, height, editing, stopEditing, save, hidden, hide, show, remembered, unfit } =
     useDashboardLayout();
   if (editing) {
     return (
@@ -34,6 +36,7 @@ export function DashboardGrid() {
             remembered={remembered}
           />
         </Suspense>
+        <EditCoachMark />
       </main>
     );
   }
@@ -60,6 +63,7 @@ export function DashboardGrid() {
           </ErrorBoundary>
         </div>
       ))}
+      <UnfitChip ids={unfit} />
     </main>
   );
 }
