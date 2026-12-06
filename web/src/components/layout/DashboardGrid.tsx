@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { useDashboardLayout } from '../../hooks/useDashboardLayout';
 import { WIDGETS, alignFor } from '../../lib/dashboard-grid';
+import { tileProps } from '../../lib/grid-engine/tile';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
 
@@ -47,9 +48,9 @@ export function DashboardGrid() {
       {layout.map((item) => (
         <div
           key={item.i}
-          className={`grid-tile grid-tile-${item.i}`}
-          data-align={alignFor(item)}
-          style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
+          {...tileProps(item, alignFor(item), {
+            style: { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` },
+          })}
         >
           <ErrorBoundary name={WIDGETS[item.i].label} silent>
             {WIDGET_CONTENT[item.i]()}

@@ -18,7 +18,12 @@
 .dashboard-grid:focus {
   outline: none;
 }
+/* The tile is a size container, so everything inside can be sized in cells:
+   --u is one cell. Widgets use calc(var(--u) * n), never a pixel size.
+   (Unregistered, so the cq units resolve where --u is used, in the tile.) */
 .grid-tile {
+  container-type: size;
+  --u: min(calc(100cqi / var(--span-w, 1)), calc(100cqb / var(--span-h, 1)));
   display: flex;
   flex-direction: column;
   justify-content: center;
