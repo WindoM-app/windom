@@ -171,8 +171,8 @@ describe('saved templates', () => {
     // Measured, reported in the PR: the cost per template, and how many of them the 7600-byte budget lets in.
     expect(per - itemBytes('templates', { saved: [bare] })).toBeGreaterThan(0);
     expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
-    // 1411 bytes a template: five fit the 7600-byte budget, the sixth does not.
-    expect(per).toBe(1411);
+    // 1419 bytes a template (#658 raised the minimums; was 1411): five fit the 7600-byte budget, the sixth does not.
+    expect(per).toBe(1419);
     expect(templatesFit(list(5))).toBe(true);
   });
 

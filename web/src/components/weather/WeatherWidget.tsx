@@ -50,7 +50,9 @@ export function WeatherWidget() {
           </span>
           <span className="weather-expand" aria-hidden="true">
             <span className="weather-expand-inner">
-              <span className="weather-city">{state.message}</span>
+              <span className="weather-city" title={state.message}>
+                {state.message}
+              </span>
             </span>
           </span>
         </button>
@@ -100,8 +102,12 @@ export function WeatherWidget() {
               className="weather-icon"
             />
             <div className="weather-detail">
-              <span className="weather-city">{state.data.city}</span>
-              <span className="weather-condition">{state.data.condition}</span>
+              <span className="weather-city" title={state.data.city}>
+                {state.data.city}
+              </span>
+              <span className="weather-condition" title={state.data.condition}>
+                {state.data.condition}
+              </span>
             </div>
           </div>
         </div>

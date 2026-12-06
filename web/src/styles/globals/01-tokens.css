@@ -76,6 +76,8 @@
      construction. --control-h-sm is for the compact icon buttons. */
   --control-h: 40px;
   --control-h-sm: 32px;
+  /* The smallest target a widget may draw (#658). */
+  --target-min: 24px;
 
   /* ── Type ───────────────────────────────────────────────────────────────
      There were no type tokens and 46 distinct font sizes across two unit
