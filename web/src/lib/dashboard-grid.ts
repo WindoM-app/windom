@@ -16,13 +16,27 @@ export interface GridItem {
   h: number;
   /** Where the content sits in its cells, when the user chose; the widget's own default otherwise. */
   a?: Align;
+  /** Stacking order (layout v2). */
+  z?: number;
+  /** May overlap other items (layout v2). */
+  ov?: boolean;
+  /** Appearance (layout v2). */
+  ap?: ItemAppearance;
+}
+
+export interface ItemAppearance {
+  s?: 'g' | 't' | 'o' | 'c' | 's';
+  c?: string;
+  sh?: number;
+  e?: ('b' | 'n' | 'g' | 'i')[];
+  r?: number;
 }
 
 export type Align = 'start' | 'center' | 'end';
 const ALIGNS: ReadonlySet<Align> = new Set<Align>(['start', 'center', 'end']);
 
 export interface LayoutSettings {
-  v: 1;
+  v: 1 | 2;
   /** The 32-column layout. */
   items: GridItem[];
   /** The 16-column layout for narrow windows; empty until the user edits it. */

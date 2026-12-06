@@ -182,6 +182,41 @@ describe('settings dashboard layout', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it.each([1, 2])('accepts layout v%i', async (v) => {
+    expect((await put({ v })).statusCode).toBe(200);
+  });
+
+  it('keeps a, off, z, ov and ap on items', async () => {
+    const items = [
+      {
+        i: 'clock',
+        x: 100,
+        y: 120,
+        w: 128,
+        h: 3,
+        a: 'end',
+        z: -5,
+        ov: true,
+        ap: { s: 'g', c: '#aabbcc80', sh: 3, e: ['b', 'i'], r: 4 },
+      },
+    ];
+    expect((await put({ v: 2, items, off: ['finance'] })).statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 2, items, off: ['finance'] } });
+  });
+
+  it.each([
+    [{ c: 'red' }],
+    [{ c: '#12345' }],
+    [{ sh: 4 }],
+    [{ r: 5 }],
+    [{ e: ['b', 'n', 'g', 'i', 'b'] }],
+    [{ s: 'x' }],
+    [{ nope: 1 }],
+  ])('refuses a bad item appearance %#', async (ap) => {
+    const res = await put({ v: 2, items: [{ i: 'clock', x: 0, y: 0, w: 1, h: 1, ap }] });
+    expect(res.statusCode).toBe(400);
+  });
+
   it('stores the pinned widgets', async () => {
     expect((await put({ pinned: ['todo', 'calendar'] })).statusCode).toBe(200);
     expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { pinned: ['todo', 'calendar'] } });
@@ -219,7 +254,7 @@ describe('settings dashboard layout', () => {
   it.each([
     { pinned: [''] },
     { pinned: Array.from({ length: 21 }, (_, n) => `w${n}`) },
-    { v: 2, items: [] },
+    { v: 3, items: [] },
     { v: 1, items: [{ i: '', x: 0, y: 0, w: 1, h: 1 }] },
     { v: 1, items: [{ i: 'a', x: -1, y: 0, w: 1, h: 1 }] },
     { v: 1, items: [{ i: 'a', x: 0, y: 0, w: 0, h: 1 }] },
