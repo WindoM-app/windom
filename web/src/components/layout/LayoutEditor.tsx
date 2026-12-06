@@ -48,6 +48,7 @@ import { LockToggle } from '../ui/LockToggle';
 import { ResetButton } from '../ui/ResetButton';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
+import { useEditTileGlass } from '../../hooks/useTileGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
 
@@ -117,6 +118,15 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   useEffect(() => () => clearTimeout(shakeTimer.current), []);
   const press = useRef<{ id: WidgetId; x: number; y: number } | null>(null);
 
+  useEditTileGlass(
+    draft.map((g) => {
+      const p = tileProps(g, draft, alignFor(g)) as unknown as {
+        'data-surface'?: string;
+        style: Record<string, unknown>;
+      };
+      return { id: g.i, surface: p['data-surface'], rr: String(p.style['--ap-rr'] ?? '') };
+    }),
+  );
   useEffect(() => remeasureGlass(), [draft]);
   useEffect(() => doneRef.current?.focus(), []);
 

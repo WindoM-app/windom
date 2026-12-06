@@ -6,6 +6,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
 import { EditCoachMark } from './EditCoachMark';
 import { UnfitChip } from './UnfitChip';
+import { GlassTile } from './GlassTile';
 
 // The drag-and-drop library is loaded only when someone arranges widgets.
 const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default: m.LayoutEditor })));
@@ -51,7 +52,7 @@ export function DashboardGrid() {
     >
       <h1 className="sr-only">WindoM new tab</h1>
       {layout.map((item) => (
-        <div
+        <GlassTile
           key={item.i}
           {...tileProps(item, layout, alignFor(item), {
             style: { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` },
@@ -61,7 +62,7 @@ export function DashboardGrid() {
           <ErrorBoundary name={WIDGETS[item.i].label} silent>
             {WIDGET_CONTENT[item.i]()}
           </ErrorBoundary>
-        </div>
+        </GlassTile>
       ))}
       <UnfitChip ids={unfit} />
     </main>

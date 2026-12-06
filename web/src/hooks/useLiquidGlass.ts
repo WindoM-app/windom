@@ -201,6 +201,119 @@ function bindPointer(): void {
 }
 
 /**
+ * Make `el` a pane of liquid glass until the returned function is called.
+ * The hook below is this for a ref; tiles (`useTileGlass`) call it for an
+ * element that is only a pane while its surface is glass.
+ */
+export function attachGlass(el: HTMLElement, key: GlassKey): () => void {
+  bindPointer();
+  // Softer than the light, and deliberately so: this is the one thing that
+  // should lag. The reflection tracks, the material gathers.
+  const pane: Pane = { el, key, proximity: new Spring(0, 200, 26), rect: null };
+  panes.add(pane);
+
+  // Geometry is cheap and must stay current; the field is expensive and can
+  // afford to wait. Splitting them is the whole fix for the half-second of
+  // script that opening a panel used to cost.
+  const measure = (): void => {
+    pane.rect = el.getBoundingClientRect();
+  };
+
+  /**
+   * Build the pane's displacement field and apply it, once it can be used.
+   *
+   * The decode is the whole point. `feImage` takes a data URL and decodes it
+   * asynchronously; a filter evaluated before that resolves produces nothing,
+   * and the pane does not refract its backdrop but erases it. Applying the
+   * filter only after `decode()` settles is what makes the difference between
+   * a lens and a flat grey rectangle.
+   */
+  let cancelled = false;
+  let settle = 0;
+
+  const regenerate = (): void => {
+    const rect = el.getBoundingClientRect();
+    pane.rect = rect;
+    if (rect.width < 2 || rect.height < 2) return;
+
+    const radius = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    const surface = registerGlassSurface(key, rect.width, rect.height, radius);
+    const field = fieldFor(surface, surface.id);
+    if (!field.href) return;
+
+    el.style.setProperty('--glass-rim', `url("${rimMaskFor(surface, surface.id)}")`);
+    publishWallpaper();
+
+    const img = new Image();
+    img.src = field.href;
+    void (async () => {
+      try {
+        await img.decode();
+        if (cancelled) return;
+        el.style.setProperty('--glass-refract', `url(#${surface.id})`);
+        el.style.setProperty('--glass-lens', '1');
+        paint();
+        start();
+      } catch {
+        // A field that will not decode is not worth retrying; the pane keeps
+        // its drawn edge and loses only the lensing.
+      }
+    })();
+  };
+
+  /**
+   * Rasterise only once the element has stopped moving.
+   *
+   * A field is a pass over every pixel of the pane plus a PNG encode - about
+   * two million operations for a 520x680 panel. The settings panel opens by
+   * animating from a 42px button to a full sheet and a ResizeObserver fires
+   * on every frame of that, so generating per frame cost 519ms of script for
+   * a single open. Nothing needs a field mid-transition.
+   */
+  const scheduleRegenerate = (): void => {
+    // The lens goes away the moment the pane starts moving, and does not come
+    // back until a field has been built for the size it ended up.
+    //
+    // It carries a full copy of the wallpaper masked to the bezel, and both
+    // the mask and the alignment are built for one exact geometry. Leave it
+    // visible through a resize and it paints that wallpaper unmasked at the
+    // wrong size - which is what was tearing across the screen for the length
+    // of every panel transition.
+    el.style.setProperty('--glass-lens', '0');
+    measure();
+    paint();
+    window.clearTimeout(settle);
+    settle = window.setTimeout(regenerate, 140);
+  };
+
+  measure();
+  paint();
+
+  scheduleRegenerate();
+
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleRegenerate) : null;
+  observer?.observe(el);
+
+  // Scrolling moves a pane under a light that has not moved, so the cache
+  // has to be refreshed - but passively and coalesced, never from the frame
+  // loop.
+  window.addEventListener('scroll', measure, { passive: true, capture: true });
+  window.addEventListener('resize', measure, { passive: true });
+
+  return () => {
+    cancelled = true;
+    window.clearTimeout(settle);
+    observer?.disconnect();
+    window.removeEventListener('scroll', measure, { capture: true });
+    window.removeEventListener('resize', measure);
+    panes.delete(pane);
+    // The field belongs to this registration: a pane that stops being glass must not keep a rim.
+    for (const name of ['--glass-refract', '--glass-rim', '--glass-lens', '--glass-wall', '--glass-wall-size'])
+      el.style.removeProperty(name);
+  };
+}
+
+/**
  * @param existing a ref the component already holds, when it needs the element
  *   for something of its own. Passing it keeps one ref on the node rather than
  *   two, which JSX will not accept anyway.
@@ -215,109 +328,7 @@ export function useLiquidGlass<T extends HTMLElement>(
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-
-    bindPointer();
-    // Softer than the light, and deliberately so: this is the one thing that
-    // should lag. The reflection tracks, the material gathers.
-    const pane: Pane = { el, key, proximity: new Spring(0, 200, 26), rect: null };
-    panes.add(pane);
-
-    // Geometry is cheap and must stay current; the field is expensive and can
-    // afford to wait. Splitting them is the whole fix for the half-second of
-    // script that opening a panel used to cost.
-    const measure = (): void => {
-      pane.rect = el.getBoundingClientRect();
-    };
-
-    /**
-     * Build the pane's displacement field and apply it, once it can be used.
-     *
-     * The decode is the whole point. `feImage` takes a data URL and decodes it
-     * asynchronously; a filter evaluated before that resolves produces nothing,
-     * and the pane does not refract its backdrop but erases it. Applying the
-     * filter only after `decode()` settles is what makes the difference between
-     * a lens and a flat grey rectangle.
-     */
-    let cancelled = false;
-    let settle = 0;
-
-    const regenerate = (): void => {
-      const rect = el.getBoundingClientRect();
-      pane.rect = rect;
-      if (rect.width < 2 || rect.height < 2) return;
-
-      const radius = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-      const surface = registerGlassSurface(key, rect.width, rect.height, radius);
-      const field = fieldFor(surface, surface.id);
-      if (!field.href) return;
-
-      el.style.setProperty('--glass-rim', `url("${rimMaskFor(surface, surface.id)}")`);
-      publishWallpaper();
-
-      const img = new Image();
-      img.src = field.href;
-      void (async () => {
-        try {
-          await img.decode();
-          if (cancelled) return;
-          el.style.setProperty('--glass-refract', `url(#${surface.id})`);
-          el.style.setProperty('--glass-lens', '1');
-          paint();
-          start();
-        } catch {
-          // A field that will not decode is not worth retrying; the pane keeps
-          // its drawn edge and loses only the lensing.
-        }
-      })();
-    };
-
-    /**
-     * Rasterise only once the element has stopped moving.
-     *
-     * A field is a pass over every pixel of the pane plus a PNG encode - about
-     * two million operations for a 520x680 panel. The settings panel opens by
-     * animating from a 42px button to a full sheet and a ResizeObserver fires
-     * on every frame of that, so generating per frame cost 519ms of script for
-     * a single open. Nothing needs a field mid-transition.
-     */
-    const scheduleRegenerate = (): void => {
-      // The lens goes away the moment the pane starts moving, and does not come
-      // back until a field has been built for the size it ended up.
-      //
-      // It carries a full copy of the wallpaper masked to the bezel, and both
-      // the mask and the alignment are built for one exact geometry. Leave it
-      // visible through a resize and it paints that wallpaper unmasked at the
-      // wrong size - which is what was tearing across the screen for the length
-      // of every panel transition.
-      el.style.setProperty('--glass-lens', '0');
-      measure();
-      paint();
-      window.clearTimeout(settle);
-      settle = window.setTimeout(regenerate, 140);
-    };
-
-    measure();
-    paint();
-
-    scheduleRegenerate();
-
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleRegenerate) : null;
-    observer?.observe(el);
-
-    // Scrolling moves a pane under a light that has not moved, so the cache
-    // has to be refreshed - but passively and coalesced, never from the frame
-    // loop.
-    window.addEventListener('scroll', measure, { passive: true, capture: true });
-    window.addEventListener('resize', measure, { passive: true });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(settle);
-      observer?.disconnect();
-      window.removeEventListener('scroll', measure, { capture: true });
-      window.removeEventListener('resize', measure);
-      panes.delete(pane);
-    };
+    return attachGlass(el, key);
   }, [key]);
 
   return ref;

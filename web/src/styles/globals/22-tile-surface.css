@@ -27,8 +27,8 @@
   --ap-grain: none;
   --ap-gloss: none;
 }
-.grid-tile[data-surface]::before,
-.grid-tile[data-surface]::after {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])::before,
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -36,12 +36,12 @@
   border-radius: var(--tile-r, var(--r-card));
   pointer-events: none;
 }
-.grid-tile[data-surface]::before {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])::before {
   background: var(--ap-fill);
   backdrop-filter: var(--ap-blur);
   box-shadow: var(--ap-edge), var(--ap-rim), var(--ap-glow), var(--ap-shadow, 0 0 0 0 transparent);
 }
-.grid-tile[data-surface]::after {
+.grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])::after {
   background-image: var(--ap-gloss), var(--ap-grain);
   background-size:
     auto,
@@ -54,7 +54,7 @@
    the blur and the spread is negative, so the shadow stays close to the tile's
    own edge and a neighbour it does not cover is not darkened. It replaces the
    plain preset: the shadow of a tile that covers nothing is the user's alone. */
-.grid-tile[data-lift]::before {
+.grid-tile[data-lift]:not([data-surface='g'], [data-surface='t'])::before {
   box-shadow: var(--ap-edge), var(--ap-rim), var(--ap-glow), var(--lift-near), var(--lift-far);
 }
 .grid-tile[data-lift='1'] {
@@ -70,28 +70,63 @@
   --lift-far: 0 16px 24px -10px rgba(0, 0, 0, 0.36);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .grid-tile[data-surface]::before {
+  .grid-tile[data-surface]:not([data-surface='g'], [data-surface='t'])::before {
     transition: box-shadow 0.18s ease;
   }
 }
 
-/* Glass: the light pane the widgets are built with. */
+/* Glass and Tint are Liquid Glass (glass.css): the tile - or, for a tile with size modes, the
+   box that grows - is a real pane (hooks/useTileGlass adds .tile-glass and registers it), so
+   the rim refracts the wallpaper along the tile's own corner. Nothing here uses backdrop-filter
+   unless the Blur effect asks for frost. The body colour comes from the --tile-glass-* tokens
+   in 01-tokens.css. */
 .grid-tile[data-surface='g'] {
-  --ap-fill: rgba(255, 255, 255, 0.1);
-  --ap-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
-  --ap-rim:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.6), inset 0 14px 22px -16px rgba(255, 255, 255, 0.4),
-    inset 0 -14px 22px -16px rgba(255, 255, 255, 0.14);
-  --ap-blur: blur(10px) saturate(130%);
+  --ap-fill: var(--tile-glass-tint);
 }
-/* Tint: the same pane, with a colour mixed in. */
 .grid-tile[data-surface='t'] {
-  --ap-fill: color-mix(in srgb, var(--ap-c) 34%, rgba(255, 255, 255, 0.1));
-  --ap-edge: inset 0 0 0 1px color-mix(in srgb, var(--ap-c) 55%, rgba(255, 255, 255, 0.4));
-  --ap-rim:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.55), inset 0 14px 22px -16px rgba(255, 255, 255, 0.35),
-    inset 0 -14px 22px -16px rgba(255, 255, 255, 0.12);
-  --ap-blur: blur(10px) saturate(140%);
+  --ap-fill: color-mix(in srgb, var(--ap-c) var(--tile-glass-tint-mix), var(--tile-glass-tint));
+}
+/* The pane is a child of the tile (or of the box a tile with size modes grows), so the tile's
+   corner (--tile-r, in container units of the tile) resolves for it, and it grows with the box. */
+.grid-tile .tile-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: var(--tile-r, var(--r-card));
+  background-color: var(--ap-fill);
+  border: 0;
+  backdrop-filter: var(--ap-blur);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, calc(0.75 * var(--glass-lit))),
+    inset 0 0 0 1px color-mix(in srgb, var(--ap-c, #fff) 40%, rgba(255, 255, 255, 0.18)),
+    inset 0 14px 22px -16px rgba(255, 255, 255, calc(0.5 * var(--glass-lit))),
+    inset 0 -14px 22px -16px rgba(255, 255, 255, 0.14),
+    inset 14px 0 22px -16px rgba(255, 255, 255, calc(0.32 * var(--glass-lit))),
+    inset -14px 0 22px -16px rgba(255, 255, 255, 0.12),
+    var(--ap-glow),
+    var(--ap-shadow, 0 0 0 0 transparent);
+}
+.grid-tile[data-lift] .tile-glass {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, calc(0.75 * var(--glass-lit))),
+    inset 0 0 0 1px color-mix(in srgb, var(--ap-c, #fff) 40%, rgba(255, 255, 255, 0.18)),
+    inset 0 14px 22px -16px rgba(255, 255, 255, calc(0.5 * var(--glass-lit))),
+    inset 0 -14px 22px -16px rgba(255, 255, 255, 0.14),
+    var(--ap-glow),
+    var(--lift-near),
+    var(--lift-far);
+}
+.grid-tile .tile-glass::after {
+  background-image: var(--ap-gloss), var(--ap-grain);
+  background-size:
+    auto,
+    160px 160px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .grid-tile .tile-glass {
+    background-color: color-mix(in srgb, var(--ap-fill) 100%, rgba(40, 40, 46, 0.7));
+  }
 }
 /* Outline: a line in the colour and nothing inside it. */
 .grid-tile[data-surface='o'] {
@@ -167,7 +202,8 @@
 
 /* Effects, any of them on any surface. */
 .grid-tile[data-fx~='b'] {
-  --ap-blur: blur(26px) saturate(150%);
+  /* Frost on top of the glass (Glass/Tint); on the other surfaces it is their only blur. */
+  --ap-blur: blur(var(--tile-glass-frost)) saturate(140%);
 }
 .grid-tile[data-fx~='i'] {
   --ap-glow: inset 0 0 26px 2px color-mix(in srgb, var(--ap-c) 60%, rgba(255, 255, 255, 0.4));

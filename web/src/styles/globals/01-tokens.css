@@ -126,6 +126,18 @@
      zero is the value they should all now share. */
   --glass-blur: 0px;
   --glass-sat: 112%;
+
+  /* ── Tile glass: the body of a dashboard tile whose surface is Glass or Tint ──
+     The tile is a real Liquid Glass pane (refracted rim, see glass.css); these
+     three are the one place its body is tuned. The colour is NOT blue-grey on
+     purpose: a neutral white veil, so the only hue a tile has is the one the
+     owner picked (Tint) or the wallpaper's own.
+       --tile-glass-tint      the veil over the backdrop; any colour with alpha
+       --tile-glass-tint-mix  how much of the tile's colour Tint adds to it
+       --tile-glass-frost     the extra frost of the Blur effect (0px = none) */
+  --tile-glass-tint: rgba(255, 255, 255, 0.08);
+  --tile-glass-tint-mix: 30%;
+  --tile-glass-frost: 12px;
   --scrim-blur: 8px;
 
   /* ── Motion ─────────────────────────────────────────────────────────────
