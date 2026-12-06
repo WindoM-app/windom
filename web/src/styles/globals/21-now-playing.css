@@ -264,7 +264,10 @@ a.np-title:hover {
   position: relative;
 }
 .np-ctrl.np-on {
-  color: var(--brand-spotify);
+  /* Spotify green lifted toward white and backed by a soft dark disc: the brand green alone
+     measured 2.2 to 3.9:1 on a glass tile (UI components need 3:1). */
+  color: color-mix(in srgb, var(--brand-spotify) 62%, white);
+  background: rgb(0 0 0 / 0.5);
 }
 /* On is not only green: a dot under the glyph says it to anyone who cannot tell the colour. */
 .np-ctrl.np-on::after {

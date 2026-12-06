@@ -11,7 +11,7 @@ import { HistorySection } from '../../components/sidebar/HistorySection';
 const update = vi.fn().mockResolvedValue(undefined);
 let showHistory = false;
 vi.mock('../../contexts/SettingsContext', () => ({
-  useSettings: () => ({ settings: { general: { showHistory } }, update }),
+  useSettings: () => ({ settings: { general: { showHistory }, widgets: {} }, update }),
 }));
 
 type Listener = (p: chrome.permissions.Permissions) => void;
