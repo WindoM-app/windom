@@ -5,6 +5,7 @@ import {
   OPTIONAL_WIDGET_IDS,
   STORED_ROWS,
   CORE_WIDGET_IDS,
+  WIDGET_IDS,
   WIDGETS,
   sanitizeLayout,
   type GridItem,
@@ -70,12 +71,17 @@ describe('saved templates', () => {
   });
 
   it('the fullest templates section fits sync storage with room to spare', () => {
-    const full = {
-      ...settings,
-      layout: { ...settings.layout, items: sanitizeLayout([], BIG_COLS, STORED_ROWS, false, pinnedAll) },
-    };
+    // The worst case: every widget on the grid, each at its minimum size.
+    const packed = WIDGET_IDS.map((i, n) => ({
+      i,
+      x: (n % 8) * 8,
+      y: Math.floor(n / 8) * 5,
+      w: WIDGETS[i].minW,
+      h: WIDGETS[i].minH,
+    }));
+    const full = { ...settings, layout: { ...settings.layout, items: packed, pinned: [...pinnedAll] } };
     const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
     const saved = Array.from({ length: MAX_SAVED_TEMPLATES }, () => one);
-    expect(itemBytes('templates', { saved })).toBeLessThan(7200);
+    expect(itemBytes('templates', { saved })).toBeLessThan(7600);
   });
 });

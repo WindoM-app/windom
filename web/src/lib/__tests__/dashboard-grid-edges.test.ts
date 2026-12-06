@@ -155,7 +155,7 @@ describe('sanitizeLayout', () => {
 
   it('caps a widget at the grid and lifts it to its minimum', () => {
     const out = sanitizeLayout([{ i: 'clock', x: 0, y: 0, w: fine(99), h: fine(1) }], fine(20), fine(10));
-    expect(out[0]).toEqual({ i: 'clock', x: 0, y: 0, w: fine(20), h: fine(3) });
+    expect(out[0]).toEqual({ i: 'clock', x: 0, y: 0, w: fine(20), h: WIDGETS.clock.minH });
     expect(sanitizeLayout([{ i: 'clock', x: 0, y: 0, w: fine(6), h: fine(99) }], fine(20), fine(10))[0]).toMatchObject({
       h: fine(10),
     });
@@ -184,20 +184,22 @@ describe('sanitizeLayout', () => {
   });
 
   it('shrinks a widget to its minimum when only that fits, and leaves it out on a full grid', () => {
-    // A 6-column, 3-row grid: the clock takes it whole at 6x3; focus (min 8) never fits.
-    const out = sanitizeLayout([{ i: 'clock', x: 0, y: 0, w: fine(6), h: fine(3) }], fine(6), fine(3));
-    expect(out).toEqual([{ i: 'clock', x: 0, y: 0, w: fine(6), h: fine(3) }]);
+    // A grid exactly the clock's minimum: the clock takes it whole; focus (a wider minimum) never fits.
+    const { minW: cw, minH: ch } = WIDGETS.clock;
+    const out = sanitizeLayout([{ i: 'clock', x: 0, y: 0, w: cw, h: ch }], cw, ch);
+    expect(out).toEqual([{ i: 'clock', x: 0, y: 0, w: cw, h: ch }]);
 
-    // Weather wants 6x2 at a taken spot; only 3x2 is free.
+    // Weather wants more than its minimum at a taken spot; only its minimum is free.
+    const { minW: ww, minH: wh } = WIDGETS.weather;
     const tight = sanitizeLayout(
       [
-        { i: 'clock', x: 0, y: 0, w: fine(6), h: fine(3) },
-        { i: 'weather', x: 0, y: 0, w: fine(6), h: fine(2) },
+        { i: 'clock', x: 0, y: 0, w: cw, h: ch },
+        { i: 'weather', x: 0, y: 0, w: ww + fine(1), h: wh },
       ],
-      fine(9),
-      fine(3),
+      cw + ww,
+      ch,
     );
-    expect(tight).toContainEqual({ i: 'weather', x: fine(6), y: 0, w: fine(3), h: fine(2) });
+    expect(tight).toContainEqual({ i: 'weather', x: cw, y: 0, w: ww, h: wh });
   });
 
   it('uses the small defaults on the small grid unless told otherwise', () => {
@@ -265,20 +267,22 @@ describe('moveWidget', () => {
   });
 
   it('refuses the exchange when one would go under its minimum', () => {
+    // A clock one column narrower than focus's minimum: focus cannot take its place.
+    const cw = WIDGETS.focus.minW - 1;
     const tight: GridItem[] = [
-      { i: 'clock', x: 0, y: 0, w: fine(6), h: fine(3) },
-      { i: 'focus', x: fine(6), y: 0, w: fine(12), h: fine(3) },
-      { i: 'quote', x: fine(18), y: 0, w: fine(2), h: fine(3) },
+      { i: 'clock', x: 0, y: 0, w: cw, h: fine(3) },
+      { i: 'focus', x: cw, y: 0, w: fine(12), h: fine(3) },
+      { i: 'quote', x: cw + fine(12), y: 0, w: fine(2), h: fine(3) },
     ];
-    // Focus (min 8) cannot take the clock's 6 columns.
-    expect(moveWidget(tight, 'clock', { x: fine(7), y: 0, w: fine(6), h: fine(3) }, fine(20), fine(3))).toBeNull();
+    expect(moveWidget(tight, 'clock', { x: cw + fine(1), y: 0, w: cw, h: fine(3) }, fine(20), fine(3))).toBeNull();
+    // A quote one row shorter than the clock's minimum height: the clock cannot take its place.
+    const qh = WIDGETS.clock.minH - 1;
     const short: GridItem[] = [
-      { i: 'quote', x: 0, y: 0, w: fine(8), h: fine(2) },
+      { i: 'quote', x: 0, y: 0, w: fine(8), h: qh },
       { i: 'clock', x: fine(8), y: 0, w: fine(8), h: fine(4) },
-      { i: 'weather', x: 0, y: fine(2), w: fine(8), h: fine(2) },
+      { i: 'weather', x: 0, y: qh, w: fine(8), h: fine(2) },
     ];
-    // The clock (min height 3) cannot take the quote's two rows.
-    expect(moveWidget(short, 'quote', { x: fine(8), y: 0, w: fine(8), h: fine(2) }, fine(16), fine(4))).toBeNull();
+    expect(moveWidget(short, 'quote', { x: fine(8), y: 0, w: fine(8), h: qh }, fine(16), fine(4))).toBeNull();
     // With a taller quote it can.
     const tall: GridItem[] = [
       { i: 'quote', x: 0, y: 0, w: fine(8), h: fine(3) },
@@ -321,7 +325,7 @@ describe('layoutFor', () => {
     const edge = (row: number) => Math.round((row * GRID.smallRows) / STORED_ROWS);
     const items: GridItem[] = [
       { i: 'clock', x: 0, y: fine(9), w: fine(6), h: fine(9) },
-      { i: 'weather', x: fine(10), y: fine(5), w: fine(6), h: fine(2) },
+      { i: 'weather', x: fine(10), y: fine(2), w: fine(6), h: WIDGETS.weather.minH },
     ];
     const drawn = layoutFor(stored({ items }), SHORT);
     expect(drawn).toContainEqual({
@@ -332,11 +336,11 @@ describe('layoutFor', () => {
       h: edge(fine(18)) - edge(fine(9)),
     });
     // The two edges land one row closer than weather's minimum height: it is lifted to it.
-    expect(edge(fine(7)) - edge(fine(5))).toBeLessThan(WIDGETS.weather.minH);
+    expect(edge(fine(2) + WIDGETS.weather.minH) - edge(fine(2))).toBeLessThan(WIDGETS.weather.minH);
     expect(drawn).toContainEqual({
       i: 'weather',
       x: fine(10),
-      y: edge(fine(5)),
+      y: edge(fine(2)),
       w: fine(6),
       h: WIDGETS.weather.minH,
     });
@@ -388,20 +392,21 @@ describe('resizeWidget', () => {
   ];
 
   it('accepts exactly the minimum and exactly the edge', () => {
-    expect(resizeWidget(layout, 'clock', { w: fine(6), h: fine(3) }, fine(20), fine(10))?.[0]).toEqual({
+    const { minW, minH } = WIDGETS.clock;
+    expect(resizeWidget(layout, 'clock', { w: minW, h: minH }, fine(20), fine(10))?.[0]).toEqual({
       i: 'clock',
       x: 0,
       y: 0,
-      w: fine(6),
-      h: fine(3),
+      w: minW,
+      h: minH,
     });
     expect(resizeWidget(layout, 'clock', { w: fine(10), h: fine(10) }, fine(20), fine(10))?.[0]).toMatchObject({
       w: fine(10),
       h: fine(10),
     });
     expect(resizeWidget(layout, 'clock', { w: fine(6), h: fine(11) }, fine(20), fine(10))).toBeNull();
-    expect(resizeWidget(layout, 'clock', { w: fine(5), h: fine(3) }, fine(20), fine(10))).toBeNull();
-    expect(resizeWidget(layout, 'clock', { w: fine(6), h: fine(2) }, fine(20), fine(10))).toBeNull();
+    expect(resizeWidget(layout, 'clock', { w: minW - 1, h: minH }, fine(20), fine(10))).toBeNull();
+    expect(resizeWidget(layout, 'clock', { w: minW, h: minH - 1 }, fine(20), fine(10))).toBeNull();
     expect(resizeWidget(layout, 'quote', { w: fine(6), h: fine(3) }, fine(20), fine(10))).toBeNull();
   });
 
@@ -427,7 +432,9 @@ describe('placeWidget', () => {
 
   it('never lower than the minimum height, nor wider than the grid', () => {
     const remembered: GridItem = { i: 'todo', x: 0, y: 0, w: fine(40), h: fine(1) };
-    expect(placeWidget([], 'todo', SMALL, remembered)).toEqual([{ i: 'todo', x: 0, y: 0, w: fine(16), h: fine(4) }]);
+    expect(placeWidget([], 'todo', SMALL, remembered)).toEqual([
+      { i: 'todo', x: 0, y: 0, w: SMALL_COLS, h: WIDGETS.todo.minH },
+    ]);
   });
 
   it('uses the small default place on a narrow window', () => {
@@ -447,7 +454,13 @@ describe('placeWidget', () => {
       h: fine(7),
     });
     const narrow: GridItem[] = [{ i: 'clock', x: 0, y: 0, w: fine(26), h: fine(18) }];
-    expect(placeWidget(narrow, 'todo', BIG)?.[1]).toEqual({ i: 'todo', x: fine(26), y: 0, w: fine(6), h: fine(4) });
+    expect(placeWidget(narrow, 'todo', BIG)?.[1]).toEqual({
+      i: 'todo',
+      x: fine(26),
+      y: 0,
+      w: WIDGETS.todo.minW,
+      h: WIDGETS.todo.minH,
+    });
     expect(placeWidget(full, 'todo', BIG)).toBeNull();
   });
 });
