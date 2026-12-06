@@ -33,7 +33,8 @@ const INVISIBLE = new RegExp('[\\u200B\\u200C\\u200D\\u2060\\uFEFF\\u202A-\\u202
 function sanitiseText(input: string, multiline: boolean): string {
   let s = input
     .normalize('NFC')
-    .replace(/<[^>]*>/g, '')
+    // Every `<` starts a match (to the next `>`, or to the end), so none survives; then any stray `>`.
+    .replace(/<[^>]*>?/g, '')
     .replace(/[<>]/g, '');
   // eslint-disable-next-line no-control-regex
   s = s.replace(multiline ? /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g : /[\u0000-\u001F\u007F-\u009F]/g, ' ');
