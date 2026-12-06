@@ -156,6 +156,8 @@ export const AUDIT_ACTIONS = [
   'integration_disconnected_google',
   'integration_disconnected_spotify',
   'integration_disconnected_github',
+  /** Not a security event: the publish counter for the daily limit, which a delete must not reset. */
+  'template_published',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { communityTemplates, templateLikes, users } from '../../db/schema.js';
+import { auditLogs, communityTemplates, templateLikes, users } from '../../db/schema.js';
 import { signAccessToken } from '../../lib/jwt.js';
 import { buildApp } from '../../app.js';
 import { buildTestApp } from '../../test-utils/app.js';
@@ -321,6 +321,7 @@ describe('publish validation', () => {
     expect((await post(body(), other)).statusCode).toBe(201);
 
     await db.update(communityTemplates).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) });
+    await db.update(auditLogs).set({ createdAt: new Date(Date.now() - 2 * 86_400_000) });
     for (let n = 0; n < 15; n++)
       await db.insert(communityTemplates).values({
         authorId: author.id,

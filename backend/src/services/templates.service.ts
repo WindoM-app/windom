@@ -1,6 +1,13 @@
 import { and, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { communityTemplates, templateLikes, templateReports, users, type TemplateStatus } from '../db/schema.js';
+import {
+  auditLogs,
+  communityTemplates,
+  templateLikes,
+  templateReports,
+  users,
+  type TemplateStatus,
+} from '../db/schema.js';
 
 /** Reports from distinct users that hide a template until an admin reviews it. */
 export const REPORT_HIDE_THRESHOLD = 5;
@@ -189,8 +196,12 @@ function toPrefixQuery(q: string): string | null {
 /** Hebrew vowel points and cantillation marks: they split a word in the tokenizer, so search ignores them on both sides. */
 const stripPoints = (s: string): string => s.normalize('NFC').replace(/[\u0591-\u05C7]/g, '');
 
+/**
+ * The text a template is found by. Dots, hyphens and underscores become spaces: the parser keeps `example.com` or
+ * `dark_mode` as one token, so a search for `com` or `mode` would miss it (the query is split the same way).
+ */
 function searchText(i: Pick<TemplateInput, 'name' | 'description' | 'tags'>): string {
-  return stripPoints(`${i.name} ${i.description} ${i.tags.join(' ')}`);
+  return stripPoints(`${i.name} ${i.description} ${i.tags.join(' ')}`).replace(/[._-]+/g, ' ');
 }
 
 // ── Reads ─────────────────────────────────────────────────────────────────
@@ -337,7 +348,19 @@ export async function createTemplate(userId: string, input: TemplateInput): Prom
   return db.transaction(async (tx): Promise<CreateResult> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`template-publish:${userId}`}, 0))`);
     const dayAgo = new Date(Date.now() - 24 * 3_600_000);
-    const [recent, total] = await Promise.all([
+    // Publishes are counted in the audit log, not in the templates table: deleting a template removes its row, and
+    // delete-then-republish would otherwise never reach the limit. Templates that predate the log still count.
+    const [logged, recent, total] = await Promise.all([
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.userId, userId),
+            eq(auditLogs.action, 'template_published'),
+            gt(auditLogs.createdAt, dayAgo),
+          ),
+        ),
       tx
         .select({ n: sql<number>`count(*)::int` })
         .from(row)
@@ -347,7 +370,8 @@ export async function createTemplate(userId: string, input: TemplateInput): Prom
         .from(row)
         .where(and(eq(row.authorId, userId), inArray(row.status, ['visible', 'hidden']))),
     ]);
-    if ((recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY) return { ok: false, reason: 'daily_limit' };
+    if (Math.max(logged[0]?.n ?? 0, recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY)
+      return { ok: false, reason: 'daily_limit' };
     if ((total[0]?.n ?? 0) >= MAX_TEMPLATES_PER_USER) return { ok: false, reason: 'total_limit' };
 
     const [created] = await tx
@@ -363,6 +387,8 @@ export async function createTemplate(userId: string, input: TemplateInput): Prom
         search: sql`to_tsvector('simple', ${searchText(input)})`,
       })
       .returning({ id: row.id });
+    // Same transaction, so the count and the row cannot disagree (recordAudit swallows errors; this must not).
+    await tx.insert(auditLogs).values({ userId, action: 'template_published' });
     return { ok: true, id: created.id };
   });
 }
