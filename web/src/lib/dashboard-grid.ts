@@ -112,7 +112,7 @@ interface WidgetSpec {
 const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   weather: {
     label: 'Weather',
-    minW: 3,
+    minW: 4,
     minH: 2,
     align: 'start',
     big: { x: 0, y: 0, w: 6, h: 2 },
@@ -120,7 +120,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   links: {
     label: 'Quick links',
-    minW: 3,
+    minW: 6,
     minH: 2,
     align: 'end',
     big: { x: 7, y: 0, w: 11, h: 2 },
@@ -128,7 +128,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   spotify: {
     label: 'Spotify controls',
-    minW: 3,
+    minW: 5,
     minH: 2,
     align: 'start',
     big: { x: 18, y: 0, w: 9, h: 2 },
@@ -144,15 +144,15 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   finance: {
     label: 'Finance',
-    minW: 5,
-    minH: 4,
+    minW: 6,
+    minH: 5,
     align: 'center',
     big: { x: 1, y: 4, w: 7, h: 9 },
     small: { x: 11, y: 10, w: 5, h: 7 },
   },
   focus: {
     label: 'Main focus',
-    minW: 8,
+    minW: 10,
     minH: 3,
     align: 'center',
     big: { x: 8, y: 10, w: 16, h: 4 },
@@ -168,9 +168,9 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   player: {
     label: 'Spotify player',
-    minW: 6,
-    // Spotify's smallest frame is 80px: two rows are shorter than that.
-    minH: 3,
+    minW: 8,
+    // Spotify's smallest frame is 80px: three rows of this grid are shorter than that.
+    minH: 4,
     align: 'start',
     big: { x: 0, y: 13, w: 8, h: 4 },
     small: { x: 0, y: 13, w: 8, h: 4 },
@@ -185,48 +185,48 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   todo: {
     label: 'Tasks',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   calendar: {
     label: 'Calendar',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
   },
   history: {
     label: 'Recently visited',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   toptracks: {
     label: 'Spotify top tracks',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
   },
   gmail: {
     label: 'Gmail',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   github: {
     label: 'GitHub',
-    minW: 6,
-    minH: 4,
+    minW: 8,
+    minH: 5,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
@@ -235,12 +235,13 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
 
 const finePlace = (p: Place): Place => ({ x: fine(p.x), y: fine(p.y), w: fine(p.w), h: fine(p.h) });
 
-/** Each widget's spec in this grid's cells; the table above is written in the coarse grid's. */
+/**
+ * Each widget's spec in this grid's cells. Places are written in the coarse grid's cells and
+ * expanded; minimums are written in this grid's own cells (half what they were on screen),
+ * because content now sizes itself to its tile.
+ */
 export const WIDGETS = Object.fromEntries(
-  Object.entries(COARSE_WIDGETS).map(([id, w]) => [
-    id,
-    { ...w, minW: fine(w.minW), minH: fine(w.minH), big: finePlace(w.big), small: finePlace(w.small) },
-  ]),
+  Object.entries(COARSE_WIDGETS).map(([id, w]) => [id, { ...w, big: finePlace(w.big), small: finePlace(w.small) }]),
 ) as Record<WidgetId, WidgetSpec>;
 
 export const BIG_COLS = GRID.cols;
