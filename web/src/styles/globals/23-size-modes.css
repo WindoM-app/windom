@@ -167,8 +167,9 @@
 .grid-tile[data-modes] > .size-box[data-mode='rest'] .np-controls {
   position: absolute;
   z-index: var(--z-raised);
-  inset-inline-end: var(--space-2);
-  inset-block-end: var(--space-2);
+  /* On a round cover the corner of the box is outside the circle: sit the button on the 45 degree point. */
+  inset-inline-end: max(var(--space-2), calc(var(--tile-r, 0px) * 0.293 + 4px));
+  inset-block-end: max(var(--space-2), calc(var(--tile-r, 0px) * 0.293 + 4px));
   width: auto;
 }
 .grid-tile[data-modes] > .size-box[data-mode='rest'] .np-controls > :not(.np-toggle) {
@@ -178,4 +179,41 @@
   width: 32px;
   height: 32px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ── A styled tile with size modes paints its surface on the box, so it grows with it ── */
+.grid-tile[data-surface][data-modes]::before,
+.grid-tile[data-surface][data-modes]::after {
+  display: none;
+}
+.grid-tile[data-surface][data-modes] > .size-box {
+  isolation: isolate;
+}
+.grid-tile[data-surface][data-modes] > .size-box::before,
+.grid-tile[data-surface][data-modes] > .size-box::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--tile-r, var(--r-card));
+  pointer-events: none;
+}
+.grid-tile[data-surface][data-modes] > .size-box::before {
+  background: var(--ap-fill);
+  backdrop-filter: var(--ap-blur);
+  box-shadow: var(--ap-edge), var(--ap-rim), var(--ap-glow), var(--ap-shadow, 0 0 0 0 transparent);
+}
+.grid-tile[data-surface][data-modes] > .size-box::after {
+  background-image: var(--ap-gloss), var(--ap-grain);
+  background-size:
+    auto,
+    160px 160px;
+}
+.grid-tile[data-surface][data-modes]:has(> .size-box:is([data-mode='hover'], [data-mode='open'])) > .size-box::before {
+  box-shadow:
+    var(--ap-edge),
+    var(--ap-rim),
+    var(--ap-glow),
+    0 2px 3px -1px rgba(0, 0, 0, 0.2),
+    0 10px 16px -8px rgba(0, 0, 0, 0.3);
 }
