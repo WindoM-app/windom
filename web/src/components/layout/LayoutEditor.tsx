@@ -28,6 +28,7 @@ import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
+import { radiusOf } from '../../lib/grid-engine/appearance';
 import { withDirection, withPosition, type Position } from '../../lib/grid-engine/align';
 import { positionName } from '../ui/PositionPicker';
 import { withLayer } from '../../lib/grid-engine/layers';
@@ -432,6 +433,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
             onClick={(event) => select(g.i, event.shiftKey)}
             onKeyDown={onTileKey(g.i)}
           >
+            <span className="grid-edit-frame" aria-hidden="true" />
             <TileControls
               item={g}
               onPosition={(p) => setPosition(g.i, p)}
@@ -452,6 +454,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           className="grid-edit-mode-outline"
           aria-hidden="true"
           style={{
+            ...(radiusOf(styled?.ap) === undefined ? {} : { '--ap-rr': radiusOf(styled?.ap) }),
             left: GRID_PADDING + outline.x * (colWidth + GRID_GAP),
             top: GRID_PADDING + outline.y * (rowHeight + GRID_GAP),
             width: outline.w * colWidth + (outline.w - 1) * GRID_GAP,

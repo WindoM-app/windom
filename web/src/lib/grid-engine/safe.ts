@@ -31,3 +31,16 @@ export function safeInset(w: number, h: number, rr: number): number {
   const floor = Math.min(SAFE_FLOOR, short * FLOOR_SHARE);
   return Math.min(floor + radiusCells(w, h, rr) * CORNER, short * MAX_SHARE);
 }
+
+/**
+ * The inset per side, in cells: `x` along the tile's width (start and end), `y` down its height
+ * (top and bottom). Each side takes the floor plus the corner clearance, then is capped at a
+ * quarter of its own dimension, so a wide tile keeps the full clearance at its round ends instead
+ * of being held to a quarter of its short side. Never below `safeInset`.
+ */
+export function safeInsets(w: number, h: number, rr: number): { x: number; y: number } {
+  const short = Math.min(w, h);
+  if (!(short > 0)) return { x: 0, y: 0 };
+  const want = Math.min(SAFE_FLOOR, short * FLOOR_SHARE) + radiusCells(w, h, rr) * CORNER;
+  return { x: Math.min(want, w * MAX_SHARE), y: Math.min(want, h * MAX_SHARE) };
+}
