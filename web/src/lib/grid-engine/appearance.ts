@@ -19,8 +19,10 @@ export interface ItemAppearance {
   sh?: number;
   /** Extra effects, in canonical order: blur, noise grain, gloss, inner glow. */
   e?: Effect[];
-  /** Corner radius preset, 0..4 (absent is the card radius). */
+  /** Corner radius preset, 0..4 (absent is the card radius). Legacy: `rr` replaces it. */
   r?: number;
+  /** Corner radius as a percent of the tile's short side, 0..100; 100 is a pill or circle. */
+  rr?: number;
 }
 
 export const SURFACES: readonly { id: Surface; label: string }[] = [
@@ -126,6 +128,7 @@ export function normaliseAp(raw: unknown, id: WidgetId): ItemAppearance | undefi
     if (e.length) out.e = e;
   }
   if (isIntIn(v.r, 0, MAX_RADIUS)) out.r = v.r;
+  if (isIntIn(v.rr, 0, 100)) out.rr = v.rr;
   return Object.keys(out).length ? out : undefined;
 }
 
