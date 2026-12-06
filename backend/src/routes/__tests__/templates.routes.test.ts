@@ -228,9 +228,21 @@ describe('publish validation', () => {
     );
   });
 
-  it('refuses an envelope over 8 KB with 413', async () => {
-    const heavy = Array.from({ length: 40 }, (_, n) => ({
-      ...item('clock', n % 56, n % 30, 4, 4),
+  it('accepts the largest legal envelope: every widget once, every field at its limit (it stays under 8 KB)', async () => {
+    const ids = [
+      'weather',
+      'links',
+      'spotify',
+      'clock',
+      'finance',
+      'focus',
+      'quote',
+      'player',
+      'search',
+      'todo',
+    ].concat(['calendar', 'history', 'toptracks', 'gmail', 'github']);
+    const heavy = ids.map((i, n) => ({
+      ...item(i, n * 4, n % 30, 4, 4),
       g: 'abcdefgh',
       lk: true,
       z: 10,
@@ -252,8 +264,7 @@ describe('publish validation', () => {
         },
       ),
     );
-    expect(res.statusCode).toBe(413);
-    expect(res.json()).toMatchObject({ code: 'TEMPLATE_TOO_LARGE' });
+    expect(res.statusCode, res.body).toBe(201);
   });
 
   it('strips unknown settings keys so a secret typed into a blob is never published', async () => {

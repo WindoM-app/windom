@@ -142,6 +142,9 @@ interface Cursor {
   i: string;
 }
 
+/** What Postgres prints for `timestamptz::text`, e.g. `2026-12-07 10:00:00.123456+00`; anything else is not ours. */
+const TS_RE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+const INT_MAX = 2_147_483_647;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function encodeCursor(c: Cursor): string {
@@ -156,10 +159,11 @@ function decodeCursor(raw: string, sort: TemplateSort): Cursor | null {
       c.s === sort &&
       typeof c.t === 'string' &&
       c.t.length <= 64 &&
+      TS_RE.test(c.t) &&
       !Number.isNaN(Date.parse(c.t)) &&
       typeof c.i === 'string' &&
       UUID_RE.test(c.i) &&
-      (sort === 'new' || (typeof c.l === 'number' && Number.isInteger(c.l)));
+      (sort === 'new' || (typeof c.l === 'number' && Number.isInteger(c.l) && c.l >= 0 && c.l <= INT_MAX));
     return ok ? (c as Cursor) : null;
   } catch {
     return null;
@@ -172,7 +176,9 @@ export class InvalidCursorError extends Error {}
 
 /** Words of the query as prefix terms, `fo:* & dar:*`. Letters and digits only, so nothing reaches to_tsquery as syntax. */
 function toPrefixQuery(q: string): string | null {
-  const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  const words = stripPoints(q)
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu);
   if (!words) return null;
   return words
     .slice(0, 8)
@@ -180,8 +186,11 @@ function toPrefixQuery(q: string): string | null {
     .join(' & ');
 }
 
+/** Hebrew vowel points and cantillation marks: they split a word in the tokenizer, so search ignores them on both sides. */
+const stripPoints = (s: string): string => s.normalize('NFC').replace(/[\u0591-\u05C7]/g, '');
+
 function searchText(i: Pick<TemplateInput, 'name' | 'description' | 'tags'>): string {
-  return `${i.name} ${i.description} ${i.tags.join(' ')}`;
+  return stripPoints(`${i.name} ${i.description} ${i.tags.join(' ')}`);
 }
 
 // ── Reads ─────────────────────────────────────────────────────────────────
@@ -198,6 +207,15 @@ interface ListOptions {
   likedBy?: string;
 }
 
+/** Postgres class 22 (data exception): a value that does not fit its type. */
+function isDataError(err: unknown): boolean {
+  for (let e: unknown = err; typeof e === 'object' && e !== null; e = (e as { cause?: unknown }).cause) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string' && code.startsWith('22')) return true;
+  }
+  return false;
+}
+
 async function listRows(opts: ListOptions): Promise<Page<SummaryRow>> {
   const where: SQL[] = [];
   if (opts.authorId) where.push(eq(row.authorId, opts.authorId));
@@ -205,7 +223,7 @@ async function listRows(opts: ListOptions): Promise<Page<SummaryRow>> {
   if (opts.likedBy) {
     where.push(sql`${row.id} in (select template_id from template_likes where user_id = ${opts.likedBy})`);
   }
-  if (opts.tag) where.push(sql`${row.tags} @> ARRAY[${opts.tag}]::text[]`);
+  if (opts.tag) where.push(sql`${row.tags} @> ARRAY[${opts.tag.trim().toLowerCase()}]::text[]`);
   if (opts.q !== undefined && opts.q.trim() !== '') {
     const query = toPrefixQuery(opts.q);
     if (!query) return { items: [], nextCursor: null };
@@ -226,13 +244,20 @@ async function listRows(opts: ListOptions): Promise<Page<SummaryRow>> {
       ? [desc(row.likesCount), desc(row.createdAt), desc(row.id)]
       : [desc(row.createdAt), desc(row.id)];
 
-  const rows = (await db
-    .select(summaryColumns)
-    .from(row)
-    .innerJoin(users, eq(users.id, row.authorId))
-    .where(and(...where))
-    .orderBy(...order)
-    .limit(opts.limit + 1)) as SummaryRow[];
+  let rows: SummaryRow[];
+  try {
+    rows = await db
+      .select(summaryColumns)
+      .from(row)
+      .innerJoin(users, eq(users.id, row.authorId))
+      .where(and(...where))
+      .orderBy(...order)
+      .limit(opts.limit + 1);
+  } catch (err) {
+    // A cursor that parses but does not cast (an out-of-range date such as Feb 31) is the caller's fault, not a 500.
+    if (opts.cursor && isDataError(err)) throw new InvalidCursorError();
+    throw err;
+  }
 
   const page = rows.slice(0, opts.limit);
   const last = page.at(-1);
@@ -308,34 +333,38 @@ export async function isEmailVerified(userId: string): Promise<boolean> {
 export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'daily_limit' | 'total_limit' };
 
 export async function createTemplate(userId: string, input: TemplateInput): Promise<CreateResult> {
-  const dayAgo = new Date(Date.now() - 24 * 3_600_000);
-  const [recent, total] = await Promise.all([
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(row)
-      .where(and(eq(row.authorId, userId), gt(row.createdAt, dayAgo))),
-    db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(row)
-      .where(and(eq(row.authorId, userId), inArray(row.status, ['visible', 'hidden']))),
-  ]);
-  if ((recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY) return { ok: false, reason: 'daily_limit' };
-  if ((total[0]?.n ?? 0) >= MAX_TEMPLATES_PER_USER) return { ok: false, reason: 'total_limit' };
+  // One publish at a time per account: the limits are read-then-insert, so concurrent requests would all read the same counts.
+  return db.transaction(async (tx): Promise<CreateResult> => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`template-publish:${userId}`}, 0))`);
+    const dayAgo = new Date(Date.now() - 24 * 3_600_000);
+    const [recent, total] = await Promise.all([
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(row)
+        .where(and(eq(row.authorId, userId), gt(row.createdAt, dayAgo))),
+      tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(row)
+        .where(and(eq(row.authorId, userId), inArray(row.status, ['visible', 'hidden']))),
+    ]);
+    if ((recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY) return { ok: false, reason: 'daily_limit' };
+    if ((total[0]?.n ?? 0) >= MAX_TEMPLATES_PER_USER) return { ok: false, reason: 'total_limit' };
 
-  const [created] = await db
-    .insert(row)
-    .values({
-      authorId: userId,
-      name: input.name,
-      description: input.description,
-      tags: input.tags,
-      data: input.data,
-      v: input.v,
-      minApp: input.minApp,
-      search: sql`to_tsvector('simple', ${searchText(input)})`,
-    })
-    .returning({ id: row.id });
-  return { ok: true, id: created.id };
+    const [created] = await tx
+      .insert(row)
+      .values({
+        authorId: userId,
+        name: input.name,
+        description: input.description,
+        tags: input.tags,
+        data: input.data,
+        v: input.v,
+        minApp: input.minApp,
+        search: sql`to_tsvector('simple', ${searchText(input)})`,
+      })
+      .returning({ id: row.id });
+    return { ok: true, id: created.id };
+  });
 }
 
 export type OwnedResult = 'ok' | 'not_found' | 'forbidden' | 'locked';
@@ -356,7 +385,7 @@ export async function updateTemplate(userId: string, id: string, input: Template
   const own = await ownership(userId, id);
   if (own.kind !== 'owned') return own.kind;
   if (own.status !== 'visible') return 'locked';
-  await db
+  const updated = await db
     .update(row)
     .set({
       name: input.name,
@@ -368,8 +397,10 @@ export async function updateTemplate(userId: string, id: string, input: Template
       search: sql`to_tsvector('simple', ${searchText(input)})`,
       updatedAt: new Date(),
     })
-    .where(eq(row.id, id));
-  return 'ok';
+    .where(and(eq(row.id, id), eq(row.status, 'visible')))
+    .returning({ id: row.id });
+  // A hide that landed between the check above and this write wins: moderation, not the author, decides.
+  return updated.length === 0 ? 'locked' : 'ok';
 }
 
 export async function deleteTemplate(userId: string, id: string): Promise<OwnedResult> {

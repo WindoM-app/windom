@@ -123,12 +123,16 @@ const gridLayoutSchema = z.preprocess(dropUnknownWidgets, z.array(gridItemSchema
 /** Optional widgets (sidebar sections, search) the user put on the grid. */
 export const pinnedSchema = z.array(z.string().min(1).max(32)).max(20);
 
+/** A NUL cannot be stored in jsonb and would surface as a 500, so free text bound for a settings blob has no control characters. */
+// eslint-disable-next-line no-control-regex
+const NO_CONTROL_CHARS = /^[^\u0000-\u001F\u007F]*$/;
+
 const clockSchema = z.object({
   timeFormat: z.enum(['12h', '24h']),
   showSeconds: z.boolean(),
   leadingZero: z.boolean(),
   style: z.enum(['default', 'glass', 'outline']),
-  color: z.string().max(50),
+  color: z.string().max(50).regex(NO_CONTROL_CHARS),
   size: z.number().int().min(20).max(500),
   weight: z.union([z.literal(100), z.literal(200), z.literal(400), z.literal(600)]),
   showDate: z.boolean(),
