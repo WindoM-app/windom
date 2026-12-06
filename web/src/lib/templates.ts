@@ -34,7 +34,7 @@ export interface SettingsTemplate {
  * At most this many saved templates: the whole layout section must stay under sync
  * storage's 8 KB per item, with room for more widgets (templates.test.ts measures it).
  */
-export const MAX_SAVED_TEMPLATES = 8;
+export const MAX_SAVED_TEMPLATES = 6;
 
 /** Written in the coarse grid's cells (32 x 18), which reads better; expanded below. */
 const COARSE_TEMPLATES: SettingsTemplate[] = [
