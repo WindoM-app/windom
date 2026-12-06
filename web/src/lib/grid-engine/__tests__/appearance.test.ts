@@ -15,7 +15,15 @@ import {
   withAppearance,
   type GridItem,
 } from '../../dashboard-grid';
-import { apProps, defaultSurface, normaliseAp, normaliseHex, readableOn, type ItemAppearance } from '../appearance';
+import {
+  apProps,
+  defaultSurface,
+  normaliseAp,
+  normaliseHex,
+  radiusOf,
+  readableOn,
+  type ItemAppearance,
+} from '../appearance';
 import { LAYOUT_VERSION, migrateLayout } from '../migrate';
 import { tileProps } from '../tile';
 
@@ -87,6 +95,25 @@ describe('normaliseAp', () => {
     expect(normaliseAp({ r: 1.5 }, 'clock')).toBeUndefined();
     expect(normaliseAp({ r: 5 }, 'clock')).toBeUndefined();
   });
+  it('keeps rr over 0..100 only, and lets it win over the legacy r', () => {
+    expect(normaliseAp({ rr: 0 }, 'clock')).toEqual({ rr: 0 });
+    expect(normaliseAp({ rr: 100 }, 'clock')).toEqual({ rr: 100 });
+    expect(normaliseAp({ rr: 101 }, 'clock')).toBeUndefined();
+    expect(normaliseAp({ rr: -1 }, 'clock')).toBeUndefined();
+    expect(normaliseAp({ rr: 33.5 }, 'clock')).toBeUndefined();
+    expect(normaliseAp({ r: 3, rr: 7 }, 'clock')).toEqual({ rr: 7 });
+  });
+  it('maps the legacy r 0..4 to rr 0, 12, 25, 45, 100', () => {
+    expect([0, 1, 2, 3, 4].map((r) => radiusOf({ r }))).toEqual([0, 12, 25, 45, 100]);
+    expect(radiusOf({ rr: 60, r: 1 })).toBe(60);
+    expect(radiusOf({ sh: 1 })).toBeUndefined();
+    expect(radiusOf(undefined)).toBeUndefined();
+  });
+  it('apProps emits --ap-rr only when a radius is set', () => {
+    expect(apProps({ rr: 50 }, 'clock').style).toMatchObject({ '--ap-rr': '50' });
+    expect(apProps({ r: 4 }, 'clock').style).toMatchObject({ '--ap-rr': '100' });
+    expect(apProps({ sh: 1 }, 'clock').style).not.toHaveProperty('--ap-rr');
+  });
   it('is idempotent for every widget', () => {
     for (const id of WIDGET_IDS) {
       const once = normaliseAp(FULL, id);
@@ -113,7 +140,7 @@ describe('apProps', () => {
   it('names the effective surface and sets the custom properties', () => {
     const p = apProps({ s: 's', c: '#2a5bd7', sh: 1, r: 2 }, 'clock');
     expect(p['data-surface']).toBe('s');
-    expect(p.style).toMatchObject({ '--ap-c': '#2a5bd7', '--ap-fg': '#ffffff', '--ap-radius': '16px' });
+    expect(p.style).toMatchObject({ '--ap-c': '#2a5bd7', '--ap-fg': '#ffffff', '--ap-rr': '25' });
     expect(p.style).toHaveProperty('--ap-shadow');
   });
   it('a shadow alone keeps the widget its own surface', () => {

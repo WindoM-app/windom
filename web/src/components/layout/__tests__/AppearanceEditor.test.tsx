@@ -114,6 +114,21 @@ describe('AppearanceEditor', () => {
     expect((hex as HTMLInputElement).value).toBe('#f4e9ce');
   });
 
+  it('sets one continuous corner radius from the presets or the slider', () => {
+    const onChange = vi.fn();
+    render(<Harness start={{ r: 2 }} onChange={onChange} />);
+    expect((screen.getByRole('radio', { name: 'Round' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Pill' }));
+    expect(onChange).toHaveBeenLastCalledWith({ rr: 100 });
+    const slider = screen.getByRole('slider', { name: 'Corner radius' });
+    fireEvent.change(slider, { target: { value: '40' } });
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith({ rr: 40 });
+    expect((screen.getByRole('radio', { name: 'Pill' }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole('radio', { name: 'Square' }));
+    expect(onChange).toHaveBeenLastCalledWith({ rr: 0 });
+  });
+
   it('steps the shadow between 0 and 3', () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
