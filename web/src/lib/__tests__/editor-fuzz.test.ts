@@ -35,36 +35,34 @@ function rng(seed: number): () => number {
   };
 }
 
+/** One assert per layout (thousands of `expect` calls per run are slow): the first problem found, or none. */
 function assertSound(layout: GridItem[], shape: GridShape, label: string): void {
   const { cols, rows } = shape;
+  const bad: string[] = [];
   const ids = layout.map((g) => g.i);
-  expect(new Set(ids).size, `${label}: unique ids`).toBe(ids.length);
+  if (new Set(ids).size !== ids.length) bad.push('ids not unique');
   for (const g of layout) {
-    expect(g.x, `${label}: ${g.i} x`).toBeGreaterThanOrEqual(0);
-    expect(g.y, `${label}: ${g.i} y`).toBeGreaterThanOrEqual(0);
-    expect(g.x + g.w, `${label}: ${g.i} right edge`).toBeLessThanOrEqual(cols);
-    expect(g.y + g.h, `${label}: ${g.i} bottom edge`).toBeLessThanOrEqual(rows);
-    expect(g.w, `${label}: ${g.i} min width`).toBeGreaterThanOrEqual(Math.min(cols, WIDGETS[g.i].minW));
-    expect(g.h, `${label}: ${g.i} min height`).toBeGreaterThanOrEqual(Math.min(rows, WIDGETS[g.i].minH));
+    if (g.x < 0 || g.y < 0) bad.push(`${g.i} starts outside the grid`);
+    if (g.x + g.w > cols) bad.push(`${g.i} passes the right edge`);
+    if (g.y + g.h > rows) bad.push(`${g.i} passes the bottom edge`);
+    if (g.w < Math.min(cols, WIDGETS[g.i].minW)) bad.push(`${g.i} under its minimum width`);
+    if (g.h < Math.min(rows, WIDGETS[g.i].minH)) bad.push(`${g.i} under its minimum height`);
     for (const mode of ['hover', 'open'] as const) {
       const m = modeRect(g, mode, cols, rows);
-      expect(m.x, `${label}: ${g.i} ${mode} x`).toBeGreaterThanOrEqual(0);
-      expect(m.y, `${label}: ${g.i} ${mode} y`).toBeGreaterThanOrEqual(0);
-      expect(m.x + m.w, `${label}: ${g.i} ${mode} right`).toBeLessThanOrEqual(cols);
-      expect(m.y + m.h, `${label}: ${g.i} ${mode} bottom`).toBeLessThanOrEqual(rows);
-      expect(m.w, `${label}: ${g.i} ${mode} w`).toBeGreaterThanOrEqual(g.w);
-      expect(m.h, `${label}: ${g.i} ${mode} h`).toBeGreaterThanOrEqual(g.h);
+      if (m.x < 0 || m.y < 0 || m.x + m.w > cols || m.y + m.h > rows) bad.push(`${g.i} ${mode} box leaves the grid`);
+      if (m.w < g.w || m.h < g.h) bad.push(`${g.i} ${mode} box smaller than rest`);
     }
   }
   const solid = layout.filter((g) => !isLayered(g));
   for (let a = 0; a < solid.length; a++) {
     for (let b = a + 1; b < solid.length; b++) {
-      expect(overlaps(solid[a]!, solid[b]!), `${label}: ${solid[a]!.i} overlaps ${solid[b]!.i}`).toBe(false);
+      if (overlaps(solid[a]!, solid[b]!)) bad.push(`${solid[a]!.i} overlaps ${solid[b]!.i}`);
     }
   }
   const groups = new Map<string, number>();
   for (const g of layout) if (g.g !== undefined) groups.set(g.g, (groups.get(g.g) ?? 0) + 1);
-  for (const [id, n] of groups) expect(n, `${label}: group ${id} has ${n} member`).toBeGreaterThanOrEqual(2);
+  for (const [id, n] of groups) if (n < 2) bad.push(`group ${id} has ${n} member`);
+  if (bad.length) expect(bad, label).toEqual([]);
 }
 
 const SHAPES: [string, GridShape][] = [
