@@ -1,26 +1,35 @@
-import { Ellipsis, Link as LinkIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Ellipsis } from 'lucide-react';
 import { getFaviconUrl, isValidUrl } from '../../utils/url';
+import { avatarOf } from '../../lib/quick-links';
 import type { QuickLink } from '../../types/settings';
 
-/** The icon alone: favicon, or a link glyph when there is none. Also drawn under the pointer while dragging. */
-export function DockIcon({ link }: { link: QuickLink }) {
-  const faviconUrl = getFaviconUrl(link.url);
-  return (
-    <span className="dock-item-icon">
-      {faviconUrl ? (
+/**
+ * The icon alone. By default a letter on a colour taken from the site (nothing
+ * leaves the device); with `siteIcons` the site's own icon, fetched from Google,
+ * and the letter again if that fails. Also drawn under the pointer while dragging.
+ */
+export function DockIcon({ link, siteIcons = false }: { link: QuickLink; siteIcons?: boolean }) {
+  const faviconUrl = getFaviconUrl(link.url, siteIcons);
+  const [failed, setFailed] = useState('');
+  if (faviconUrl && failed !== faviconUrl) {
+    return (
+      <span className="dock-item-icon">
         <img
           src={faviconUrl}
-          alt={link.name}
+          alt=""
           className="dock-item-favicon"
           draggable={false}
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
-            e.currentTarget.nextElementSibling?.classList.remove('dock-fallback-hidden');
-          }}
+          onError={() => setFailed(faviconUrl)}
         />
-      ) : null}
-      <span className={`dock-fallback ${faviconUrl ? 'dock-fallback-hidden' : ''}`}>
-        <LinkIcon size={22} />
+      </span>
+    );
+  }
+  const { letter, hue } = avatarOf(link);
+  return (
+    <span className="dock-item-icon">
+      <span className="link-avatar" style={{ '--avatar-h': hue } as React.CSSProperties} aria-hidden="true">
+        {letter}
       </span>
     </span>
   );
@@ -33,9 +42,11 @@ interface Props {
   menuOpen?: boolean;
   /** Position text for screen readers in edit mode, e.g. "position 2 of 8". */
   position?: string;
+  /** Fetch the site's own icon (Settings, Quick links); off by default. */
+  siteIcons?: boolean;
 }
 
-export function DockItem({ link, onMenu, menuOpen, position }: Props) {
+export function DockItem({ link, onMenu, menuOpen, position, siteIcons }: Props) {
   const safe = isValidUrl(link.url);
 
   return (
@@ -49,7 +60,7 @@ export function DockItem({ link, onMenu, menuOpen, position }: Props) {
         title={safe ? link.name : `${link.name}: enter an HTTP or HTTPS URL in Settings`}
         draggable={false}
       >
-        <DockIcon link={link} />
+        <DockIcon link={link} siteIcons={siteIcons} />
       </a>
       {onMenu && (
         <button

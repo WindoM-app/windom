@@ -372,85 +372,78 @@ describe('useGmail', () => {
 });
 
 describe('useLinks', () => {
-  const link = (n: number): QuickLink => ({ name: `L${n}`, url: `https://l${n}.example`, icon: '' });
+  const link = (n: number): QuickLink => ({ id: `k${n}`, name: `L${n}`, url: `https://l${n}.example`, icon: '' });
   const withLinks = (quickLinks: QuickLink[] | undefined) =>
     withSettings({ widgets: { ...defaultSettings.widgets, quickLinks } as Settings['widgets'] });
   const written = () => ctx.update.mock.lastCall;
+  const saved = () => (written()![1] as { quickLinks: QuickLink[] }).quickLinks;
 
-  it('falls back to the default links when none are stored', () => {
+  it('falls back to the default links (given ids) when none are stored', () => {
     ctx.settings = withLinks(undefined);
     const { result } = renderHook(() => useLinks());
-    expect(result.current.links).toEqual(defaultSettings.widgets.quickLinks);
+    expect(result.current.links.map(({ name, url }) => ({ name, url }))).toEqual(
+      defaultSettings.widgets.quickLinks.map(({ name, url }) => ({ name, url })),
+    );
   });
 
-  it('writes through to the widgets section', () => {
+  it('writes through to the widgets section', async () => {
     ctx.settings = withLinks([link(1)]);
     const { result } = renderHook(() => useLinks());
-    result.current.setLinks([link(2)]);
+    await result.current.setLinks([link(2)]);
     expect(written()).toEqual(['widgets', { quickLinks: [link(2)] }]);
   });
 
-  it('adds the given link, or a placeholder when given nothing valid', () => {
+  it('adds the given link with a fresh id', async () => {
     ctx.settings = withLinks([link(1)]);
     const { result } = renderHook(() => useLinks());
-    result.current.addLink(link(2));
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(2)] }]);
-
-    const placeholder = { name: 'New Link', url: 'https://', icon: '' };
-    result.current.addLink();
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), placeholder] }]);
-    // A click event or other junk is not a link.
-    result.current.addLink({ name: 'x' } as unknown as QuickLink);
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), placeholder] }]);
-    result.current.addLink({ url: 'x' } as unknown as QuickLink);
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), placeholder] }]);
-    result.current.addLink(null as unknown as QuickLink);
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), placeholder] }]);
-    result.current.addLink('https://x' as unknown as QuickLink);
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), placeholder] }]);
+    await result.current.addLink({ name: 'L2', url: 'https://l2.example', icon: '' });
+    expect(saved()).toHaveLength(2);
+    expect(saved()[0]).toEqual(link(1));
+    expect(saved()[1]).toMatchObject({ name: 'L2', url: 'https://l2.example' });
+    expect(saved()[1]!.id).toBeTruthy();
   });
 
-  it('stops adding and inserting at 27 links', () => {
+  it('stops adding and inserting at 27 links', async () => {
     const many = Array.from({ length: 27 }, (_, i) => link(i));
     ctx.settings = withLinks(many);
     const { result } = renderHook(() => useLinks());
-    result.current.addLink(link(99));
-    result.current.insertLink(0, link(99));
+    await result.current.addLink(link(99));
+    await result.current.insertLink(0, link(99));
     expect(ctx.update).not.toHaveBeenCalled();
 
     ctx.settings = withLinks(many.slice(0, 26));
     const { result: under } = renderHook(() => useLinks());
-    under.current.addLink(link(99));
-    expect((written()![1] as { quickLinks: QuickLink[] }).quickLinks).toHaveLength(27);
-    under.current.insertLink(0, link(98));
-    expect((written()![1] as { quickLinks: QuickLink[] }).quickLinks[0]).toEqual(link(98));
+    await under.current.addLink(link(99));
+    expect(saved()).toHaveLength(27);
+    await under.current.insertLink(0, link(98));
+    expect(saved()[0]).toEqual(link(98));
   });
 
-  it('removes and updates by index without touching the others', () => {
+  it('removes and updates by index without touching the others', async () => {
     ctx.settings = withLinks([link(1), link(2), link(3)]);
     const { result } = renderHook(() => useLinks());
-    result.current.removeLink(1);
+    await result.current.removeLink(1);
     expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(3)] }]);
-    result.current.updateLink(2, link(9));
-    expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(2), link(9)] }]);
+    await result.current.updateLink(2, { ...link(9), id: undefined });
+    expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(2), { ...link(9), id: 'k3' }] }]);
     expect(ctx.settings.widgets.quickLinks).toEqual([link(1), link(2), link(3)]);
   });
 
-  it('moves a link', () => {
+  it('moves a link', async () => {
     ctx.settings = withLinks([link(1), link(2), link(3)]);
     const { result } = renderHook(() => useLinks());
-    result.current.moveLink(0, 2);
+    await result.current.moveLink(0, 2);
     expect(written()).toEqual(['widgets', { quickLinks: [link(2), link(3), link(1)] }]);
   });
 
-  it('puts a link back at its index, clamped to the list', () => {
+  it('puts a link back at its index, clamped to the list', async () => {
     ctx.settings = withLinks([link(1), link(2)]);
     const { result } = renderHook(() => useLinks());
-    result.current.insertLink(1, link(9));
+    await result.current.insertLink(1, link(9));
     expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(9), link(2)] }]);
-    result.current.insertLink(-3, link(9));
+    await result.current.insertLink(-3, link(9));
     expect(written()).toEqual(['widgets', { quickLinks: [link(9), link(1), link(2)] }]);
-    result.current.insertLink(10, link(9));
+    await result.current.insertLink(10, link(9));
     expect(written()).toEqual(['widgets', { quickLinks: [link(1), link(2), link(9)] }]);
     expect(ctx.settings.widgets.quickLinks).toEqual([link(1), link(2)]);
   });

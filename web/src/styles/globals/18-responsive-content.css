@@ -18,13 +18,6 @@
     padding: 10px 0;
     overflow-x: auto;
   }
-  .link-table-row {
-    grid-template-columns: 1fr;
-  }
-  .link-remove-btn {
-    width: 100%;
-    height: 32px;
-  }
 }
 
 /* ============================================================
