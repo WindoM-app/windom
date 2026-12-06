@@ -247,6 +247,15 @@ describe('SpotifyCorner', () => {
     expect(screen.getByTitle('Spotify player')).toBeTruthy();
   });
 
+  it("never lets the embed grow: it is held at rest, so a tile's size modes cannot swell it over its neighbours", () => {
+    access.player = false;
+    embed.item = { type: 'playlist', id: 'p' };
+    const { container } = render(<SpotifyCorner />);
+    expect(container.querySelector('.size-box')?.getAttribute('data-mode')).toBe('rest');
+    fireEvent.click(container.querySelector('.size-box')!);
+    expect(container.querySelector('.size-box')?.getAttribute('data-mode')).toBe('rest');
+  });
+
   it('is the embed (or nothing) without a sign-in', () => {
     access.source = null;
     render(<SpotifyCorner />);
