@@ -17,10 +17,13 @@ export const GRID = {
   /** Space between cells and around the grid, in px. Halved with the cells, so a tile keeps its size. */
   gap: 8 / SCALE,
   padding: 16,
-  /** Narrowest a column may get before the narrow layout takes over (px). */
-  minColWidth: 24 / SCALE - 4,
-  /** Shortest a row may get before the grid drops to `smallRows` (px). */
-  minRowHeight: 32 / SCALE - 4,
+  /**
+   * The narrowest window that keeps the wide layout, and the shortest that keeps
+   * every row: the sizes at which the first grid's cells hit 24 x 32 px. Kept as
+   * window sizes, not cell sizes, so doubling the cells moved neither switch.
+   */
+  minWidth: 32 * 24 + 31 * 8 + 32,
+  minHeight: 18 * 32 + 17 * 8 + 32,
 } as const;
 
 /** Cells of the first (coarse) grid, as cells of this one. */

@@ -266,11 +266,11 @@ export interface GridShape {
 
 const cellSize = (total: number, count: number) => (total - 2 * GRID_PADDING - (count - 1) * GRID_GAP) / count;
 
-/** The wide grid while each column stays at least `minColWidth` wide; the full rows while each stays `minRowHeight` tall. */
+/** The wide grid in a window at least `minWidth` wide; the full rows in one at least `minHeight` tall. */
 export function gridShape(width: number, height: number): GridShape {
-  const small = cellSize(width, BIG_COLS) < GRID.minColWidth;
+  const small = width < GRID.minWidth;
   const cols = small ? SMALL_COLS : BIG_COLS;
-  const rows = cellSize(height, GRID.rows) >= GRID.minRowHeight ? GRID.rows : GRID.smallRows;
+  const rows = height >= GRID.minHeight ? GRID.rows : GRID.smallRows;
   return { cols, rows, colWidth: cellSize(width, cols), rowHeight: Math.max(1, cellSize(height, rows)), small };
 }
 
