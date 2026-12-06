@@ -20,6 +20,7 @@ import {
   sanitizeLayout,
   type GridItem,
 } from '../dashboard-grid';
+import { GRID, fine } from '../grid-engine/spec';
 
 const overlap = (a: GridItem, b: GridItem) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -35,12 +36,12 @@ function valid(layout: GridItem[], cols: number, rows: number) {
 }
 
 describe('gridShape', () => {
-  it('uses 32 columns and 18 rows on an ordinary window', () => {
-    expect(gridShape(1280, 800)).toMatchObject({ cols: 32, rows: 18, small: false });
+  it('uses the full columns and rows on an ordinary window', () => {
+    expect(gridShape(1280, 800)).toMatchObject({ cols: GRID.cols, rows: GRID.rows, small: false });
   });
-  it('drops to 16 rows on a short window and 16 columns on a narrow one', () => {
-    expect(gridShape(1280, 640).rows).toBe(16);
-    expect(gridShape(900, 800)).toMatchObject({ cols: 16, small: true });
+  it('drops to the short rows on a short window and the small columns on a narrow one', () => {
+    expect(gridShape(1280, 640).rows).toBe(GRID.smallRows);
+    expect(gridShape(900, 800)).toMatchObject({ cols: GRID.smallCols, small: true });
   });
 });
 
@@ -68,12 +69,12 @@ describe('defaults', () => {
       const shape = gridShape(w, h);
       const layout = layoutFor(defaultLayout, shape);
       const corners = [
-        { x: 0, y: shape.rows - 1, w: 2, h: 1 },
-        { x: shape.cols - 2, y: shape.rows - 1, w: 2, h: 1 },
+        { x: 0, y: shape.rows - 1, w: fine(2), h: 1 },
+        { x: shape.cols - fine(2), y: shape.rows - 1, w: fine(2), h: 1 },
       ];
       for (const g of layout) for (const c of corners) expect(overlap(g, { i: g.i, ...c }), g.i).toBe(false);
       const player = layout.find((g) => g.i === 'player')!;
-      expect(player.h * shape.rowHeight + (player.h - 1) * 8).toBeGreaterThanOrEqual(80);
+      expect(player.h * shape.rowHeight + (player.h - 1) * GRID.gap).toBeGreaterThanOrEqual(80);
     }
   });
 });
@@ -82,28 +83,29 @@ describe('sanitizeLayout', () => {
   it('drops unknown widgets and duplicates, and adds missing ones', () => {
     const out = sanitizeLayout(
       [
-        { i: 'clock', x: 0, y: 0, w: 10, h: 5 },
-        { i: 'clock', x: 20, y: 0, w: 10, h: 5 },
-        { i: 'nope', x: 0, y: 10, w: 2, h: 2 },
-        { i: 'quote', x: 'a', y: 0, w: 2, h: 2 },
+        { i: 'clock', x: 0, y: 0, w: fine(10), h: fine(5) },
+        { i: 'clock', x: fine(20), y: 0, w: fine(10), h: fine(5) },
+        { i: 'nope', x: 0, y: fine(10), w: fine(2), h: fine(2) },
+        { i: 'quote', x: 'a', y: 0, w: fine(2), h: fine(2) },
       ],
       BIG_COLS,
       18,
     );
-    expect(out.find((g) => g.i === 'clock')).toEqual({ i: 'clock', x: 0, y: 0, w: 10, h: 5 });
+    expect(out.find((g) => g.i === 'clock')).toEqual({ i: 'clock', x: 0, y: 0, w: fine(10), h: fine(5) });
     expect(out).toHaveLength(CORE_WIDGET_IDS.length);
-    valid(out, BIG_COLS, 18);
+    valid(out, BIG_COLS, GRID.rows);
   });
 
   it('keeps sizes within the minimum and the grid', () => {
-    const out = sanitizeLayout([{ i: 'focus', x: 30, y: 17, w: 1, h: 1 }], BIG_COLS, 18);
+    const out = sanitizeLayout([{ i: 'focus', x: fine(30), y: fine(17), w: 1, h: 1 }], BIG_COLS, GRID.rows);
     const focus = out.find((g) => g.i === 'focus')!;
     expect(focus.w).toBe(WIDGETS.focus.minW);
-    valid(out, BIG_COLS, 18);
+    valid(out, BIG_COLS, GRID.rows);
   });
 
   it('accepts nothing usable at all', () => {
-    for (const bad of [null, 'x', {}, [1, 2]]) valid(sanitizeLayout(bad, SMALL_COLS, 16), SMALL_COLS, 16);
+    for (const bad of [null, 'x', {}, [1, 2]])
+      valid(sanitizeLayout(bad, SMALL_COLS, GRID.smallRows), SMALL_COLS, GRID.smallRows);
   });
 });
 
@@ -111,35 +113,35 @@ describe('moveWidget', () => {
   const base = defaultLayout.items;
 
   it('moves into free space', () => {
-    const out = moveWidget(base, 'quote', { x: 16, y: 15, w: 16, h: 3 }, BIG_COLS, 18)!;
-    expect(out.find((g) => g.i === 'quote')).toMatchObject({ x: 16, y: 15 });
+    const out = moveWidget(base, 'quote', { x: fine(16), y: fine(15), w: fine(16), h: fine(3) }, BIG_COLS, GRID.rows)!;
+    expect(out.find((g) => g.i === 'quote')).toMatchObject({ x: fine(16), y: fine(15) });
   });
 
   it('swaps with the one widget it lands on', () => {
     const clock = base.find((g) => g.i === 'clock')!;
     const focus = base.find((g) => g.i === 'focus')!;
-    const out = moveWidget(base, 'focus', { x: clock.x, y: clock.y, w: focus.w, h: focus.h }, BIG_COLS, 18)!;
+    const out = moveWidget(base, 'focus', { x: clock.x, y: clock.y, w: focus.w, h: focus.h }, BIG_COLS, GRID.rows)!;
     // The clock is too tall for the focus spot, so the two exchange cells.
     expect(out.find((g) => g.i === 'clock')).toMatchObject({ x: focus.x, y: focus.y, w: focus.w, h: focus.h });
     expect(out.find((g) => g.i === 'focus')).toMatchObject({ x: clock.x, y: clock.y, w: clock.w, h: clock.h });
-    valid(out, BIG_COLS, 18);
+    valid(out, BIG_COLS, GRID.rows);
   });
 
   it('keeps sizes when the other widget fits in the old place', () => {
     const two: GridItem[] = [
-      { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
-      { i: 'quote', x: 10, y: 0, w: 8, h: 2 },
+      { i: 'weather', x: 0, y: 0, w: fine(6), h: fine(2) },
+      { i: 'quote', x: fine(10), y: 0, w: fine(8), h: fine(2) },
     ];
-    const out = moveWidget(two, 'weather', { x: 10, y: 0, w: 6, h: 2 }, BIG_COLS, 18)!;
+    const out = moveWidget(two, 'weather', { x: fine(10), y: 0, w: fine(6), h: fine(2) }, BIG_COLS, GRID.rows)!;
     expect(out).toEqual([
-      { i: 'weather', x: 10, y: 0, w: 6, h: 2 },
-      { i: 'quote', x: 0, y: 0, w: 8, h: 2 },
+      { i: 'weather', x: fine(10), y: 0, w: fine(6), h: fine(2) },
+      { i: 'quote', x: 0, y: 0, w: fine(8), h: fine(2) },
     ]);
   });
 
   it('refuses a move off the grid or onto two widgets', () => {
-    expect(moveWidget(base, 'quote', { x: 30, y: 0, w: 16, h: 3 }, BIG_COLS, 18)).toBeNull();
-    expect(moveWidget(base, 'weather', { x: 6, y: 0, w: 14, h: 2 }, BIG_COLS, 18)).toBeNull();
+    expect(moveWidget(base, 'quote', { x: fine(30), y: 0, w: fine(16), h: fine(3) }, BIG_COLS, GRID.rows)).toBeNull();
+    expect(moveWidget(base, 'weather', { x: fine(6), y: 0, w: fine(14), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
   });
 });
 
@@ -159,33 +161,33 @@ it('a short window keeps every widget where the tall one had it, in proportion',
 
 it('mirror is its own inverse', () => {
   const m = mirror(defaultLayout.items, BIG_COLS);
-  expect(m.find((g) => g.i === 'weather')).toMatchObject({ x: 26 });
+  expect(m.find((g) => g.i === 'weather')).toMatchObject({ x: BIG_COLS - WIDGETS.weather.big.w });
   expect(mirror(m, BIG_COLS)).toEqual(defaultLayout.items);
 });
 
 describe('resizeWidget', () => {
   const two: GridItem[] = [
-    { i: 'weather', x: 0, y: 0, w: 6, h: 2 },
-    { i: 'quote', x: 10, y: 0, w: 8, h: 2 },
+    { i: 'weather', x: 0, y: 0, w: fine(6), h: fine(2) },
+    { i: 'quote', x: fine(10), y: 0, w: fine(8), h: fine(2) },
   ];
   it('grows into free cells', () => {
-    expect(resizeWidget(two, 'weather', { w: 10, h: 3 }, BIG_COLS, 18)?.[0]).toEqual({
+    expect(resizeWidget(two, 'weather', { w: fine(10), h: fine(3) }, BIG_COLS, GRID.rows)?.[0]).toEqual({
       i: 'weather',
       x: 0,
       y: 0,
-      w: 10,
-      h: 3,
+      w: fine(10),
+      h: fine(3),
     });
   });
   it('refuses to cover a widget, leave the grid or go under the minimum', () => {
-    expect(resizeWidget(two, 'weather', { w: 11, h: 2 }, BIG_COLS, 18)).toBeNull();
-    expect(resizeWidget(two, 'quote', { w: 23, h: 2 }, BIG_COLS, 18)).toBeNull();
-    expect(resizeWidget(two, 'weather', { w: 2, h: 2 }, BIG_COLS, 18)).toBeNull();
+    expect(resizeWidget(two, 'weather', { w: fine(11), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
+    expect(resizeWidget(two, 'quote', { w: fine(23), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
+    expect(resizeWidget(two, 'weather', { w: fine(2), h: fine(2) }, BIG_COLS, GRID.rows)).toBeNull();
   });
 });
 
 describe('storing', () => {
-  it('a 16-row edit is stored in 18-row coordinates and comes back the same', () => {
+  it('a short-window edit is stored in full-grid coordinates and comes back the same', () => {
     const shape = gridShape(1280, 640);
     const shown = layoutFor(defaultLayout, shape);
     const patch = layoutPatch(shown, shape);
@@ -194,24 +196,27 @@ describe('storing', () => {
   });
   it('a narrow window stores and resets the small layout only', () => {
     const shape = gridShape(900, 800);
-    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['small', 'pinned']);
+    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['v', 'items', 'small', 'pinned']);
+    expect(layoutPatch(layoutFor(defaultLayout, shape), shape).items).toBe(defaultLayout.items);
     expect(resetPatch(shape)).toEqual({ small: [], pinned: [] });
   });
   it('describes a place from 1', () => {
-    expect(describePlace({ i: 'clock', x: 8, y: 4, w: 16, h: 6 })).toBe('Clock and greeting: column 9, row 5, 16 by 6');
+    expect(describePlace({ i: 'clock', x: fine(8), y: fine(4), w: fine(16), h: fine(6) })).toBe(
+      'Clock and greeting: column 17, row 9, 32 by 12',
+    );
   });
 });
 
 describe('optional widgets', () => {
   it('stay off the grid unless pinned, and stored ones that are not pinned are dropped', () => {
-    const stored = [{ i: 'todo', x: 24, y: 3, w: 8, h: 7 }];
-    expect(sanitizeLayout(stored, BIG_COLS, 18).some((g) => g.i === 'todo')).toBe(false);
-    expect(sanitizeLayout(stored, BIG_COLS, 18, false, ['todo']).find((g) => g.i === 'todo')).toEqual({
+    const stored = [{ i: 'todo', x: fine(24), y: fine(3), w: fine(8), h: fine(7) }];
+    expect(sanitizeLayout(stored, BIG_COLS, GRID.rows).some((g) => g.i === 'todo')).toBe(false);
+    expect(sanitizeLayout(stored, BIG_COLS, GRID.rows, false, ['todo']).find((g) => g.i === 'todo')).toEqual({
       i: 'todo',
-      x: 24,
-      y: 3,
-      w: 8,
-      h: 7,
+      x: fine(24),
+      y: fine(3),
+      w: fine(8),
+      h: fine(7),
     });
   });
 
@@ -243,7 +248,7 @@ describe('optional widgets', () => {
     const withHistory = pinWidget(withTodo, 'history', shape)!;
     valid(withHistory, shape.cols, shape.rows);
     expect(pinnedIn(withHistory)).toEqual(['todo', 'history']);
-    const full: GridItem[] = [{ i: 'clock', x: 0, y: 0, w: BIG_COLS, h: 18 }];
+    const full: GridItem[] = [{ i: 'clock', x: 0, y: 0, w: BIG_COLS, h: GRID.rows }];
     expect(pinWidget(full, 'search', shape)).toBeNull();
   });
 });

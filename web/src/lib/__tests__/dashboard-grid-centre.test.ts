@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BIG_COLS,
   SMALL_COLS,
+  WIDGETS,
   defaultLayout,
   gridShape,
   keptFor,
@@ -14,57 +15,69 @@ import {
   snapToCentre,
   type GridItem,
 } from '../dashboard-grid';
+import { GRID, fine } from '../grid-engine/spec';
 
 const shape = gridShape(1440, 900);
 
 describe('snapToCentre', () => {
   it('puts an even-width tile dropped near the middle exactly on it', () => {
-    const [first] = snapToCentre('clock', { x: 9, y: 5, w: 16, h: 6 }, BIG_COLS, 18);
-    expect(first.place).toEqual({ x: 8, y: 6, w: 16, h: 6 });
+    const [first] = snapToCentre('clock', { x: fine(9), y: fine(5), w: fine(16), h: fine(6) }, BIG_COLS, GRID.rows);
+    expect(first.place).toEqual({ x: fine(8), y: fine(6), w: fine(16), h: fine(6) });
     expect(first.centred).toBe(true);
   });
 
   it('widens an odd tile by a cell to centre it, or narrows it when that is refused', () => {
-    const options = snapToCentre('links', { x: 11, y: 0, w: 11, h: 2 }, BIG_COLS, 18).filter((o) => !o.middle);
+    const options = snapToCentre(
+      'links',
+      { x: fine(11), y: 0, w: fine(11) + 1, h: fine(2) },
+      BIG_COLS,
+      GRID.rows,
+    ).filter((o) => !o.middle);
     expect(options.map((o) => o.place)).toEqual([
-      { x: 10, y: 0, w: 12, h: 2 },
-      { x: 11, y: 0, w: 10, h: 2 },
+      { x: (BIG_COLS - fine(12)) / 2, y: 0, w: fine(12), h: fine(2) },
+      { x: (BIG_COLS - fine(11)) / 2, y: 0, w: fine(11), h: fine(2) },
     ]);
   });
 
   it('never goes under the minimum, and works on the small grid', () => {
-    // Weather's minimum width is 3: an odd 3 may only grow.
-    const options = snapToCentre('weather', { x: 6, y: 0, w: 3, h: 2 }, SMALL_COLS, 16).filter((o) => !o.middle);
-    expect(options.map((o) => o.place)).toEqual([{ x: 6, y: 0, w: 4, h: 2 }]);
+    // An odd width one under the minimum may only grow.
+    const { minW } = WIDGETS.weather;
+    const options = snapToCentre(
+      'weather',
+      { x: SMALL_COLS / 2 - minW / 2, y: 0, w: minW - 1, h: fine(2) },
+      SMALL_COLS,
+      GRID.smallRows,
+    ).filter((o) => !o.middle);
+    expect(options.map((o) => o.place)).toEqual([{ x: (SMALL_COLS - minW) / 2, y: 0, w: minW, h: fine(2) }]);
   });
 
   it('leaves a tile far from the middle alone', () => {
-    expect(snapToCentre('weather', { x: 0, y: 0, w: 6, h: 2 }, BIG_COLS, 18)).toEqual([]);
+    expect(snapToCentre('weather', { x: 0, y: 0, w: fine(6), h: fine(2) }, BIG_COLS, GRID.rows)).toEqual([]);
   });
 });
 
 describe('alignment', () => {
-  const items: GridItem[] = [{ i: 'weather', x: 0, y: 0, w: 6, h: 2, a: 'center' }];
+  const items: GridItem[] = [{ i: 'weather', x: 0, y: 0, w: fine(6), h: fine(2), a: 'center' }];
 
   it('survives sanitising, moving and storing, and drops values it does not know', () => {
-    const [weather] = sanitizeLayout(items, BIG_COLS, 18).filter((g) => g.i === 'weather');
+    const [weather] = sanitizeLayout(items, BIG_COLS, GRID.rows).filter((g) => g.i === 'weather');
     expect(weather.a).toBe('center');
-    const bogus = sanitizeLayout([{ ...items[0], a: 'middle' }], BIG_COLS, 18).find((g) => g.i === 'weather');
+    const bogus = sanitizeLayout([{ ...items[0], a: 'middle' }], BIG_COLS, GRID.rows).find((g) => g.i === 'weather');
     expect(bogus).not.toHaveProperty('a');
 
     const laid = layoutFor({ ...defaultLayout, items: [...items, ...defaultLayout.items] }, shape);
-    const moved = moveWidget(laid, 'weather', { x: 0, y: 2, w: 6, h: 2 }, BIG_COLS, 18)!;
+    const moved = moveWidget(laid, 'weather', { x: 0, y: fine(2), w: fine(6), h: fine(2) }, BIG_COLS, GRID.rows)!;
     expect(moved.find((g) => g.i === 'weather')?.a).toBe('center');
     expect(layoutPatch(moved, shape).items?.find((g) => g.i === 'weather')?.a).toBe('center');
   });
 
   it('mirrors start and end for right-to-left', () => {
-    expect(mirror([{ i: 'weather', x: 0, y: 0, w: 6, h: 2, a: 'start' }], BIG_COLS)[0]).toEqual({
+    expect(mirror([{ i: 'weather', x: 0, y: 0, w: fine(6), h: fine(2), a: 'start' }], BIG_COLS)[0]).toEqual({
       i: 'weather',
-      x: 26,
+      x: BIG_COLS - fine(6),
       y: 0,
-      w: 6,
-      h: 2,
+      w: fine(6),
+      h: fine(2),
       a: 'end',
     });
   });
@@ -82,7 +95,7 @@ describe('hidden widgets', () => {
   it('keep their stored places through a save, last, so they give way when they come back', () => {
     const stored = {
       ...defaultLayout,
-      items: defaultLayout.items.map((g) => (g.i === 'finance' ? { ...g, x: 24 } : g)),
+      items: defaultLayout.items.map((g) => (g.i === 'finance' ? { ...g, x: fine(24) } : g)),
     };
     const drawn = layoutFor(stored, shape, hidden);
     const patch = layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hidden));
@@ -92,7 +105,7 @@ describe('hidden widgets', () => {
         .map((g) => g.i)
         .sort(),
     ).toEqual(['finance', 'player']);
-    expect(patch.items?.find((g) => g.i === 'finance')?.x).toBe(24);
+    expect(patch.items?.find((g) => g.i === 'finance')?.x).toBe(fine(24));
   });
 
   it('keeps the place of one just switched off, before the setting says so', () => {
@@ -103,7 +116,13 @@ describe('hidden widgets', () => {
 
   it('come back at their remembered place when it is free', () => {
     const drawn = layoutFor(defaultLayout, shape, hidden);
-    const back = placeWidget(drawn, 'finance', shape, { i: 'finance', x: 1, y: 4, w: 7, h: 9 })!;
-    expect(back.find((g) => g.i === 'finance')).toMatchObject({ x: 1, y: 4, w: 7, h: 9 });
+    const back = placeWidget(drawn, 'finance', shape, {
+      i: 'finance',
+      x: fine(1),
+      y: fine(4),
+      w: fine(7),
+      h: fine(9),
+    })!;
+    expect(back.find((g) => g.i === 'finance')).toMatchObject({ x: fine(1), y: fine(4), w: fine(7), h: fine(9) });
   });
 });

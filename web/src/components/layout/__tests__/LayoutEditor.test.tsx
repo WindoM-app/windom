@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultLayout, gridShape, layoutFor, type GridItem, type WidgetId } from '../../../lib/dashboard-grid';
+import {
+  WIDGETS,
+  defaultLayout,
+  gridShape,
+  layoutFor,
+  type GridItem,
+  type WidgetId,
+} from '../../../lib/dashboard-grid';
 import type { HiddenReason } from '../../../lib/widget-visibility';
 
 // The widgets themselves are not under test here.
@@ -13,6 +20,11 @@ const { LayoutEditor } = await import('../LayoutEditor');
 
 const shape = gridShape(1280, 800);
 const layout = layoutFor(defaultLayout, shape);
+
+/** How a screen reader is told where a widget is: 1-based column and row, then its size. */
+const where = (label: string, p: { x: number; y: number; w: number; h: number }, dx = 0, dy = 0) =>
+  `${label}: column ${p.x + dx + 1}, row ${p.y + dy + 1}, ${p.w} by ${p.h}`;
+const quotePlace = WIDGETS.quote.big;
 
 function setup({
   hidden = new Map(),
@@ -51,19 +63,19 @@ describe('LayoutEditor', () => {
   it('moves a widget with the arrow keys, says where it went, and saves after a pause', () => {
     const { onSave } = setup();
     fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowRight' });
-    expect(screen.getByRole('status').textContent).toBe('Quote: column 10, row 16, 16 by 3');
+    expect(screen.getByRole('status').textContent).toBe(where('Quote', quotePlace, 1));
     expect(onSave).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0]).toContainEqual({ i: 'quote', x: 9, y: 15, w: 16, h: 3 });
+    expect(onSave.mock.calls[0][0]).toContainEqual({ i: 'quote', ...quotePlace, x: quotePlace.x + 1 });
   });
 
   it('refuses a move onto two widgets and says so', () => {
     setup();
-    // The weather widget's right edge meets the links widget's left edge after 1 step.
+    // Weather grows a cell a press; the links widget's left edge is reached after the free cells, and one more press is refused.
     const weather = screen.getByLabelText(/^Weather:/);
-    fireEvent.keyDown(weather, { key: 'ArrowRight', shiftKey: true });
-    fireEvent.keyDown(weather, { key: 'ArrowRight', shiftKey: true });
+    const free = WIDGETS.links.big.x - (WIDGETS.weather.big.x + WIDGETS.weather.big.w);
+    for (let n = 0; n <= free; n++) fireEvent.keyDown(weather, { key: 'ArrowRight', shiftKey: true });
     expect(screen.getByRole('status').textContent).toBe('Weather cannot go further');
   });
 
@@ -71,7 +83,9 @@ describe('LayoutEditor', () => {
     const { onSave, onDone } = setup();
     fireEvent.keyDown(screen.getByLabelText(/^Quote:/), { key: 'ArrowRight' });
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(screen.getByLabelText(/^Quote:/).getAttribute('aria-label')).toMatch(/column 9, row 16/);
+    expect(screen.getByLabelText(/^Quote:/).getAttribute('aria-label')).toContain(
+      `column ${quotePlace.x + 1}, row ${quotePlace.y + 1}`,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDone).toHaveBeenCalled();
@@ -85,7 +99,7 @@ describe('LayoutEditor', () => {
     act(() => vi.advanceTimersByTime(0));
     const tile = screen.getByLabelText(/^Tasks:/);
     expect(document.activeElement).toBe(tile);
-    expect(screen.getByRole('status').textContent).toMatch(/^Tasks: column 25, row 4, 8 by 7\. Added$/);
+    expect(screen.getByRole('status').textContent).toBe(`${where('Tasks', WIDGETS.todo.big)}. Added`);
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'todo' }));
 
@@ -108,14 +122,14 @@ describe('LayoutEditor', () => {
 
   it('lists hidden widgets with their reason, and puts one back where it was', () => {
     const show = vi.fn(() => true);
-    const remembered = vi.fn(() => ({ i: 'quote' as const, x: 8, y: 15, w: 16, h: 3 }));
+    const remembered = vi.fn(() => ({ i: 'quote' as const, ...quotePlace }));
     setup({ hidden: new Map([['quote', 'off']]), show, remembered });
     expect(screen.queryByLabelText(/^Quote:/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add a widget' }));
     const item = screen.getByRole('button', { name: /^Quote\s*Turned off$/ });
     fireEvent.click(item);
     expect(show).toHaveBeenCalledWith('quote', 'off');
-    expect(screen.getByLabelText(/^Quote: column 9, row 16, 16 by 3/)).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp(`^${where('Quote', quotePlace)}`))).toBeTruthy();
   });
 
   it('leaves edit mode when a hidden widget needs setting up first', () => {
@@ -143,7 +157,7 @@ describe('LayoutEditor', () => {
     const quote = () => screen.getByLabelText(/^Quote:/);
     fireEvent.keyDown(quote(), { key: 'ArrowRight' });
     fireEvent.keyDown(quote(), { key: 'c' });
-    expect(screen.getByRole('status').textContent).toBe('Quote: column 9, row 16, 16 by 3. Centred');
+    expect(screen.getByRole('status').textContent).toBe(`${where('Quote', quotePlace)}. Centred`);
     expect(quote().dataset.align).toBe('center');
 
     // Weather would have to push the quick links aside.
