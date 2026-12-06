@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useDashboardLayout } from '../../hooks/useDashboardLayout';
-import { WIDGETS, alignFor } from '../../lib/dashboard-grid';
+import { GRID_GAP, WIDGETS, alignFor } from '../../lib/dashboard-grid';
 import { tileProps } from '../../lib/grid-engine/tile';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
@@ -42,7 +42,9 @@ export function DashboardGrid() {
       id="main-content"
       className="dashboard-grid"
       tabIndex={-1}
-      style={{ '--grid-cols': shape.cols, '--grid-rows': shape.rows } as React.CSSProperties}
+      style={
+        { '--grid-cols': shape.cols, '--grid-rows': shape.rows, '--grid-gap': `${GRID_GAP}px` } as React.CSSProperties
+      }
     >
       <h1 className="sr-only">WindoM new tab</h1>
       {layout.map((item) => (

@@ -4,6 +4,7 @@
  * below; the user's own are stored in settings `templates.saved`.
  */
 import type { Settings } from '../types/settings';
+import { LAYOUT_VERSION, migrateLayout, scaleItems } from './grid-engine/migrate';
 import {
   BIG_COLS,
   STORED_ROWS,
@@ -35,7 +36,8 @@ export interface SettingsTemplate {
  */
 export const MAX_SAVED_TEMPLATES = 8;
 
-export const TEMPLATES: SettingsTemplate[] = [
+/** Written in the coarse grid's cells (32 x 18), which reads better; expanded below. */
+const COARSE_TEMPLATES: SettingsTemplate[] = [
   {
     id: 'minimal',
     name: 'Minimal',
@@ -141,6 +143,8 @@ export const TEMPLATES: SettingsTemplate[] = [
   },
 ];
 
+export const TEMPLATES: SettingsTemplate[] = COARSE_TEMPLATES.map((t) => ({ ...t, layout: scaleItems(t.layout) }));
+
 /** The settings patch that applies a template, built-in or saved. */
 export function applyTemplate(
   template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned'>,
@@ -152,6 +156,7 @@ export function applyTemplate(
     ...patch,
     layout: {
       ...current,
+      v: LAYOUT_VERSION,
       items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
       pinned,
       // Narrow windows take the defaults, arranged afresh.
@@ -167,7 +172,8 @@ export function captureTemplate(settings: Settings, name: string, id: string): S
   return {
     id,
     name: name.trim().slice(0, 40),
-    items: sanitizeLayout(settings.layout.items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
+    v: LAYOUT_VERSION,
+    items: sanitizeLayout(migrateLayout(settings.layout).items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
     pinned: [...(settings.layout.pinned ?? [])],
     settings: {
       clock: { style, weight, size, showDate, color },

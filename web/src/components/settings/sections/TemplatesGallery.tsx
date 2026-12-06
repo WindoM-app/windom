@@ -8,6 +8,7 @@ import {
   type GridItem,
   type WidgetId,
 } from '../../../lib/dashboard-grid';
+import { migrateTemplate } from '../../../lib/grid-engine/migrate';
 import {
   MAX_SAVED_TEMPLATES,
   TEMPLATES,
@@ -21,7 +22,11 @@ import {
 function LayoutPreview({ layout, shown }: { layout: GridItem[]; shown: Set<WidgetId> }) {
   const items = sanitizeLayout(layout, BIG_COLS, STORED_ROWS, false, [...shown]).filter((g) => shown.has(g.i));
   return (
-    <div className="template-preview" aria-hidden="true">
+    <div
+      className="template-preview"
+      aria-hidden="true"
+      style={{ '--preview-cols': BIG_COLS, '--preview-rows': STORED_ROWS } as React.CSSProperties}
+    >
       {items.map((g) => (
         <span
           key={g.i}
@@ -131,7 +136,7 @@ export function TemplatesGallery() {
       </p>
       {saved.length > 0 && (
         <div className="templates-grid">
-          {saved.map((t) => (
+          {saved.map(migrateTemplate).map((t) => (
             <TemplateCard
               key={t.id}
               name={t.name}

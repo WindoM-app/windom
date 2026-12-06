@@ -9,9 +9,9 @@
   inset: 0;
   z-index: var(--z-chrome);
   display: grid;
-  grid-template-columns: repeat(var(--grid-cols, 32), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--grid-rows, 18), minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(var(--grid-cols, 64), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 36), minmax(0, 1fr));
+  gap: var(--grid-gap, 4px);
   padding: 16px;
   pointer-events: none;
 }
