@@ -399,6 +399,7 @@ describe('resizeWidget', () => {
       y: 0,
       w: minW,
       h: minH,
+      a: 'start', // a resize keeps what the user chose besides the size
     });
     expect(resizeWidget(layout, 'clock', { w: fine(10), h: fine(10) }, fine(20), fine(10))?.[0]).toMatchObject({
       w: fine(10),

@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Palette } from 'lucide-react';
 import { WIDGETS, alignFor, type Align, type GridItem } from '../../lib/dashboard-grid';
 import { canRemove } from '../../lib/widget-visibility';
 
@@ -11,15 +11,17 @@ const ALIGN_CONTROLS: { a: Align; label: string; Icon: typeof AlignLeft }[] = [
 interface Props {
   item: GridItem;
   onAlign: (a: Align) => void;
+  /** Open the appearance editor from this button. */
+  onAppearance: (anchor: HTMLElement) => void;
   onRemove: () => void;
 }
 
 /**
- * A tile's pointer controls in edit mode: the label, content alignment and
- * remove. Out of the tab order - the tile itself takes the keys (C centres,
- * Delete removes) - and excluded from dragging by their class names.
+ * A tile's pointer controls in edit mode: the label, content alignment, appearance
+ * and remove. Out of the tab order - the tile itself takes the keys (C centres,
+ * A opens appearance, Delete removes) - and excluded from dragging by their class names.
  */
-export function TileControls({ item, onAlign, onRemove }: Props) {
+export function TileControls({ item, onAlign, onAppearance, onRemove }: Props) {
   const { label } = WIDGETS[item.i];
   return (
     <>
@@ -41,6 +43,17 @@ export function TileControls({ item, onAlign, onRemove }: Props) {
           </button>
         ))}
       </span>
+      <button
+        type="button"
+        className="grid-edit-appearance"
+        tabIndex={-1}
+        aria-label={`${label} appearance`}
+        aria-haspopup="dialog"
+        title="Appearance (A)"
+        onClick={(e) => onAppearance(e.currentTarget)}
+      >
+        <Palette size={12} aria-hidden="true" />
+      </button>
       {canRemove(item.i) && (
         <button
           type="button"
