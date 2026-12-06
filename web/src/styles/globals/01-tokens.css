@@ -56,6 +56,9 @@
   /* Progress bars, scrollbar thumbs, favicons - things only a few pixels tall,
      where --r-inner would round them away entirely. */
   --r-xs: 3px;
+  /* Layout editor chrome (#659): two radii only. A container holds controls; a control sits in one. */
+  --edit-r-container: var(--r-card);
+  --edit-r-control: var(--r-control);
   --r-art: 4px; /* Spotify cover art (their design rules) */
 
   /* ── Spacing ────────────────────────────────────────────────────────────

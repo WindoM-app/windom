@@ -33,6 +33,13 @@
   /* The safe area (#654): how far content keeps from the tile's edge and round corner. The engine
      (grid-engine/safe.ts) says it in cells as --safe-c; here it is one cell times that. */
   --safe: calc(var(--u) * var(--safe-c, 0.4));
+  /* Per side (safe.ts safeInsets): along the width and down the height, each capped by its own length. */
+  --safe-x: calc(var(--u) * var(--safe-cx, var(--safe-c, 0.4)));
+  --safe-y: calc(var(--u) * var(--safe-cy, var(--safe-c, 0.4)));
+  /* The radius of anything inside the tile (#659): the tile's corner less the safe inset, so a control
+     is concentric with the corner it sits in, never below --r-xs. Invalid (so each element keeps its own
+     radius through var(--inner-r, own)) when the tile has no --ap-rr. */
+  --inner-r: max(var(--r-xs), calc(var(--tile-r) - var(--safe)));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -91,20 +98,34 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 }
 .grid-edit-tile {
   position: absolute;
-  border: 1px dashed rgba(255, 255, 255, 0.45);
-  border-radius: var(--r-inner);
-  background: rgba(255, 255, 255, 0.06);
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
+/* The dashed frame, the selection ring and the focus ring are drawn on .grid-edit-frame, a child of
+   the tile, so they follow the tile's own corner (--tile-r resolves against the tile's box, which a
+   border-radius on the tile itself could not) with the ring offset outside it (#659). */
+.grid-edit-frame {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  border-radius: var(--tile-r, var(--r-inner));
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
 .grid-edit-tile:focus-visible {
+  outline: none;
+}
+.grid-edit-tile:focus-visible > .grid-edit-frame {
   outline: var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 .grid-edit-tile.react-draggable-dragging {
   cursor: grabbing;
   z-index: var(--z-raised);
+}
+.grid-edit-tile.react-draggable-dragging > .grid-edit-frame {
   background: rgba(255, 255, 255, 0.12);
 }
 .grid-edit-content {
@@ -116,7 +137,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   left: 6px;
   z-index: var(--z-raised);
   padding: 2px 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
   font-size: var(--text-sm);
   pointer-events: none;
@@ -192,7 +213,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   gap: var(--space-2);
   max-width: calc(100vw - 32px);
   padding: 6px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-container);
 }
 .grid-edit-help {
   position: relative;
@@ -202,7 +223,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   list-style: none;
   cursor: pointer;
   opacity: 0.8;
@@ -226,7 +247,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   width: min(340px, calc(100vw - 32px));
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-card);
+  border-radius: var(--edit-r-container);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
@@ -236,7 +257,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   white-space: nowrap;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   font: inherit;
@@ -263,7 +284,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   background: rgba(255, 255, 255, 0.22);
 }
 /* Selection (#648): an outline on every selected tile, a badge for a locked or grouped one. */
-.grid-edit-tile[data-selected='true'] {
+.grid-edit-tile[data-selected='true'] > .grid-edit-frame {
   border-style: solid;
   border-color: rgba(255, 255, 255, 0.95);
   outline: 2px solid rgba(120, 180, 255, 0.9);
@@ -283,7 +304,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   display: flex;
   gap: 4px;
   padding: 3px 6px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
@@ -305,7 +326,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   max-height: min(70vh, 520px);
   overflow-y: auto;
   padding: 6px;
-  border-radius: var(--r-card);
+  border-radius: var(--edit-r-container);
 }
 .grid-edit-tray ul {
   margin: 0;
@@ -327,7 +348,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   gap: var(--space-3);
   padding: 8px 10px;
   border: 0;
-  border-radius: var(--r-inner);
+  border-radius: var(--edit-r-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -356,14 +377,14 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   display: flex;
   gap: 1px;
   padding: 2px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
 }
 .grid-edit-align {
   align-items: center;
   gap: 4px;
   padding: 3px 4px;
-  border-radius: var(--r-inner);
+  border-radius: var(--edit-r-control);
 }
 .position-picker {
   display: grid;
@@ -401,7 +422,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-edit-direction {
   width: 22px;
   height: 20px;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   opacity: 0.65;
 }
 .grid-edit-direction:hover {
@@ -423,7 +444,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
   color: inherit;
   cursor: pointer;
@@ -450,7 +471,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.55);
   color: inherit;
   font-size: 16px;
@@ -649,10 +670,38 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
    widgets' own paddings; the pane keeps the full tile, its content keeps to --safe. */
 .grid-tile :is(.grid-card-scroll, .np-card, .grid-search, .center-content-inner, .focus-container, .quote-container) {
   box-sizing: border-box;
-  padding: var(--safe);
+  padding: var(--safe-y) var(--safe-x);
 }
 .grid-tile :is(.center-content-inner, .focus-container, .quote-container) {
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
+}
+
+/* Inside a tile (#659): controls, boxes and chips are concentric with the tile's corner (--inner-r,
+   defined on .grid-tile) instead of a fixed 3-12px that looks square in a round tile and a pill in
+   a square one. Each keeps its own radius while the tile has none. Last, so it wins its files' ties. */
+.grid-tile :is(.todo-input, .todo-add-btn, .calendar-date, .event-item) {
+  border-radius: var(--inner-r, var(--r-control));
+}
+.grid-tile :is(.focus-preset-btn, .grid-search-input, .np-ctrl) {
+  border-radius: var(--inner-r, var(--r-pill));
+}
+.grid-tile .np-art {
+  border-radius: var(--inner-r, var(--r-art));
+}
+.grid-tile .np-bar {
+  border-radius: var(--inner-r, var(--r-xs));
+}
+/* The add button is a square to the control height, never a sliver, whatever the radius. */
+.grid-tile .todo-add-btn {
+  min-width: max(28px, calc(var(--u) * 1.6));
+  min-height: max(28px, calc(var(--u) * 1.6));
+}
+.grid-tile .todo-input-row {
+  align-items: center;
+}
+.grid-tile :is(.todo-input, .grid-search-input):focus-visible,
+.grid-tile :is(.todo-add-btn, .focus-preset-btn, .np-ctrl):focus-visible {
+  outline-offset: 2px;
 }

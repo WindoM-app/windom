@@ -4,7 +4,7 @@ import { aspectOf, sizeClass } from './size';
 import { apProps } from './appearance';
 import { isLayered, liftOf, stackIndex } from './layers';
 import { modeProps } from './modes';
-import { safeInset } from './safe';
+import { safeInset, safeInsets } from './safe';
 
 /**
  * Everything a tile says about itself, as props for its element. The one place
@@ -25,6 +25,8 @@ export function tileProps(
   const lift = liftOf(item, items);
   // A tile that floats over another casts its shadow: the user's, or a medium one.
   const { style: apStyle, ...apAttrs } = apProps(lift ? { ...item.ap, sh: lift } : item.ap, item.i);
+  const rr = Number((apStyle as Record<string, string | undefined>)['--ap-rr'] ?? 0);
+  const side = safeInsets(item.w, item.h, rr);
   const layer: Record<string, number> = isLayered(item) ? { '--z': stackIndex(item, items) } : {};
   return {
     ...apAttrs,
@@ -39,7 +41,9 @@ export function tileProps(
     style: {
       '--span-w': item.w,
       '--span-h': item.h,
-      '--safe-c': safeInset(item.w, item.h, Number((apStyle as Record<string, string | undefined>)['--ap-rr'] ?? 0)),
+      '--safe-c': safeInset(item.w, item.h, rr),
+      '--safe-cx': side.x,
+      '--safe-cy': side.y,
       ...layer,
       ...apStyle,
       ...modeStyle,

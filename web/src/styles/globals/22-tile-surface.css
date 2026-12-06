@@ -190,7 +190,7 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-radius: var(--r-card);
+  border-radius: var(--edit-r-container);
   font-size: var(--text-sm);
   /* Editor chrome, not a widget: a ground that keeps its controls legible over any photo. */
   background-color: rgba(28, 28, 32, 0.9);
@@ -245,7 +245,7 @@
   min-height: 44px;
   padding: 0 var(--space-2);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--r-control);
+  border-radius: var(--edit-r-control);
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   font: inherit;
@@ -282,7 +282,7 @@
   width: 44px;
   height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--r-control);
+  border-radius: var(--edit-r-control);
   background: rgba(255, 255, 255, 0.08);
   color: inherit;
   cursor: pointer;
@@ -306,7 +306,7 @@
   height: 44px;
   padding: 2px;
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--r-control);
+  border-radius: var(--edit-r-control);
   background: none;
   cursor: pointer;
 }
@@ -315,7 +315,7 @@
   min-width: 0;
   padding: 0 var(--space-3);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--r-control);
+  border-radius: var(--edit-r-control);
   background: rgba(0, 0, 0, 0.25);
   color: inherit;
   font: inherit;

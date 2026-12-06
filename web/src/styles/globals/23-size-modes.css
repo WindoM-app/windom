@@ -100,10 +100,19 @@
   position: absolute;
   z-index: 40;
   box-sizing: border-box;
-  border: 2px dashed rgba(255, 255, 255, 0.85);
-  border-radius: var(--r-card);
-  background: rgba(255, 255, 255, 0.06);
+  /* A container of its own, so its frame can read the tile's radius (--ap-rr, set by the editor). */
+  container-type: size;
+  --tile-r: calc(min(100cqi, 100cqb) * var(--ap-rr) / 200);
   pointer-events: none;
+}
+.grid-edit-mode-outline::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px dashed rgba(255, 255, 255, 0.85);
+  border-radius: var(--tile-r, var(--r-card));
+  background: rgba(255, 255, 255, 0.06);
 }
 .size-modes-editor {
   display: flex;
@@ -133,7 +142,7 @@
   height: 20px;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: var(--r-xs);
+  border-radius: var(--edit-r-control);
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
 }
@@ -179,6 +188,18 @@
   width: 32px;
   height: 32px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Radii of the player across its modes (#659) ── */
+/* At rest the cover fills the card with a small padding, so its corner is the card's less that padding. */
+.grid-tile[data-modes] > .size-box[data-mode='rest'] .np-card {
+  --inner-r: max(var(--r-xs), calc(var(--tile-r) - var(--space-1)));
+}
+/* The card and its cover change radius with the box instead of snapping when the mode changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .grid-tile[data-modes] :is(.np-card, .np-art) {
+    transition: border-radius 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 
 /* ── A styled tile with size modes paints its surface on the box, so it grows with it ── */

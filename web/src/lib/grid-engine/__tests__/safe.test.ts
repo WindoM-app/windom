@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeInset, SAFE_FLOOR } from '../safe';
+import { safeInset, safeInsets, SAFE_FLOOR } from '../safe';
 
 const SIZES: [number, number][] = [
   [1, 1],
@@ -50,5 +50,39 @@ describe('safeInset', () => {
     expect(safeInset(0, 4, 0)).toBe(0);
     expect(safeInset(8, 4, 500)).toBe(safeInset(8, 4, 100));
     expect(safeInset(8, 4, -5)).toBe(safeInset(8, 4, 0));
+  });
+});
+
+describe('safeInsets', () => {
+  it('matches safeInset on a square tile', () => {
+    for (const rr of [0, 50, 100]) {
+      const { x, y } = safeInsets(8, 8, rr);
+      expect(x).toBeCloseTo(safeInset(8, 8, rr));
+      expect(y).toBeCloseTo(safeInset(8, 8, rr));
+    }
+  });
+
+  it('keeps the full corner clearance on the long side of a pill', () => {
+    // 16 x 2 at rr 100: radius 1 cell, floor 0.24 plus clearance 1 * (1 - 1/sqrt 2).
+    const { x, y } = safeInsets(16, 2, 100);
+    expect(x).toBeCloseTo(0.24 + (1 - Math.SQRT1_2));
+    expect(y).toBeCloseTo(0.5); // held to a quarter of the 2-cell height
+    expect(x).toBeGreaterThan(y);
+  });
+
+  it('never passes a quarter of the side it is for, and never drops below safeInset', () => {
+    for (const [w, h] of SIZES) {
+      for (const rr of [0, 25, 50, 100]) {
+        const { x, y } = safeInsets(w, h, rr);
+        expect(x).toBeLessThanOrEqual(w * 0.25 + 1e-9);
+        expect(y).toBeLessThanOrEqual(h * 0.25 + 1e-9);
+        expect(x).toBeGreaterThanOrEqual(safeInset(w, h, rr) - 1e-9);
+        expect(y).toBeGreaterThanOrEqual(safeInset(w, h, rr) - 1e-9);
+      }
+    }
+  });
+
+  it('is zero for an empty span', () => {
+    expect(safeInsets(0, 4, 50)).toEqual({ x: 0, y: 0 });
   });
 });
