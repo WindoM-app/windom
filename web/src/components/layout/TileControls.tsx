@@ -1,47 +1,47 @@
-import { AlignCenter, AlignLeft, AlignRight, Palette } from 'lucide-react';
-import { WIDGETS, alignFor, type Align, type GridItem } from '../../lib/dashboard-grid';
+import { Columns2, Palette, Rows2 } from 'lucide-react';
+import { WIDGETS, directionFor, type GridItem } from '../../lib/dashboard-grid';
+import { positionOf, type Position } from '../../lib/grid-engine/align';
 import { canRemove } from '../../lib/widget-visibility';
-
-const ALIGN_CONTROLS: { a: Align; label: string; Icon: typeof AlignLeft }[] = [
-  { a: 'start', label: 'Content to the start', Icon: AlignLeft },
-  { a: 'center', label: 'Content centred', Icon: AlignCenter },
-  { a: 'end', label: 'Content to the end', Icon: AlignRight },
-];
+import { PositionPicker } from '../ui/PositionPicker';
 
 interface Props {
   item: GridItem;
-  onAlign: (a: Align) => void;
+  onPosition: (p: Position) => void;
+  onDirection: (d: 'row' | 'col') => void;
   /** Open the appearance editor from this button. */
   onAppearance: (anchor: HTMLElement) => void;
   onRemove: () => void;
 }
 
 /**
- * A tile's pointer controls in edit mode: the label, content alignment, appearance
+ * A tile's pointer controls in edit mode: the label, content position and direction, appearance
  * and remove. Out of the tab order - the tile itself takes the keys (C centres,
  * A opens appearance, Delete removes) - and excluded from dragging by their class names.
  */
-export function TileControls({ item, onAlign, onAppearance, onRemove }: Props) {
+export function TileControls({ item, onPosition, onDirection, onAppearance, onRemove }: Props) {
   const { label } = WIDGETS[item.i];
   return (
     <>
       <span className="grid-edit-label" aria-hidden="true">
         {label}
       </span>
-      <span className="grid-edit-align" role="group" aria-label={`${label} content`}>
-        {ALIGN_CONTROLS.map(({ a, label: name, Icon }) => (
-          <button
-            key={a}
-            type="button"
-            tabIndex={-1}
-            aria-label={name}
-            title={name}
-            aria-pressed={alignFor(item) === a}
-            onClick={() => onAlign(a)}
-          >
-            <Icon size={12} aria-hidden="true" />
-          </button>
-        ))}
+      <span className="grid-edit-align">
+        <PositionPicker label={`${label} content position`} value={positionOf(item)} onChange={onPosition} />
+        <button
+          type="button"
+          className="grid-edit-direction"
+          tabIndex={-1}
+          aria-label={`${label} content in a row`}
+          title="Lay content out in a row"
+          aria-pressed={directionFor(item) === 'row'}
+          onClick={() => onDirection(directionFor(item) === 'row' ? 'col' : 'row')}
+        >
+          {directionFor(item) === 'row' ? (
+            <Columns2 size={12} aria-hidden="true" />
+          ) : (
+            <Rows2 size={12} aria-hidden="true" />
+          )}
+        </button>
       </span>
       <button
         type="button"

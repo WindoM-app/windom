@@ -42,15 +42,34 @@
 body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting-overlay) .grid-tile > * {
   pointer-events: auto;
 }
+/* Content position (#646): --ax runs along the start-to-end axis, --ay down the tile. A column
+   (the default) puts --ax on the cross axis; a row swaps them. Logical start/end, so RTL is free. */
+.grid-tile {
+  --ax: center;
+  --ay: center;
+  align-items: var(--ax);
+  justify-content: var(--ay);
+}
 .grid-tile[data-align='start'] {
-  align-items: flex-start;
+  --ax: flex-start;
 }
 .grid-tile[data-align='center'] {
-  align-items: center;
+  --ax: center;
   text-align: center;
 }
 .grid-tile[data-align='end'] {
-  align-items: flex-end;
+  --ax: flex-end;
+}
+.grid-tile[data-valign='start'] {
+  --ay: flex-start;
+}
+.grid-tile[data-valign='end'] {
+  --ay: flex-end;
+}
+.grid-tile[data-dir='row'] {
+  flex-direction: row;
+  align-items: var(--ay);
+  justify-content: var(--ax);
 }
 .grid-tile-focus > * {
   max-width: 100%;
@@ -304,26 +323,57 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   border-radius: var(--r-pill);
   background: rgba(0, 0, 0, 0.55);
 }
-.grid-edit-align button {
+.grid-edit-align {
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: var(--r-inner);
+}
+.position-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 12px);
+  grid-auto-rows: 9px;
+  gap: 1px;
+}
+.position-picker button,
+.grid-edit-direction {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 20px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--r-pill);
+  border: 0;
   background: none;
   color: inherit;
-  opacity: 0.65;
   cursor: pointer;
 }
-.grid-edit-align button:hover {
+.position-picker button::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.position-picker button:hover::after {
   opacity: 1;
 }
-.grid-edit-align button[aria-pressed='true'] {
-  border-color: rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.18);
+.position-picker button[aria-checked='true']::after {
+  width: 7px;
+  height: 7px;
   opacity: 1;
+}
+.grid-edit-direction {
+  width: 22px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  opacity: 0.65;
+}
+.grid-edit-direction:hover {
+  opacity: 1;
+}
+.grid-edit-direction[aria-pressed='true'] {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
 }
 /* Appearance: its own button, left of the alignment control. */
 .grid-edit-appearance {
@@ -380,6 +430,11 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-tile:has(.grid-search) {
   align-items: stretch;
   text-align: start;
+}
+/* A tile laid out in a row has no cross-axis stretch to fill its width: ask for it. */
+.grid-tile[data-dir='row'] > :is(.grid-card, .grid-search) {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .grid-card {
   position: relative;

@@ -18,7 +18,6 @@ import {
   placeWidget,
   snapToCentre,
   OPTIONAL_WIDGET_IDS,
-  type Align,
   type GridItem,
   type GridShape,
   type WidgetId,
@@ -28,11 +27,15 @@ import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
+import { withDirection, withPosition, type Position } from '../../lib/grid-engine/align';
+import { positionName } from '../ui/PositionPicker';
 import { withLayer } from '../../lib/grid-engine/layers';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
+
+const CENTRE: Position = { h: 'center', v: 'center' };
 
 // Widgets may pass over each other while dragged; on drop moveWidget lets a
 // floating (ov) tile stay over others and otherwise either swaps with the one
@@ -107,7 +110,9 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
     for (const option of snapToCentre(id, to, cols, rows)) {
       const snapped = moveWidget(draft, id, option.place, cols, rows);
       if (!snapped) continue;
-      const next = option.centred ? withAlign(snapped, id, 'center') : snapped;
+      const next = option.centred
+        ? withPosition(snapped, id, { h: 'center', ...(option.middle ? { v: 'center' as const } : {}) })
+        : snapped;
       return commit(next, `${describePlace(next.find((g) => g.i === id)!)}. Centred`);
     }
     const next = moveWidget(draft, id, to, cols, rows);
@@ -183,8 +188,10 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
   const closeStyling = useCallback(() => setStyling(null), []);
   const styled = styling && draft.find((g) => g.i === styling.id);
 
-  const setAlign = (id: WidgetId, a: Align) =>
-    commit(withAlign(draft, id, a), `${WIDGETS[id].label}: content ${a === 'center' ? 'centred' : 'to the ' + a}`);
+  const setPosition = (id: WidgetId, p: Position) =>
+    commit(withPosition(draft, id, p), `${WIDGETS[id].label}: ${positionName(p).toLowerCase()}`);
+  const setDirection = (id: WidgetId, d: 'row' | 'col') =>
+    commit(withDirection(draft, id, d), `${WIDGETS[id].label}: content in a ${d === 'row' ? 'row' : 'column'}`);
 
   /** The keyboard's way to the middle: C centres a widget across the page. */
   const centre = (id: WidgetId) => {
@@ -195,7 +202,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
       // Into free cells only: a key press should not push a neighbour away.
       const others = (l: GridItem[]) => JSON.stringify(l.filter((d) => d.i !== id));
       if (next && others(next) === others(draft))
-        return commit(withAlign(next, id, 'center'), `${describePlace(next.find((d) => d.i === id)!)}. Centred`);
+        return commit(withPosition(next, id, CENTRE), `${describePlace(next.find((d) => d.i === id)!)}. Centred`);
     }
     commit(null, `${WIDGETS[id].label} cannot be centred there`);
   };
@@ -283,7 +290,7 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
         dragConfig={{
           enabled: true,
           bounded: true,
-          cancel: '.grid-edit-remove, .grid-edit-align, .grid-edit-appearance',
+          cancel: '.grid-edit-remove, .grid-edit-align, .grid-edit-appearance, .position-picker, .grid-edit-direction',
         }}
         resizeConfig={{ enabled: true, handles: ['se'] }}
         compactor={overlapWhileDragging}
@@ -304,7 +311,8 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
           >
             <TileControls
               item={g}
-              onAlign={(a) => setAlign(g.i, a)}
+              onPosition={(p) => setPosition(g.i, p)}
+              onDirection={(d) => setDirection(g.i, d)}
               onAppearance={(anchor) => setStyling({ id: g.i, anchor })}
               onRemove={() => remove(g.i)}
             />
@@ -334,8 +342,4 @@ export function LayoutEditor({ shape, layout, width, height, onSave, onDone, hid
       )}
     </>
   );
-}
-
-function withAlign(layout: GridItem[], id: WidgetId, a: Align): GridItem[] {
-  return layout.map((g) => (g.i === id ? { ...g, a } : g));
 }
