@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { Align, GridItem } from '../dashboard-grid';
+import { directionFor, valignFor, type Align, type GridItem } from '../dashboard-grid';
 import { aspectOf, sizeClass } from './size';
 import { apProps } from './appearance';
 import { isLayered, liftOf, stackIndex } from './layers';
@@ -28,6 +28,8 @@ export function tileProps(
     ...(lift ? { 'data-lift': lift } : {}),
     className: `grid-tile grid-tile-${item.i}${extra.className ? ` ${extra.className}` : ''}`,
     'data-align': align,
+    'data-valign': valignFor(item),
+    'data-dir': directionFor(item),
     'data-size': sizeClass(item.w, item.h),
     'data-aspect': aspectOf(item.w, item.h),
     style: { '--span-w': item.w, '--span-h': item.h, ...layer, ...apStyle, ...extra.style } as CSSProperties,

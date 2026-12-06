@@ -11,6 +11,15 @@ describe('tileProps', () => {
     expect(p.style).toEqual({ '--span-w': 6, '--span-h': 2 });
   });
 
+  it('says where the content sits down the tile and which way it runs, with the defaults when untouched', () => {
+    const plain = tileProps({ i: 'clock', x: 0, y: 0, w: 2, h: 1 }, [], 'center');
+    expect(plain['data-valign']).toBe('center');
+    expect(plain['data-dir']).toBe('col');
+    const set = tileProps({ i: 'clock', x: 0, y: 0, w: 2, h: 1, va: 'end', d: 'row' }, [], 'start');
+    expect(set['data-valign']).toBe('end');
+    expect(set['data-dir']).toBe('row');
+  });
+
   it("adds the caller's class and style without losing the span", () => {
     const p = tileProps({ i: 'clock', x: 0, y: 0, w: 2, h: 1 }, [], 'center', {
       className: 'grid-edit-tile',

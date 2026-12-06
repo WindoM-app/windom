@@ -149,10 +149,23 @@ describe('LayoutEditor', () => {
     const { onSave } = setup();
     const tile = screen.getByLabelText(/^Weather:/);
     expect(tile.dataset.align).toBe('start');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Content centred' })[0]);
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Content centred' })[0]);
     expect(screen.getByLabelText(/^Weather:/).dataset.align).toBe('center');
     act(() => vi.advanceTimersByTime(1000));
     expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'weather', a: 'center' }));
+  });
+
+  it('sets the vertical spot and the direction, and stores only what differs from the default', () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Content bottom, end' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Weather content in a row' })[0]);
+    const tile = screen.getByLabelText(/^Weather:/);
+    expect(tile.dataset.valign).toBe('end');
+    expect(tile.dataset.dir).toBe('row');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(onSave.mock.lastCall?.[0]).toContainEqual(
+      expect.objectContaining({ i: 'weather', a: 'end', va: 'end', d: 'row' }),
+    );
   });
 
   it('centres a widget with C, into free cells only', () => {

@@ -307,10 +307,15 @@ function isItem(value: unknown): value is GridItem {
 }
 
 /** The item's alignment, if it is one we know; anything else is dropped. */
-const alignOf = (item: GridItem): { a?: Align } => (item.a && ALIGNS.has(item.a) ? { a: item.a } : {});
+const alignOf = (item: GridItem): { a?: Align; va?: Align; d?: 'row' } => ({
+  ...(item.a && ALIGNS.has(item.a) ? { a: item.a } : {}),
+  // The vertical default (centre) and the direction default (column) are what an untouched tile does: store nothing for them.
+  ...(item.va && ALIGNS.has(item.va) && item.va !== 'center' ? { va: item.va } : {}),
+  ...(item.d === 'row' ? { d: 'row' as const } : {}),
+});
 
 /** What an item says about itself besides its place: alignment, appearance and layer, cleaned. Carried through every sanitise and placement. */
-const traitsOf = (item: GridItem): { a?: Align; ap?: ItemAppearance; ov?: true; z?: number } => {
+const traitsOf = (item: GridItem): { a?: Align; va?: Align; d?: 'row'; ap?: ItemAppearance; ov?: true; z?: number } => {
   const ap = normaliseAp(item.ap, item.i);
   return { ...alignOf(item), ...(ap ? { ap } : {}), ...layerOf(item) };
 };
@@ -328,6 +333,12 @@ export function withAppearance(layout: GridItem[], id: WidgetId, ap: ItemAppeara
 
 /** Where a tile's content sits: the user's choice, else the widget's default. */
 export const alignFor = (item: GridItem): Align => alignOf(item).a ?? WIDGETS[item.i].align;
+
+/** Where a tile's content sits down the tile: the user's choice, else the middle (every widget's own look). */
+export const valignFor = (item: GridItem): Align => alignOf(item).va ?? 'center';
+
+/** Which way a tile lays its content out: a column unless the user chose a row. */
+export const directionFor = (item: GridItem): 'row' | 'col' => alignOf(item).d ?? 'col';
 
 /**
  * A usable layout from anything stored: unknown widgets and duplicates dropped,
@@ -420,6 +431,7 @@ function placeTwo(layout: GridItem[], a: WidgetId, aTo: Place, b: WidgetId, bTo:
 /** Left-to-right coordinates shown right-to-left, and back (the same operation). */
 export function mirror(layout: GridItem[], cols: number): GridItem[] {
   const flip: Record<Align, Align> = { start: 'end', center: 'center', end: 'start' };
+  // Only the horizontal axis flips: the vertical one and the direction are the same either way.
   return layout.map((g) => ({ ...g, x: cols - g.x - g.w, ...(g.a ? { a: flip[g.a] } : {}) }));
 }
 
