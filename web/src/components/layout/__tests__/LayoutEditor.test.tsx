@@ -233,4 +233,100 @@ describe('LayoutEditor', () => {
     for (let n = 0; n <= free; n++) fireEvent.keyDown(weather, { key: 'ArrowRight' });
     expect(weather.dataset.lift).toBe('2');
   });
+
+  describe('selection, lock and groups (#648)', () => {
+    const tile = (label: string) => screen.getByLabelText(new RegExp(`^${label}:`));
+
+    it('click selects, Shift-click adds, Escape clears before it leaves', () => {
+      const { onDone } = setup();
+      fireEvent.click(tile('Quote'));
+      expect(tile('Quote').dataset.selected).toBe('true');
+      fireEvent.click(tile('Main focus'), { shiftKey: true });
+      expect(tile('Quote').dataset.selected).toBe('true');
+      expect(tile('Main focus').dataset.selected).toBe('true');
+      fireEvent.click(tile('Weather'));
+      expect(tile('Quote').dataset.selected).toBeUndefined();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(tile('Weather').dataset.selected).toBeUndefined();
+      expect(onDone).not.toHaveBeenCalled();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it('a click on empty ground clears the selection', () => {
+      setup();
+      fireEvent.click(tile('Quote'));
+      fireEvent.click(document.body);
+      expect(tile('Quote').dataset.selected).toBeUndefined();
+    });
+
+    it('groups two selected tiles, selects them together, and moves them with one key press and one undo', () => {
+      const { onSave } = setup();
+      const groupButton = screen.getByRole('button', { name: /^Group/ }) as HTMLButtonElement;
+      expect(groupButton.disabled).toBe(true);
+      fireEvent.click(tile('Quote'));
+      fireEvent.click(tile('Main focus'), { shiftKey: true });
+      fireEvent.click(groupButton);
+      expect(said()).toBe('2 widgets grouped');
+      fireEvent.click(tile('Weather'));
+      fireEvent.click(tile('Quote'));
+      expect(tile('Main focus').dataset.selected).toBe('true');
+
+      fireEvent.keyDown(tile('Quote'), { key: 'ArrowRight' });
+      const quote = layout.find((g) => g.i === 'quote')!;
+      const focus = layout.find((g) => g.i === 'focus')!;
+      expect(tile('Quote').getAttribute('aria-label')).toContain(`column ${quote.x + 2}`);
+      expect(tile('Main focus').getAttribute('aria-label')).toContain(`column ${focus.x + 2}`);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(onSave.mock.lastCall?.[0]).toContainEqual(
+        expect.objectContaining({ i: 'quote', g: 'g1', x: quote.x + 1 }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(tile('Quote').getAttribute('aria-label')).toContain(`column ${quote.x + 1}`);
+      expect(tile('Main focus').getAttribute('aria-label')).toContain(`column ${focus.x + 1}`);
+
+      fireEvent.click(screen.getByRole('button', { name: /^Ungroup/ }));
+      expect(tile('Quote').dataset.group).toBeUndefined();
+    });
+
+    it('a locked tile refuses to move, centre and be removed, shows a badge, and unlocks', () => {
+      const { onSave, hide } = setup();
+      fireEvent.click(tile('Quote'));
+      fireEvent.click(screen.getByRole('button', { name: /^Lock/ }));
+      expect(said()).toBe('Quote locked');
+      expect(tile('Quote').dataset.locked).toBe('true');
+      expect(tile('Quote').querySelector('.grid-edit-lock-badge')).not.toBeNull();
+      const before = tile('Quote').getAttribute('aria-label')!.split('.')[0];
+
+      for (const key of ['ArrowRight', 'c', 'Delete']) {
+        fireEvent.keyDown(tile('Quote'), { key });
+        expect(said()).toBe('Quote is locked: unlock it first');
+      }
+      fireEvent.keyDown(tile('Quote'), { key: 'ArrowRight', shiftKey: true });
+      expect(said()).toBe('Quote is locked: unlock it first');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Quote' }));
+      expect(said()).toBe('Quote is locked: unlock it to remove it');
+      expect(hide).not.toHaveBeenCalled();
+      expect(tile('Quote').getAttribute('aria-label')!.split('.')[0]).toBe(before);
+
+      act(() => vi.advanceTimersByTime(1000));
+      expect(onSave.mock.lastCall?.[0]).toContainEqual(expect.objectContaining({ i: 'quote', lk: true }));
+
+      fireEvent.click(screen.getByRole('button', { name: /^Unlock/ }));
+      expect(tile('Quote').dataset.locked).toBeUndefined();
+      fireEvent.keyDown(tile('Quote'), { key: 'ArrowRight' });
+      expect(said()).not.toMatch(/locked/);
+    });
+
+    it('L locks the focused tile, and a lock on a group locks every member', () => {
+      setup();
+      fireEvent.click(tile('Quote'));
+      fireEvent.click(tile('Main focus'), { shiftKey: true });
+      fireEvent.click(screen.getByRole('button', { name: /^Group/ }));
+      fireEvent.keyDown(tile('Quote'), { key: 'l' });
+      expect(said()).toBe('2 widgets locked');
+      expect(tile('Main focus').dataset.locked).toBe('true');
+    });
+  });
 });
