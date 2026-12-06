@@ -14,13 +14,13 @@ afterEach(cleanup);
 describe('settings form accessibility', () => {
   it('names each segmented control and exposes the chosen option', () => {
     render(<ClockSettings />);
-    expect(screen.getByRole('group', { name: 'Time Format' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Hour format' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '24-hour' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: '12-hour' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('names the date format select by its visible label', () => {
     render(<ClockSettings />);
-    expect(screen.getByRole('button', { name: /^Date Format/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Date format/ })).toBeTruthy();
   });
 });

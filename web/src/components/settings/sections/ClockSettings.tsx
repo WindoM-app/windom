@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { useSettings } from '../../../contexts/SettingsContext';
 import { GlassSelect } from '../../ui/GlassSelect';
+import { ColourField } from '../../ui/ColourField';
+import { SwitchRow } from '../SwitchRow';
 
 const WEIGHT_NAMES = { 100: 'Thin', 200: 'Light', 400: 'Regular', 600: 'Bold' } as const;
 
@@ -16,10 +18,10 @@ export function ClockSettings() {
     <div>
       {/* FORMAT */}
       <div className="settings-group">
-        <span className="settings-section-heading settings-label">Format</span>
+        <span className="settings-section-heading settings-label">Time</span>
 
-        <span className="settings-label">Time Format</span>
-        <div role="group" aria-label="Time Format" className="segmented-control" style={{ marginBottom: 16 }}>
+        <span className="settings-label">Hour format</span>
+        <div role="group" aria-label="Hour format" className="segmented-control" style={{ marginBottom: 16 }}>
           <button
             type="button"
             className={`segmented-btn${settings.clock.timeFormat === '12h' ? ' active' : ''}`}
@@ -39,33 +41,17 @@ export function ClockSettings() {
         </div>
 
         <div className="visibility-table">
-          <label className="visibility-row">
-            <span style={{ flex: 1, fontSize: 14 }}>Show Seconds</span>
-            <span className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={settings.clock.showSeconds ?? false}
-                onChange={(e) => update('clock', { showSeconds: e.target.checked })}
-              />
-              <span className="toggle-track">
-                <span className="toggle-knob" />
-              </span>
-            </span>
-          </label>
+          <SwitchRow
+            label="Show seconds"
+            checked={settings.clock.showSeconds ?? false}
+            onChange={(on) => update('clock', { showSeconds: on })}
+          />
           {settings.clock.timeFormat === '12h' && (
-            <label className="visibility-row">
-              <span style={{ flex: 1, fontSize: 14 }}>Leading Zero (09:05)</span>
-              <span className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.clock.leadingZero ?? false}
-                  onChange={(e) => update('clock', { leadingZero: e.target.checked })}
-                />
-                <span className="toggle-track">
-                  <span className="toggle-knob" />
-                </span>
-              </span>
-            </label>
+            <SwitchRow
+              label="Leading zero (09:05)"
+              checked={settings.clock.leadingZero ?? false}
+              onChange={(on) => update('clock', { leadingZero: on })}
+            />
           )}
         </div>
       </div>
@@ -91,17 +77,15 @@ export function ClockSettings() {
 
         <span className="settings-label">Color</span>
         <div style={{ marginBottom: 16 }}>
-          <input
-            type="color"
-            aria-label="Clock colour"
+          <ColourField
+            label="Clock color"
             value={settings.clock.color ?? '#ffffff'}
-            onChange={(e) => update('clock', { color: e.target.value })}
-            className="clock-color-input"
+            onChange={(hex) => update('clock', { color: hex })}
           />
         </div>
 
         <label htmlFor={sizeId} className="settings-label">
-          Size - {settings.clock.size ?? 120}px
+          Size: {settings.clock.size ?? 120}px
         </label>
         <input
           id={sizeId}
@@ -117,8 +101,8 @@ export function ClockSettings() {
           style={{ marginBottom: 16 }}
         />
 
-        <span className="settings-label">Font Weight</span>
-        <div role="group" aria-label="Font Weight" className="segmented-control">
+        <span className="settings-label">Font weight</span>
+        <div role="group" aria-label="Font weight" className="segmented-control">
           {([100, 200, 400, 600] as const).map((weight) => (
             <button
               type="button"
@@ -138,25 +122,17 @@ export function ClockSettings() {
         <span className="settings-section-heading settings-label">Date</span>
 
         <div className="visibility-table">
-          <label className="visibility-row">
-            <span style={{ flex: 1, fontSize: 14 }}>Show Date</span>
-            <span className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={settings.clock.showDate ?? false}
-                onChange={(e) => update('clock', { showDate: e.target.checked })}
-              />
-              <span className="toggle-track">
-                <span className="toggle-knob" />
-              </span>
-            </span>
-          </label>
+          <SwitchRow
+            label="Show date"
+            checked={settings.clock.showDate ?? false}
+            onChange={(on) => update('clock', { showDate: on })}
+          />
         </div>
 
         {(settings.clock.showDate ?? false) && (
           <div style={{ marginTop: 12 }}>
             <span id={selectLabelId} className="settings-label">
-              Date Format
+              Date format
             </span>
             <GlassSelect
               labelledBy={selectLabelId}

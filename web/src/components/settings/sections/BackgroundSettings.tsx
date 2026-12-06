@@ -14,7 +14,8 @@ export function BackgroundSettings() {
   const keyId = useId();
   const collectionId = useId();
   const { settings, update } = useSettings();
-  const { addLocalPhoto, setFromPhoto, setUploadedBackground, photoHistory, unsplashError } = useBackgroundContext();
+  const { addLocalPhoto, setFromPhoto, setUploadedBackground, photoHistory, unsplashError, currentPhotoId } =
+    useBackgroundContext();
   const { unsplashHistory, localHistory, liked, toggleLike, deleteLocalPhoto } = photoHistory;
   const [uploading, setUploading] = useState(false);
 
@@ -74,7 +75,7 @@ export function BackgroundSettings() {
       {/* Source selector */}
       <div className="settings-group">
         <span id={selectLabelId} className="settings-label">
-          Background Source:
+          Background source
         </span>
         <GlassSelect
           labelledBy={selectLabelId}
@@ -82,7 +83,7 @@ export function BackgroundSettings() {
           onChange={(value) => update('background', { source: value as 'unsplash' | 'local' })}
           options={[
             { value: 'unsplash', label: 'Unsplash' },
-            { value: 'local', label: 'Local Image' },
+            { value: 'local', label: 'Local image' },
           ]}
         />
       </div>
@@ -102,16 +103,16 @@ export function BackgroundSettings() {
           )}
           <div className="settings-group">
             <label htmlFor={keyId} className="settings-label">
-              Unsplash Access Key:
+              Unsplash access key
             </label>
             <input
               id={keyId}
               type="text"
               defaultValue={settings.background.unsplashApiKey}
-              placeholder="Paste your Access Key here"
+              placeholder="Paste your access key here"
               spellCheck={false}
               autoComplete="off"
-              aria-label="Unsplash Access Key"
+              aria-label="Unsplash access key"
               onChange={(e) => update('background', { unsplashApiKey: e.target.value })}
               className="settings-input glass-input"
             />
@@ -120,20 +121,20 @@ export function BackgroundSettings() {
               <a href="https://unsplash.com/developers" target="_blank" rel="noopener noreferrer">
                 unsplash.com/developers
               </a>{' '}
-              → create an app → copy the Access Key.
+              → create an app → copy the access key.
             </small>
             <small className="settings-hint">Stored on this device only; not synced.</small>
           </div>
           <div className="settings-group">
             <label htmlFor={collectionId} className="settings-label">
-              Unsplash Collection ID (optional):
+              Unsplash collection ID (optional)
             </label>
             <input
               id={collectionId}
               type="text"
               defaultValue={settings.background.unsplashCollectionId}
               placeholder="Collection ID"
-              aria-label="Unsplash Collection ID (optional)"
+              aria-label="Unsplash collection ID (optional)"
               onChange={(e) => update('background', { unsplashCollectionId: e.target.value })}
               className="settings-input glass-input"
             />
@@ -141,20 +142,30 @@ export function BackgroundSettings() {
           </div>
 
           <section className="settings-section-mt-lg">
-            <h3 className="settings-section-heading">Unsplash Photos</h3>
+            <h3 className="settings-section-heading">Unsplash photos</h3>
             {unsplashLiked.length > 0 && (
               <div className="settings-group">
-                <span className="settings-label" style={{ fontSize: 13, opacity: 0.7 }}>
+                <span className="settings-label" style={{ fontSize: 13 }}>
                   Liked
                 </span>
-                <PhotoGrid photos={unsplashLiked} onLike={toggleLike} onSelect={setFromPhoto} />
+                <PhotoGrid
+                  activeId={currentPhotoId}
+                  photos={unsplashLiked}
+                  onLike={toggleLike}
+                  onSelect={setFromPhoto}
+                />
               </div>
             )}
             <div className="settings-group">
-              <span className="settings-label" style={{ fontSize: 13, opacity: 0.7 }}>
+              <span className="settings-label" style={{ fontSize: 13 }}>
                 Recent
               </span>
-              <PhotoGrid photos={unsplashHistory} onLike={toggleLike} onSelect={setFromPhoto} />
+              <PhotoGrid
+                activeId={currentPhotoId}
+                photos={unsplashHistory}
+                onLike={toggleLike}
+                onSelect={setFromPhoto}
+              />
             </div>
           </section>
         </>
@@ -188,18 +199,19 @@ export function BackgroundSettings() {
           <section className="settings-section-mt-lg" style={{ marginBottom: 28 }}>
             <h3 className="settings-section-heading">Built-in</h3>
             <div className="settings-group">
-              <PhotoGrid photos={BUNDLED_PHOTOS} onLike={() => {}} onSelect={setFromPhoto} />
+              <PhotoGrid activeId={currentPhotoId} photos={BUNDLED_PHOTOS} onLike={() => {}} onSelect={setFromPhoto} />
             </div>
           </section>
 
           <section>
-            <h3 className="settings-section-heading">Local Photos</h3>
+            <h3 className="settings-section-heading">Local photos</h3>
             {localLiked.length > 0 && (
               <div className="settings-group">
-                <span className="settings-label" style={{ fontSize: 13, opacity: 0.7 }}>
+                <span className="settings-label" style={{ fontSize: 13 }}>
                   Liked
                 </span>
                 <PhotoGrid
+                  activeId={currentPhotoId}
                   photos={localLiked}
                   onLike={toggleLike}
                   onSelect={setFromPhoto}
@@ -208,10 +220,11 @@ export function BackgroundSettings() {
               </div>
             )}
             <div className="settings-group">
-              <span className="settings-label" style={{ fontSize: 13, opacity: 0.7 }}>
+              <span className="settings-label" style={{ fontSize: 13 }}>
                 Recent (up to 5)
               </span>
               <PhotoGrid
+                activeId={currentPhotoId}
                 photos={localHistory}
                 onLike={toggleLike}
                 onSelect={setFromPhoto}
