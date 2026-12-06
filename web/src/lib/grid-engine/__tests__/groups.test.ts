@@ -29,7 +29,7 @@ import {
 
 const COLS = BIG_COLS;
 const ROWS = STORED_ROWS;
-const quote = { i: 'quote' as const, x: 10, y: 20, w: 12, h: 4 };
+const quote = { i: 'quote' as const, x: 10, y: 20, w: 14, h: 4 };
 const focus = { i: 'focus' as const, x: 10, y: 26, w: 20, h: 6 };
 const clock = { i: 'clock' as const, x: 40, y: 4, w: 12, h: 6 };
 const base: GridItem[] = [quote, focus, clock];
@@ -110,7 +110,7 @@ describe('moveGroup', () => {
       const moved = moveGroup(layout, 'focus', delta, COLS, ROWS);
       if (!moved) continue;
       const [a, b] = [moved.find((g) => g.i === 'quote')!, moved.find((g) => g.i === 'focus')!];
-      expect([b.x - a.x, b.y - a.y, a.w, a.h, b.w, b.h]).toEqual([0, 6, 12, 4, 20, 6]);
+      expect([b.x - a.x, b.y - a.y, a.w, a.h, b.w, b.h]).toEqual([0, 6, 14, 4, 20, 6]);
       for (const g of moved) {
         expect(g.x).toBeGreaterThanOrEqual(0);
         expect(g.y).toBeGreaterThanOrEqual(0);
@@ -182,7 +182,7 @@ describe('lock', () => {
 
   it('a locked tile is not moved, resized, removed or centred', () => {
     expect(moveWidget(locked, 'quote', { ...quote, x: 11 }, COLS, ROWS)).toBeNull();
-    expect(resizeWidget(locked, 'quote', { w: 13, h: 4 }, COLS, ROWS)).toBeNull();
+    expect(resizeWidget(locked, 'quote', { w: 15, h: 4 }, COLS, ROWS)).toBeNull();
     expect(removeWidget(locked, 'quote')).toBeNull();
     expect(snapToCentre('quote', { ...quote, x: 26 }, COLS, ROWS, true)).toEqual([]);
     expect(snapToCentre('quote', { ...quote, x: 26 }, COLS, ROWS).length).toBeGreaterThan(0);
@@ -190,10 +190,10 @@ describe('lock', () => {
 
   it('a locked tile is no swap target', () => {
     const two: GridItem[] = [
-      { i: 'quote', x: 0, y: 20, w: 12, h: 4 },
-      { i: 'focus', x: 12, y: 20, w: 12, h: 4, lk: true },
+      { i: 'quote', x: 0, y: 20, w: 14, h: 4 },
+      { i: 'focus', x: 14, y: 20, w: 14, h: 4, lk: true },
     ];
-    const onto = { x: 12, y: 20, w: 12, h: 4 };
+    const onto = { x: 14, y: 20, w: 14, h: 4 };
     expect(moveWidget(two, 'quote', onto, COLS, ROWS)).toBeNull();
     expect(moveWidget(setLock(two, ['focus'], false), 'quote', onto, COLS, ROWS)).not.toBeNull();
   });

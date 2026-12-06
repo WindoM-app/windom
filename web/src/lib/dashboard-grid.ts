@@ -116,6 +116,13 @@ interface WidgetSpec {
  */
 const PLAYER_MODES: SizeModes = { h: [8, 0], o: [12, 4], an: 'sw' };
 
+/**
+ * Minimums (#658) are the smallest tile whose content still fits with the safe inset at a
+ * 1280 px window (one cell about 15 px): below them a widget would clip text or shrink a
+ * target under 24 px. Between a minimum and a roomy tile the content has compact forms
+ * (styles/globals/24-fit.css); a stored tile smaller than its minimum is grown by
+ * `sanitizeLayout`.
+ */
 const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   weather: {
     label: 'Weather',
@@ -127,8 +134,8 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   links: {
     label: 'Quick links',
-    minW: 11,
-    minH: 2,
+    minW: 14,
+    minH: 3,
     align: 'end',
     big: { x: 7, y: 0, w: 11, h: 2 },
     small: { x: 4, y: 0, w: 7, h: 2 },
@@ -143,7 +150,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   clock: {
     label: 'Clock and greeting',
-    minW: 6,
+    minW: 10,
     minH: 3,
     align: 'center',
     big: { x: 8, y: 4, w: 16, h: 6 },
@@ -159,7 +166,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   focus: {
     label: 'Main focus',
-    minW: 10,
+    minW: 14,
     minH: 3,
     align: 'center',
     big: { x: 8, y: 10, w: 16, h: 4 },
@@ -167,8 +174,8 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   quote: {
     label: 'Quote',
-    minW: 6,
-    minH: 2,
+    minW: 14,
+    minH: 4,
     align: 'center',
     big: { x: 8, y: 15, w: 16, h: 3 },
     small: { x: 0, y: 10, w: 11, h: 3 },
@@ -185,7 +192,7 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   search: {
     label: 'Search',
-    minW: 6,
+    minW: 14,
     minH: 2,
     align: 'center',
     big: { x: 8, y: 2, w: 16, h: 2 },
@@ -193,48 +200,48 @@ const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
   todo: {
     label: 'Tasks',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   calendar: {
     label: 'Calendar',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
   },
   history: {
     label: 'Recently visited',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   toptracks: {
     label: 'Spotify top tracks',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
   },
   gmail: {
     label: 'Gmail',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 3, w: 8, h: 7 },
     small: { x: 10, y: 8, w: 6, h: 6 },
   },
   github: {
     label: 'GitHub',
-    minW: 8,
-    minH: 5,
+    minW: 12,
+    minH: 6,
     align: 'center',
     big: { x: 24, y: 10, w: 8, h: 6 },
     small: { x: 0, y: 8, w: 6, h: 6 },
@@ -401,12 +408,28 @@ export function sanitizeLayout(
     const spec = WIDGETS[item.i];
     const w = Math.min(cols, Math.max(spec.minW, item.w));
     const h = Math.min(rows, Math.max(spec.minH, item.h));
-    const clamped = { x: Math.min(Math.max(0, item.x), cols - w), y: Math.min(Math.max(0, item.y), rows - h), w, h };
+    const at = (x: number, y: number) => ({
+      x: Math.min(Math.max(0, x), cols - w),
+      y: Math.min(Math.max(0, y), rows - h),
+      w,
+      h,
+    });
+    const clamped = at(item.x, item.y);
+    // An undersized tile (a minimum raised since it was stored, #658) grows in place; if a neighbour
+    // is in the way it grows toward the free side (keeping its far edge) before it is moved at all.
+    const grown =
+      w > item.w || h > item.h
+        ? [
+            at(item.x + item.w - w, item.y),
+            at(item.x, item.y + item.h - h),
+            at(item.x + item.w - w, item.y + item.h - h),
+          ]
+        : [];
     const fallback = WIDGETS[item.i][small ? 'small' : 'big'];
     // A layered tile needs only the grid: it is no obstacle and meets none.
     const place =
       (isLayered(item) ? clamped : undefined) ??
-      [clamped, fallback].find((p) => fits(p, placed, cols, rows)) ??
+      [clamped, ...grown, fallback].find((p) => fits(p, placed, cols, rows)) ??
       findSpot(w, h, placed, cols, rows) ??
       findSpot(Math.min(cols, spec.minW), Math.min(rows, spec.minH), placed, cols, rows);
     if (place) placed.push({ i: item.i, ...place, ...traitsOf(item) });

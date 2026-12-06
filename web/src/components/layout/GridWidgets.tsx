@@ -104,6 +104,7 @@ export function SearchWidget() {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={`Search ${ENGINE_LABELS[engine]} or type an address`}
+        title={`Search ${ENGINE_LABELS[engine]} or type an address`}
         aria-label={`Search with ${ENGINE_LABELS[engine]} or type a web address`}
         enterKeyHint="go"
         spellCheck={false}

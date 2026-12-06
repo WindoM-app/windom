@@ -47,9 +47,18 @@ export function TodoSection() {
     [handleAdd],
   );
 
+  const openCount = todos.filter((todo) => !todo.completed).length;
+
   return (
     <div>
-      <h2 className="todo-title">Today's Tasks</h2>
+      <h2 className="todo-title">
+        Today's Tasks
+        {openCount > 0 && (
+          <span className="todo-count" title={`${openCount} open`}>
+            {openCount}
+          </span>
+        )}
+      </h2>
       <div className="todo-list">
         {todos.length === 0
           ? loaded && <p className="todo-empty">No tasks yet. Add one below.</p>

@@ -4,18 +4,17 @@ import { EventItem } from './EventItem';
 
 export function CalendarSection() {
   const { upcomingEvents } = useCalendar();
-  const [dateStr, setDateStr] = useState('');
+  const [date, setDate] = useState({ weekday: '', monthDay: '', year: '' });
 
   useEffect(() => {
     const update = () => {
-      setDateStr(
-        new Date().toLocaleDateString('en-US', {
-          weekday: 'long',
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }),
-      );
+      const now = new Date();
+      const part = (o: Intl.DateTimeFormatOptions) => now.toLocaleDateString('en-US', o);
+      setDate({
+        weekday: part({ weekday: 'long' }),
+        monthDay: part({ month: 'long', day: 'numeric' }),
+        year: part({ year: 'numeric' }),
+      });
     };
     update();
     const id = setInterval(update, 60_000);
@@ -25,7 +24,12 @@ export function CalendarSection() {
   return (
     <div>
       <h2 className="calendar-title">Calendar</h2>
-      <div className="calendar-date">{dateStr}</div>
+      <div className="calendar-date">
+        {/* In parts, so a narrow tile drops the weekday and the year before the date wraps (24-fit.css). */}
+        <span className="calendar-date-weekday">{date.weekday}, </span>
+        <span className="calendar-date-day">{date.monthDay}</span>
+        <span className="calendar-date-year">, {date.year}</span>
+      </div>
       <div>
         <h3 className="calendar-upcoming-title">Upcoming</h3>
         <div className="calendar-upcoming">

@@ -1,0 +1,176 @@
+/* ============================================================
+   Content fits its tile (#658)
+   The minimums in lib/dashboard-grid.ts keep a tile from going smaller than its widget's
+   smallest form; these are the compact forms between that and a roomy tile. Every rule is a
+   container query on the tile (`container-type: size`, 03-grid.css), so it reacts to the
+   tile, not the window, and does nothing in the sidebar. Last in the cascade on purpose.
+   Floors: 11px for secondary text (--text-xs), 24px for a target (--target-min).
+   Truncating text ends in an ellipsis and carries a title with the whole text.
+   ============================================================ */
+
+/* --- Weather: no 5px unit, no cut-off word ------------------------------------------------- */
+.grid-tile .weather-widget .weather-temp {
+  font-size: max(var(--text-xs), calc(var(--ctl-h) * 0.36));
+}
+.grid-tile .weather-widget .weather-unit {
+  font-size: max(var(--text-xs), calc(var(--ctl-h) * 0.17));
+}
+.grid-tile .weather-widget .weather-city,
+.grid-tile .weather-widget .weather-condition {
+  font-size: max(var(--text-xs), calc(var(--ctl-h) * 0.23));
+  display: block;
+  max-width: calc(var(--ctl-h) * 3.4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-tile .weather-detail {
+  min-width: 0;
+}
+/* The unit has no room beside the temperature in a pill this short. */
+@container (max-height: 52px) {
+  .weather-widget .weather-unit {
+    display: none;
+  }
+}
+/* "Set your city" needs about eight cells; narrower, the pin alone says it (its button is labelled). */
+@container (max-width: 125px) {
+  .weather-widget--setup .weather-expand {
+    display: none;
+  }
+}
+
+/* --- Quick links: fewer, larger icons ------------------------------------------------------- */
+.grid-tile .dock-wrapper {
+  min-width: 0;
+  max-width: 100%;
+  --dock-h: min(max(var(--ctl-h), calc(var(--target-min) / 0.64)), 100cqb);
+  --dock-icon: max(var(--target-min), min(calc(var(--dock-h) * 0.64), calc(100cqi / 14.5)));
+}
+.grid-tile .dock-bar {
+  min-width: 0;
+}
+/* A row holds as many whole icons as fit its width; the rest wait out of sight. */
+.grid-tile .dock-wrapper:not(.editing) .dock-row {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+/* --- Clock: the greeting goes before it wraps over the time ------------------------------------ */
+.grid-tile .greeting {
+  text-wrap: balance;
+}
+@container (max-width: 240px) {
+  .grid-tile .greeting {
+    display: none;
+  }
+}
+@container (max-height: 100px) {
+  .grid-tile .greeting {
+    display: none;
+  }
+}
+
+/* --- Focus: the placeholder says what the label asked -------------------------------------- */
+@container (max-height: 100px) {
+  .grid-tile .focus-label {
+    display: none;
+  }
+}
+.grid-tile .focus-input {
+  text-overflow: ellipsis;
+}
+
+/* --- Quote: whole lines, an ellipsis, the author on one line ----------------------------------- */
+.grid-tile .quote-author {
+  font-size: max(var(--text-xs), clamp(var(--text-xs), 12cqb, 14px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Search: the placeholder ends in an ellipsis ---------------------------------------------- */
+.grid-search-input {
+  text-overflow: ellipsis;
+}
+
+/* --- Tasks: the input stays; the list gives way to a count --------------------------------------- */
+.todo-count {
+  display: none;
+}
+.grid-tile .grid-card-scroll > div:has(> .todo-input-row) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.grid-tile .todo-title {
+  margin-bottom: min(var(--space-4), 3cqb);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-tile .todo-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.grid-tile .todo-input-row {
+  flex: none;
+}
+.grid-tile .todo-input {
+  text-overflow: ellipsis;
+}
+.grid-tile .todo-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-height: 130px) {
+  .grid-tile .todo-list {
+    display: none;
+  }
+  .grid-tile .todo-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    height: var(--target-min);
+    margin-inline-start: var(--space-2);
+    padding: 0 var(--space-1);
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, 0.16);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    vertical-align: middle;
+  }
+}
+
+/* --- Calendar: the date loses the year, then the weekday, then the list ---------------------------- */
+.grid-tile .calendar-title {
+  margin-bottom: min(var(--space-4), 3cqb);
+}
+.grid-tile .calendar-date {
+  margin-bottom: min(20px, 4cqb);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 240px) {
+  .grid-tile .calendar-date-year {
+    display: none;
+  }
+}
+@container (max-width: 170px) {
+  .grid-tile .calendar-date-weekday {
+    display: none;
+  }
+}
+@container (max-height: 150px) {
+  .grid-tile .calendar-date {
+    padding-block: var(--space-2);
+  }
+  .grid-tile .calendar-upcoming-title,
+  .grid-tile .calendar-upcoming {
+    display: none;
+  }
+}
