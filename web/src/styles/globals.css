@@ -30,3 +30,4 @@
 @import './globals/22-tile-surface.css'; /* a tile's surface, shadow and effects (#635) */
 @import './globals/23-size-modes.css'; /* size modes: rest, hover, open (#647) */
 @import './globals/24-fit.css'; /* compact forms: content fits its tile (#658) */
+@import './globals/25-layout-hints.css'; /* the unfit-widgets chip and the edit coach-mark (#662) */

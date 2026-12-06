@@ -24,7 +24,7 @@ const layout = layoutFor(defaultLayout, shape);
 /** How a screen reader is told where a widget is: 1-based column and row, then its size. */
 const where = (label: string, p: { x: number; y: number; w: number; h: number }, dx = 0, dy = 0) =>
   `${label}: column ${p.x + dx + 1}, row ${p.y + dy + 1}, ${p.w} by ${p.h}`;
-const quotePlace = WIDGETS.quote.big;
+const quotePlace = defaultLayout.items.find((g) => g.i === 'quote')! as Omit<GridItem, 'i'>;
 const tile0 = (label: string) => screen.getByLabelText(new RegExp(`^${label}:`));
 
 function setup({

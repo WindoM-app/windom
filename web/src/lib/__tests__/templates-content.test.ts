@@ -1,6 +1,7 @@
 /** What each built-in template turns on and how it draws the clock, and the edges of apply and capture. */
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../types/settings';
+import { CORE_WIDGET_IDS, WIDGETS } from '../dashboard-grid';
 import { TEMPLATES, applyTemplate, captureTemplate, shownInTemplate } from '../templates';
 
 const byId = (id: string) => TEMPLATES.find((t) => t.id === id)!;
@@ -76,7 +77,7 @@ describe('the built-in templates', () => {
       ['clock'],
       ['weather', 'links', 'spotify', 'clock', 'focus', 'finance', 'search', 'todo'],
       ['clock', 'quote'],
-      ['weather', 'links', 'spotify', 'clock', 'finance', 'focus', 'quote', 'player', 'todo', 'calendar'],
+      ['weather', 'links', 'spotify', 'clock', 'focus', 'quote', 'todo', 'calendar', 'finance', 'player'],
       ['clock', 'focus'],
       ['clock', 'focus'],
     ]);
@@ -91,7 +92,7 @@ describe('the patch', () => {
 
   it('a capture fills missing widgets from the wide defaults', () => {
     const settings = { ...defaultSettings, layout: { ...defaultSettings.layout, items: [] } };
-    expect(captureTemplate(settings, 'x', 'x').items).toEqual(defaultSettings.layout.items);
+    expect(captureTemplate(settings, 'x', 'x').items).toEqual(CORE_WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })));
   });
 });
 
