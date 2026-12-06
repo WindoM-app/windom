@@ -54,41 +54,24 @@
 .tile-glass {
   isolation: isolate;
 
-  /* Lit from the upper left until the pointer says otherwise, so the material
-     is never flat on first paint. */
-  --glass-lx: 30%;
-  --glass-ly: -10%;
+  /* One fixed light from the upper left, so a pane is never flat. It does not
+     follow the pointer: --glass-lit is the constant strength of that light, and
+     the sheen below sits at a fixed point. */
   --glass-lit: 0.8;
-  /* 0 when the light is far from this pane, 1 when it is on it. Sprung in the
-     hook, so it arrives late and settles. */
-  --glass-prox: 0;
 
   /* Everything that moves does so on one curve, and it is not a linear one.
      Glass has mass: it starts slowly, carries, and arrives without a bounce
      it has not earned. */
 
-  /* The specular, carried on the element's own background rather than a
+  /* The specular sheen, carried on the element's own background rather than a
      pseudo-element: ::before is the refracted rim and ::after is the backdrop,
-     and both are spoken for.
-
-     Two highlights from one light. The broad sheen is the face of the pane
-     catching it; the tight core is the pointer's own reflection, which only
-     appears as the light comes near - that is what --glass-prox gates. The core
-     tightens as it approaches, so the material reads as gathering toward the
-     cursor rather than just brightening under it. */
-  background-image:
-    radial-gradient(
-      calc(28% - 10% * var(--glass-prox)) calc(26% - 9% * var(--glass-prox)) at var(--glass-lx) var(--glass-ly),
-      rgba(255, 255, 255, calc(0.3 * var(--glass-prox) * var(--glass-lit))) 0%,
-      rgba(255, 255, 255, calc(0.08 * var(--glass-prox) * var(--glass-lit))) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      130% 100% at var(--glass-lx) var(--glass-ly),
-      rgba(255, 255, 255, calc(0.2 * var(--glass-lit))) 0%,
-      rgba(255, 255, 255, calc(0.05 * var(--glass-lit))) 38%,
-      transparent 72%
-    );
+     and both are spoken for. The face of the pane catching the fixed light. */
+  background-image: radial-gradient(
+    130% 100% at 30% -10%,
+    rgba(255, 255, 255, calc(0.2 * var(--glass-lit))) 0%,
+    rgba(255, 255, 255, calc(0.05 * var(--glass-lit))) 38%,
+    transparent 72%
+  );
 
   /* The compressed band at the edge. Four inset shadows rather than one ring,
      so the lit side reads brighter than the shaded one and the edge has a
@@ -109,8 +92,7 @@
    the closed state tied at (0,1,0) and lost to this file's later position.
    That is the entire reason panels opened smoothly and vanished instantly.
 
-   Only discrete state changes belong here anyway; the continuous light values
-   are sprung in the hook. */
+   Only discrete state changes belong here anyway. */
 :where(.glass-panel, .glass-sidebar, .glass-quote, .glass-credit, .glass-dock, .tile-glass) {
   transition:
     border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
@@ -330,8 +312,7 @@
 
 /* ── Reduced motion (#354) ────────────────────────────────────────────────
 
-   Reduced motion keeps the material and stops the light: the highlight is
-   pinned by the hook. For the panes themselves the decision is *less* motion,
+   Reduced motion keeps the material. For the panes themselves the decision is *less* motion,
    not *none*.
 
    This used to be `transition: none !important` on every glass class, so the
@@ -464,13 +445,8 @@
    element geometry, and on a 36 pixel control the bezel would be two pixels
    wide - refraction nobody can see, paid for with a rasterised field each. The
    light is the opposite: it is the part you notice, and it costs nothing here
-   because --glass-lx, --glass-ly and --glass-prox inherit from whichever pane
-   the control sits on.
-
-   Inheriting means every control on a panel is lit by the same moving source
-   and they sweep together, which is what a large light actually does to a tray
-   of objects. A control lit independently of the panel it sits on looks like a
-   sticker on it.
+   because --glass-lit inherits from whichever pane the control sits on, so a
+   panel and its controls are lit by the same fixed source.
    ============================================================ */
 
 .glass-control,

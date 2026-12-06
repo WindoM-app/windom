@@ -116,6 +116,57 @@ describe('SpotifyEmbed', () => {
     document.removeEventListener('open-spotify-library', asked);
   });
 
+  it('shows a busy skeleton until the frame has loaded', async () => {
+    store.set(KEY, `spotify:playlist:${ID}`);
+    const { container } = render(<SpotifyEmbed />);
+    await flush();
+    const box = container.querySelector('.spotify-embed')!;
+    expect(box.getAttribute('aria-busy')).toBe('true');
+    expect(container.querySelector('.spotify-embed-skeleton')).not.toBeNull();
+
+    fireEvent.load(frames()[0]);
+    expect(box.getAttribute('aria-busy')).toBe('false');
+    expect(container.querySelector('.spotify-embed-skeleton')).toBeNull();
+  });
+
+  it('says so, with a way out, when the frame never loads', async () => {
+    vi.useFakeTimers();
+    try {
+      store.set(KEY, `spotify:playlist:${ID}`);
+      render(<SpotifyEmbed />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.queryByText(/did not load/i)).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(screen.getByText(/did not load/i)).toBeTruthy();
+      const link = screen.getByRole('link', { name: /open in spotify/i });
+      expect(link.getAttribute('href')).toBe(`https://open.spotify.com/playlist/${ID}`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not report a failure for a frame that loaded in time', async () => {
+    vi.useFakeTimers();
+    try {
+      store.set(KEY, `spotify:playlist:${ID}`);
+      render(<SpotifyEmbed />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      fireEvent.load(frames()[0]);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(screen.queryByText(/did not load/i)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('pauses the tab that was playing when another one starts', async () => {
     store.set(KEY, `spotify:track:${ID}`);
     render(

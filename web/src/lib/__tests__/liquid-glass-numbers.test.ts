@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GLASS_IOR,
-  Spring,
   buildDisplacementField,
   buildRimMask,
   fieldToDataURL,
@@ -301,91 +300,5 @@ describe('rasterToDataURL', () => {
     expect(fieldToDataURL(field)).toBe('data:image/png;x');
     expect([canvasAt(1).width, canvasAt(1).height]).toEqual([4, 5]);
     vi.unstubAllGlobals();
-  });
-});
-
-describe('Spring numbers', () => {
-  it('starts at rest on its initial value', () => {
-    const s = new Spring(5);
-    expect([s.value, s.target, s.velocity]).toEqual([5, 5, 0]);
-    expect(s.step(1 / 60)).toBe(false);
-  });
-
-  it('integrates semi-implicitly with k=170, c=26 by default', () => {
-    const s = new Spring(0);
-    s.target = 1;
-    s.step(1 / 480);
-    // One substep: v = 170 * h, x = v * h.
-    const h = 1 / 480;
-    expect(s.velocity).toBeCloseTo(170 * h, 12);
-    expect(s.value).toBeCloseTo(170 * h * h, 12);
-    expect(s.step(1 / 480)).toBe(true);
-  });
-
-  it('substeps a frame at 1/480 s', () => {
-    const s = new Spring(0, 100, 0);
-    const t = new Spring(0, 100, 0);
-    s.target = t.target = 10;
-    s.step(4 / 480);
-    for (let i = 0; i < 4; i++) t.step(1 / 480);
-    expect(s.value).toBeCloseTo(t.value, 12);
-    expect(s.velocity).toBeCloseTo(t.velocity, 12);
-  });
-
-  it('caps a long frame at a quarter second', () => {
-    const s = new Spring(0, 100, 10);
-    const t = new Spring(0, 100, 10);
-    s.target = t.target = 10;
-    s.step(3);
-    t.step(0.25);
-    expect(s.value).toBeCloseTo(t.value, 12);
-  });
-
-  it('still takes one step for a zero frame', () => {
-    const s = new Spring(0);
-    s.target = 10;
-    expect(s.step(0)).toBe(true);
-    expect(s.value).toBe(0);
-  });
-
-  it('rests only when both speed and distance are under 0.05', () => {
-    const near = new Spring(0, 170, 26);
-    near.value = 0.04;
-    near.target = 0;
-    near.velocity = 0;
-    expect(near.step(1 / 480)).toBe(false);
-    expect(near.value).toBe(0);
-    expect(near.velocity).toBe(0);
-
-    const far = new Spring(0, 0, 0);
-    far.value = 0.06;
-    far.target = 0;
-    expect(far.step(1 / 480)).toBe(true);
-
-    const fast = new Spring(0, 0, 0);
-    fast.velocity = 0.06;
-    expect(fast.step(1e-9)).toBe(true);
-
-    const edgeSpeed = new Spring(0, 0, 0);
-    edgeSpeed.velocity = 0.05;
-    expect(edgeSpeed.step(1e-9)).toBe(true);
-
-    const edgeDistance = new Spring(0, 0, 0);
-    edgeDistance.value = 0.05;
-    edgeDistance.target = 0;
-    expect(edgeDistance.step(1e-9)).toBe(true);
-
-    const slow = new Spring(0, 0, 0);
-    slow.velocity = -0.04;
-    slow.target = 0;
-    expect(slow.step(1e-9)).toBe(false);
-  });
-
-  it('snap sets value and target and kills the velocity', () => {
-    const s = new Spring(0);
-    s.target = 50;
-    s.step(1 / 60);
-    s.snap(3);
-    expect([s.value, s.target, s.velocity]).toEqual([3, 3, 0]);
   });
 });

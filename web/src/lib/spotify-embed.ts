@@ -11,6 +11,9 @@ const STORAGE_KEY = 'windom_spotify_embed';
 
 export const embedSrc = ({ type, id }: SpotifyItem) => `${SPOTIFY_EMBED_ORIGIN}/embed/${type}/${id}`;
 
+/** The item's own page on Spotify, for when the frame cannot be shown. */
+export const openSrc = ({ type, id }: SpotifyItem) => `${SPOTIFY_EMBED_ORIGIN}/${type}/${id}`;
+
 /** Storage is read back through the parser: a bad value shows no player. */
 function fromStored(value: unknown): SpotifyItem | null {
   return typeof value === 'string' ? parseSpotifyLink(value) : null;
