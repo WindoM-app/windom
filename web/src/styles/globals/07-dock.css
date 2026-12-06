@@ -6,10 +6,14 @@
 /* Shared top row - centers the dock bar; spotify dock grows to the right */
 
 .dock-wrapper {
+  /* One row, and the icon in it, in cells. A row holds nine icons and eight
+     gaps (about 14 icons wide), so the icon also shrinks until nine fit the tile. */
+  --dock-h: var(--ctl-h, 44px);
+  --dock-icon: min(calc(var(--dock-h) * 0.64), calc(100cqi / 14.5));
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--dock-h) * 0.14);
 }
 
 .dock-bar {
@@ -23,7 +27,7 @@
 .dock-rows {
   overflow-y: scroll;
   scroll-snap-type: y mandatory;
-  max-height: 44px; /* 8px pad-top + 28px icon + 8px pad-bottom */
+  max-height: var(--dock-h);
   scrollbar-width: none;
 }
 .dock-rows::-webkit-scrollbar {
@@ -34,9 +38,9 @@
 .dock-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px 12px;
-  height: 44px;
+  gap: calc(var(--dock-h) * 0.36);
+  padding: calc(var(--dock-h) * 0.18) calc(var(--dock-h) * 0.27);
+  height: var(--dock-h);
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
@@ -48,12 +52,17 @@
   align-items: center;
 }
 
+.dock-item svg,
+.dock-item img {
+  max-width: 78%;
+  max-height: 78%;
+}
 .dock-item {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--dock-icon);
+  height: var(--dock-icon);
   border-radius: var(--r-pill);
   overflow: hidden;
   cursor: pointer;
@@ -125,7 +134,7 @@
   overflow: visible;
   /* Keep the one-row layout height so the dock does not move (its tile centres it):
      the extra rows hang below, over the widgets, and the first row stays under the pointer. */
-  margin-bottom: calc((1 - var(--dock-rows, 1)) * 44px);
+  margin-bottom: calc((1 - var(--dock-rows, 1)) * var(--dock-h));
 }
 /* It hangs over the clock, which clear glass lets through at full strength. The
    ground goes on the pane's backdrop layer (::after), which paints over the

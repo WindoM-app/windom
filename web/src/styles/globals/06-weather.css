@@ -5,7 +5,8 @@
 .weather-widget {
   display: flex;
   align-items: center;
-  height: 52px;
+  height: var(--ctl-h);
+  max-width: 100%;
   border-radius: var(--r-pill);
   overflow: hidden;
   padding: 0;
@@ -19,26 +20,32 @@
 /* ── Circle core - always visible ─────────────────────────── */
 .weather-circle {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .weather-widget .weather-temp {
-  font-size: 19px;
+  font-size: calc(var(--ctl-h) * 0.36);
   font-weight: 400;
   line-height: 1;
 }
 .weather-widget .weather-unit {
   position: absolute;
-  top: 9px;
-  right: 8px;
-  font-size: 9px;
+  top: calc(var(--ctl-h) * 0.17);
+  right: calc(var(--ctl-h) * 0.15);
+  font-size: max(7px, calc(var(--ctl-h) * 0.17));
   font-weight: 600;
   opacity: 0.55;
   letter-spacing: 0.02em;
+}
+
+/* The empty and error states' icons follow the pill, too. */
+.weather-circle svg {
+  width: calc(var(--ctl-h) * 0.36);
+  height: calc(var(--ctl-h) * 0.36);
 }
 
 /* ── Expandable detail - hidden until hover ───────────────── */
@@ -52,19 +59,21 @@
     opacity 0.18s ease;
 }
 .weather-widget--open .weather-expand {
-  max-width: 200px;
+  max-width: calc(var(--ctl-h) * 4);
   opacity: 1;
   pointer-events: auto;
 }
 .weather-expand-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px 0 4px;
+  gap: calc(var(--ctl-h) * 0.15);
+  padding: 0 calc(var(--ctl-h) * 0.3) 0 calc(var(--ctl-h) * 0.08);
   white-space: nowrap;
 }
 .weather-widget .weather-icon {
   flex-shrink: 0;
+  width: calc(var(--ctl-h) * 0.42);
+  height: calc(var(--ctl-h) * 0.42);
   opacity: 0.85;
 }
 .weather-detail {
@@ -73,12 +82,12 @@
   gap: 1px;
 }
 .weather-widget .weather-city {
-  font-size: 12px;
+  font-size: max(9px, calc(var(--ctl-h) * 0.23));
   font-weight: 500;
   opacity: 0.9;
 }
 .weather-widget .weather-condition {
-  font-size: 10px;
+  font-size: max(8px, calc(var(--ctl-h) * 0.19));
   opacity: 0.55;
 }
 

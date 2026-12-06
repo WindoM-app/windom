@@ -12,6 +12,7 @@ import {
 } from '../lib/dashboard-grid';
 import type { HiddenReason } from '../lib/widget-visibility';
 import { useWidgetVisibility } from './useWidgetVisibility';
+import { migrateLayout } from '../lib/grid-engine/migrate';
 import { LAYOUT_EVENT, SETTINGS_EVENT } from '../lib/settings-events';
 
 function windowSize() {
@@ -23,7 +24,9 @@ function windowSize() {
  * Widgets with nothing to show are not on it (useWidgetVisibility).
  */
 function useGridLayout() {
-  const stored = useSettingsSection('layout') ?? defaultLayout;
+  const raw = useSettingsSection('layout') ?? defaultLayout;
+  // Layouts saved before the finer grid are read in its coordinates; the next save writes them back converted.
+  const stored = useMemo(() => migrateLayout(raw), [raw]);
   const visibility = useWidgetVisibility();
   const { hidden } = visibility;
   const [size, setSize] = useState(windowSize);
@@ -39,7 +42,7 @@ function useGridLayout() {
   const layout = useMemo(() => layoutFor(stored, shape, hiddenIds), [stored, shape, hiddenIds]);
   /** The patch that stores `drawn`, carrying hidden widgets' places through. */
   const patchFor = useCallback(
-    (drawn: GridItem[]) => layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds)),
+    (drawn: GridItem[]) => layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds), stored),
     [stored, shape, hiddenIds],
   );
   return { shape, layout, width: size.width, height: size.height, stored, patchFor, visibility };

@@ -7,6 +7,9 @@
  * says where it goes.
  */
 
+import { GRID, SCALE, fine } from './grid-engine/spec';
+import { LAYOUT_VERSION } from './grid-engine/migrate';
+
 export interface GridItem {
   /** Widget id. */
   i: WidgetId;
@@ -37,9 +40,9 @@ const ALIGNS: ReadonlySet<Align> = new Set<Align>(['start', 'center', 'end']);
 
 export interface LayoutSettings {
   v: 1 | 2;
-  /** The 32-column layout. */
+  /** The wide layout. */
   items: GridItem[];
-  /** The 16-column layout for narrow windows; empty until the user edits it. */
+  /** The half-width layout for narrow windows; empty until the user edits it. */
   small: GridItem[];
   /** The template the layout came from, if any. */
   template: string;
@@ -67,6 +70,8 @@ export interface TemplateSettings {
 }
 
 export interface SavedTemplate {
+  /** The grid its places are in (2: the finer grid); absent on templates saved before it. */
+  v?: 2;
   id: string;
   name: string;
   /** The wide layout only: narrow windows use their defaults (sync storage holds 8 KB per section). */
@@ -104,7 +109,7 @@ interface WidgetSpec {
  * Defaults reproduce the page as it was before the grid. The last row stays
  * free on the left and right: the settings and sidebar buttons sit there.
  */
-export const WIDGETS: Record<WidgetId, WidgetSpec> = {
+const COARSE_WIDGETS: Record<WidgetId, WidgetSpec> = {
   weather: {
     label: 'Weather',
     minW: 3,
@@ -228,17 +233,23 @@ export const WIDGETS: Record<WidgetId, WidgetSpec> = {
   },
 };
 
-export const BIG_COLS = 32;
-export const SMALL_COLS = 16;
-/** Narrowest a column may get before the 16-column layout takes over. */
-const MIN_COL_WIDTH = 24;
-/** Shortest a row may get before the grid drops from 18 rows to 16. */
-const MIN_ROW_HEIGHT = 32;
-export const GRID_GAP = 8;
-export const GRID_PADDING = 16;
+const finePlace = (p: Place): Place => ({ x: fine(p.x), y: fine(p.y), w: fine(p.w), h: fine(p.h) });
+
+/** Each widget's spec in this grid's cells; the table above is written in the coarse grid's. */
+export const WIDGETS = Object.fromEntries(
+  Object.entries(COARSE_WIDGETS).map(([id, w]) => [
+    id,
+    { ...w, minW: fine(w.minW), minH: fine(w.minH), big: finePlace(w.big), small: finePlace(w.small) },
+  ]),
+) as Record<WidgetId, WidgetSpec>;
+
+export const BIG_COLS = GRID.cols;
+export const SMALL_COLS = GRID.smallCols;
+export const GRID_GAP = GRID.gap;
+export const GRID_PADDING = GRID.padding;
 
 export const defaultLayout: LayoutSettings = {
-  v: 1,
+  v: 2,
   items: CORE_WIDGET_IDS.map((i) => ({ i, ...WIDGETS[i].big })),
   small: [],
   template: '',
@@ -255,11 +266,11 @@ export interface GridShape {
 
 const cellSize = (total: number, count: number) => (total - 2 * GRID_PADDING - (count - 1) * GRID_GAP) / count;
 
-/** 32 columns while each stays at least MIN_COL_WIDTH wide; 18 rows while each stays MIN_ROW_HEIGHT tall. */
+/** The wide grid in a window at least `minWidth` wide; the full rows in one at least `minHeight` tall. */
 export function gridShape(width: number, height: number): GridShape {
-  const small = cellSize(width, BIG_COLS) < MIN_COL_WIDTH;
+  const small = width < GRID.minWidth;
   const cols = small ? SMALL_COLS : BIG_COLS;
-  const rows = cellSize(height, 18) >= MIN_ROW_HEIGHT ? 18 : 16;
+  const rows = height >= GRID.minHeight ? GRID.rows : GRID.smallRows;
   return { cols, rows, colWidth: cellSize(width, cols), rowHeight: Math.max(1, cellSize(height, rows)), small };
 }
 
@@ -391,8 +402,8 @@ export function mirror(layout: GridItem[], cols: number): GridItem[] {
   return layout.map((g) => ({ ...g, x: cols - g.x - g.w, ...(g.a ? { a: flip[g.a] } : {}) }));
 }
 
-/** Layouts are stored in 18-row coordinates; a 16-row window shows them scaled. */
-export const STORED_ROWS = 18;
+/** Layouts are stored in the full grid's rows; a shorter window shows them scaled. */
+export const STORED_ROWS = GRID.rows;
 
 function scaleRows(layout: GridItem[], from: number, to: number): GridItem[] {
   if (from === to) return layout;
@@ -506,7 +517,7 @@ export function placeWidget(
 export const pinWidget = (layout: GridItem[], id: OptionalWidgetId, shape: GridShape) => placeWidget(layout, id, shape);
 
 /** How near the middle, in cells, a dropped tile is pulled onto it. */
-const SNAP_CELLS = 1;
+const SNAP_CELLS = SCALE;
 
 /**
  * A tile dropped near the middle of the grid, put exactly on it. A tile can
@@ -543,11 +554,22 @@ export function snapToCentre(
  * shape. `kept` (keptFor) carries hidden widgets' places through unchanged,
  * last, so a widget coming back gives way to the ones placed since.
  */
-export function layoutPatch(layout: GridItem[], shape: GridShape, kept: Kept = NOTHING_KEPT): Partial<LayoutSettings> {
+export function layoutPatch(
+  layout: GridItem[],
+  shape: GridShape,
+  kept: Kept = NOTHING_KEPT,
+  stored: LayoutSettings = defaultLayout,
+): Partial<LayoutSettings> {
   const drawn = toStored(layout, shape);
   const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
   const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];
-  return shape.small ? { small: items, pinned } : { items, pinned };
+  // Both lists go out with the version, so a layout stored before the finer grid is never half-converted.
+  return {
+    v: LAYOUT_VERSION,
+    items: shape.small ? stored.items : items,
+    small: shape.small ? items : stored.small,
+    pinned,
+  };
 }
 
 /** The patch that puts this shape's layout back to the defaults. */
