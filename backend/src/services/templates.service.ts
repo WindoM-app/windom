@@ -1,0 +1,488 @@
+import { and, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { communityTemplates, templateLikes, templateReports, users, type TemplateStatus } from '../db/schema.js';
+
+/** Reports from distinct users that hide a template until an admin reviews it. */
+export const REPORT_HIDE_THRESHOLD = 5;
+/** Templates one account may keep published at once. */
+export const MAX_TEMPLATES_PER_USER = 20;
+/** Publishes one account may make in any 24 hours. */
+export const MAX_PUBLISHES_PER_DAY = 5;
+export const PAGE_SIZE_DEFAULT = 20;
+export const PAGE_SIZE_MAX = 50;
+
+type TemplateSort = 'new' | 'top';
+
+/** What a publish or edit stores; already validated and sanitised by the controller. */
+export interface TemplateInput {
+  name: string;
+  description: string;
+  tags: string[];
+  minApp: string | null;
+  v: number;
+  /** The SavedTemplate envelope without id and name. */
+  data: Record<string, unknown>;
+}
+
+const row = communityTemplates;
+
+/** A tile's place only: enough for a card thumbnail without shipping the whole envelope with every list row. */
+interface PreviewItem {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  v: number;
+  minApp: string | null;
+  likes: number;
+  author: { name: string };
+  preview: PreviewItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OwnTemplateSummary extends TemplateSummary {
+  status: TemplateStatus;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+const summaryColumns = {
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  tags: row.tags,
+  v: row.v,
+  minApp: row.minApp,
+  likes: row.likesCount,
+  status: row.status,
+  items: sql<unknown>`${row.data} -> 'items'`,
+  authorName: users.name,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+  // Round-trips through ::timestamptz without losing the microseconds a JS Date would drop.
+  ts: sql<string>`${row.createdAt}::text`,
+};
+
+interface SummaryRow {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  v: number;
+  minApp: string | null;
+  likes: number;
+  status: TemplateStatus;
+  items: unknown;
+  authorName: string;
+  createdAt: Date;
+  updatedAt: Date;
+  ts: string;
+}
+
+/** A display name for the gallery. Never an email address: a name that holds an `@` is shown as anonymous. */
+function publicAuthorName(name: string): string {
+  const trimmed = name.trim();
+  return trimmed === '' || trimmed.includes('@') ? 'Anonymous' : trimmed;
+}
+
+function previewOf(items: unknown): PreviewItem[] {
+  if (!Array.isArray(items)) return [];
+  const out: PreviewItem[] = [];
+  for (const g of items as Partial<PreviewItem>[]) {
+    const { i, x, y, w, h } = g ?? {};
+    if (typeof i === 'string' && typeof x === 'number' && typeof y === 'number') {
+      if (typeof w === 'number' && typeof h === 'number') out.push({ i, x, y, w, h });
+    }
+  }
+  return out;
+}
+
+function toOwn(r: SummaryRow): OwnTemplateSummary {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    tags: r.tags,
+    v: r.v,
+    minApp: r.minApp,
+    likes: r.likes,
+    status: r.status,
+    author: { name: publicAuthorName(r.authorName) },
+    preview: previewOf(r.items),
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+/** Public shape: the same minus the moderation status. */
+function toPublic(r: SummaryRow): TemplateSummary {
+  const own: Partial<OwnTemplateSummary> = toOwn(r);
+  delete own.status;
+  return own as TemplateSummary;
+}
+
+// ── Cursor ────────────────────────────────────────────────────────────────
+
+interface Cursor {
+  s: TemplateSort;
+  l?: number;
+  t: string;
+  i: string;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function encodeCursor(c: Cursor): string {
+  return Buffer.from(JSON.stringify(c)).toString('base64url');
+}
+
+/** Null for anything that is not a cursor this server issued for this sort. */
+function decodeCursor(raw: string, sort: TemplateSort): Cursor | null {
+  try {
+    const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Partial<Cursor>;
+    const ok =
+      c.s === sort &&
+      typeof c.t === 'string' &&
+      c.t.length <= 64 &&
+      !Number.isNaN(Date.parse(c.t)) &&
+      typeof c.i === 'string' &&
+      UUID_RE.test(c.i) &&
+      (sort === 'new' || (typeof c.l === 'number' && Number.isInteger(c.l)));
+    return ok ? (c as Cursor) : null;
+  } catch {
+    return null;
+  }
+}
+
+export class InvalidCursorError extends Error {}
+
+// ── Search ────────────────────────────────────────────────────────────────
+
+/** Words of the query as prefix terms, `fo:* & dar:*`. Letters and digits only, so nothing reaches to_tsquery as syntax. */
+function toPrefixQuery(q: string): string | null {
+  const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  if (!words) return null;
+  return words
+    .slice(0, 8)
+    .map((w) => `${w.slice(0, 30)}:*`)
+    .join(' & ');
+}
+
+function searchText(i: Pick<TemplateInput, 'name' | 'description' | 'tags'>): string {
+  return `${i.name} ${i.description} ${i.tags.join(' ')}`;
+}
+
+// ── Reads ─────────────────────────────────────────────────────────────────
+
+interface ListOptions {
+  q?: string | undefined;
+  tag?: string | undefined;
+  sort: TemplateSort;
+  cursor?: string | undefined;
+  limit: number;
+  /** Own list: every status of this author's templates. Otherwise only visible ones. */
+  authorId?: string;
+  /** Liked list: templates this user liked (visible only). */
+  likedBy?: string;
+}
+
+async function listRows(opts: ListOptions): Promise<Page<SummaryRow>> {
+  const where: SQL[] = [];
+  if (opts.authorId) where.push(eq(row.authorId, opts.authorId));
+  else where.push(eq(row.status, 'visible'));
+  if (opts.likedBy) {
+    where.push(sql`${row.id} in (select template_id from template_likes where user_id = ${opts.likedBy})`);
+  }
+  if (opts.tag) where.push(sql`${row.tags} @> ARRAY[${opts.tag}]::text[]`);
+  if (opts.q !== undefined && opts.q.trim() !== '') {
+    const query = toPrefixQuery(opts.q);
+    if (!query) return { items: [], nextCursor: null };
+    where.push(sql`${row.search} @@ to_tsquery('simple', ${query})`);
+  }
+  if (opts.cursor) {
+    const c = decodeCursor(opts.cursor, opts.sort);
+    if (!c) throw new InvalidCursorError();
+    where.push(
+      opts.sort === 'top'
+        ? sql`(${row.likesCount}, ${row.createdAt}, ${row.id}) < (${c.l}::int, ${c.t}::timestamptz, ${c.i}::uuid)`
+        : sql`(${row.createdAt}, ${row.id}) < (${c.t}::timestamptz, ${c.i}::uuid)`,
+    );
+  }
+
+  const order =
+    opts.sort === 'top'
+      ? [desc(row.likesCount), desc(row.createdAt), desc(row.id)]
+      : [desc(row.createdAt), desc(row.id)];
+
+  const rows = (await db
+    .select(summaryColumns)
+    .from(row)
+    .innerJoin(users, eq(users.id, row.authorId))
+    .where(and(...where))
+    .orderBy(...order)
+    .limit(opts.limit + 1)) as SummaryRow[];
+
+  const page = rows.slice(0, opts.limit);
+  const last = page.at(-1);
+  const nextCursor =
+    rows.length > opts.limit && last
+      ? encodeCursor({ s: opts.sort, ...(opts.sort === 'top' ? { l: last.likes } : {}), t: last.ts, i: last.id })
+      : null;
+  return { items: page, nextCursor };
+}
+
+export async function listPublicTemplates(
+  opts: Omit<ListOptions, 'authorId' | 'likedBy'>,
+): Promise<Page<TemplateSummary>> {
+  const { items, nextCursor } = await listRows(opts);
+  return { items: items.map(toPublic), nextCursor };
+}
+
+export async function listOwnTemplates(
+  userId: string,
+  opts: { cursor?: string | undefined; limit: number },
+): Promise<Page<OwnTemplateSummary>> {
+  const { items, nextCursor } = await listRows({ ...opts, sort: 'new', authorId: userId });
+  return { items: items.map(toOwn), nextCursor };
+}
+
+export async function listLikedTemplates(
+  userId: string,
+  opts: { cursor?: string | undefined; limit: number },
+): Promise<Page<TemplateSummary>> {
+  const { items, nextCursor } = await listRows({ ...opts, sort: 'new', likedBy: userId });
+  return { items: items.map(toPublic), nextCursor };
+}
+
+type DataRow = SummaryRow & { data: Record<string, unknown> };
+
+async function findVisibleRow(id: string): Promise<DataRow | null> {
+  if (!UUID_RE.test(id)) return null;
+  const rows = (await db
+    .select({ ...summaryColumns, data: row.data })
+    .from(row)
+    .innerJoin(users, eq(users.id, row.authorId))
+    .where(and(eq(row.id, id), eq(row.status, 'visible')))
+    .limit(1)) as DataRow[];
+  return rows[0] ?? null;
+}
+
+export interface TemplateDetail extends TemplateSummary {
+  pinned: string[];
+  off: string[];
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+
+export async function getPublicTemplate(id: string): Promise<TemplateDetail | null> {
+  const r = await findVisibleRow(id);
+  if (!r) return null;
+  return { ...toPublic(r), pinned: strings(r.data['pinned']), off: strings(r.data['off']) };
+}
+
+/** The SavedTemplate the extension applies: the stored envelope with the gallery id and name put back. */
+export async function getPublicTemplateData(id: string): Promise<Record<string, unknown> | null> {
+  const r = await findVisibleRow(id);
+  return r ? { ...r.data, v: r.v, id: r.id, name: r.name } : null;
+}
+
+// ── Writes ────────────────────────────────────────────────────────────────
+
+export async function isEmailVerified(userId: string): Promise<boolean> {
+  const rows = await db.select({ v: users.emailVerified }).from(users).where(eq(users.id, userId)).limit(1);
+  return rows[0]?.v === true;
+}
+
+export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'daily_limit' | 'total_limit' };
+
+export async function createTemplate(userId: string, input: TemplateInput): Promise<CreateResult> {
+  const dayAgo = new Date(Date.now() - 24 * 3_600_000);
+  const [recent, total] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(row)
+      .where(and(eq(row.authorId, userId), gt(row.createdAt, dayAgo))),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(row)
+      .where(and(eq(row.authorId, userId), inArray(row.status, ['visible', 'hidden']))),
+  ]);
+  if ((recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY) return { ok: false, reason: 'daily_limit' };
+  if ((total[0]?.n ?? 0) >= MAX_TEMPLATES_PER_USER) return { ok: false, reason: 'total_limit' };
+
+  const [created] = await db
+    .insert(row)
+    .values({
+      authorId: userId,
+      name: input.name,
+      description: input.description,
+      tags: input.tags,
+      data: input.data,
+      v: input.v,
+      minApp: input.minApp,
+      search: sql`to_tsvector('simple', ${searchText(input)})`,
+    })
+    .returning({ id: row.id });
+  return { ok: true, id: created.id };
+}
+
+export type OwnedResult = 'ok' | 'not_found' | 'forbidden' | 'locked';
+
+type Ownership = { kind: 'owned'; status: TemplateStatus } | { kind: 'not_found' | 'forbidden' };
+
+async function ownership(userId: string, id: string): Promise<Ownership> {
+  if (!UUID_RE.test(id)) return { kind: 'not_found' };
+  const rows = await db.select({ authorId: row.authorId, status: row.status }).from(row).where(eq(row.id, id)).limit(1);
+  const found = rows[0];
+  if (!found) return { kind: 'not_found' };
+  if (found.authorId !== userId) return { kind: 'forbidden' };
+  return { kind: 'owned', status: found.status };
+}
+
+/** Edits a template the caller authored. A hidden or removed one is locked: moderation, not the author, decides its fate. */
+export async function updateTemplate(userId: string, id: string, input: TemplateInput): Promise<OwnedResult> {
+  const own = await ownership(userId, id);
+  if (own.kind !== 'owned') return own.kind;
+  if (own.status !== 'visible') return 'locked';
+  await db
+    .update(row)
+    .set({
+      name: input.name,
+      description: input.description,
+      tags: input.tags,
+      data: input.data,
+      v: input.v,
+      minApp: input.minApp,
+      search: sql`to_tsvector('simple', ${searchText(input)})`,
+      updatedAt: new Date(),
+    })
+    .where(eq(row.id, id));
+  return 'ok';
+}
+
+export async function deleteTemplate(userId: string, id: string): Promise<OwnedResult> {
+  const own = await ownership(userId, id);
+  if (own.kind !== 'owned') return own.kind;
+  await db.delete(row).where(eq(row.id, id));
+  return 'ok';
+}
+
+/** Idempotent like: a second call changes nothing. Null when the template is not visible. */
+export async function likeTemplate(userId: string, id: string): Promise<{ likes: number } | null> {
+  if (!UUID_RE.test(id)) return null;
+  return db.transaction(async (tx) => {
+    const target = await tx
+      .select({ likes: row.likesCount })
+      .from(row)
+      .where(and(eq(row.id, id), eq(row.status, 'visible')))
+      .for('update')
+      .limit(1);
+    if (!target[0]) return null;
+    const inserted = await tx
+      .insert(templateLikes)
+      .values({ userId, templateId: id })
+      .onConflictDoNothing()
+      .returning({ id: templateLikes.templateId });
+    if (inserted.length === 0) return { likes: target[0].likes };
+    const [updated] = await tx
+      .update(row)
+      .set({ likesCount: sql`${row.likesCount} + 1` })
+      .where(eq(row.id, id))
+      .returning({ likes: row.likesCount });
+    return { likes: updated.likes };
+  });
+}
+
+/** Idempotent unlike. Works on any existing template, so a like on a since-hidden one can still be withdrawn. */
+export async function unlikeTemplate(userId: string, id: string): Promise<{ likes: number } | null> {
+  if (!UUID_RE.test(id)) return null;
+  return db.transaction(async (tx) => {
+    const target = await tx.select({ likes: row.likesCount }).from(row).where(eq(row.id, id)).for('update').limit(1);
+    if (!target[0]) return null;
+    const removed = await tx
+      .delete(templateLikes)
+      .where(and(eq(templateLikes.userId, userId), eq(templateLikes.templateId, id)))
+      .returning({ id: templateLikes.templateId });
+    if (removed.length === 0) return { likes: target[0].likes };
+    const [updated] = await tx
+      .update(row)
+      .set({ likesCount: sql`greatest(${row.likesCount} - 1, 0)` })
+      .where(eq(row.id, id))
+      .returning({ likes: row.likesCount });
+    return { likes: updated.likes };
+  });
+}
+
+export type ReportResult =
+  { ok: true; alreadyReported: boolean; hidden: boolean; reports: number } | { ok: false; reason: 'not_found' };
+
+/** One report per user. The report that reaches the threshold hides the template until an admin restores it. */
+export async function reportTemplate(userId: string, id: string, reason: string): Promise<ReportResult> {
+  if (!UUID_RE.test(id)) return { ok: false, reason: 'not_found' };
+  return db.transaction(async (tx): Promise<ReportResult> => {
+    const target = await tx
+      .select({ reports: row.reportsCount })
+      .from(row)
+      .where(and(eq(row.id, id), eq(row.status, 'visible')))
+      .for('update')
+      .limit(1);
+    if (!target[0]) return { ok: false, reason: 'not_found' };
+    const inserted = await tx
+      .insert(templateReports)
+      .values({ userId, templateId: id, reason })
+      .onConflictDoNothing()
+      .returning({ id: templateReports.templateId });
+    if (inserted.length === 0) return { ok: true, alreadyReported: true, hidden: false, reports: target[0].reports };
+    const reports = target[0].reports + 1;
+    const hidden = reports >= REPORT_HIDE_THRESHOLD;
+    await tx
+      .update(row)
+      .set({ reportsCount: reports, ...(hidden ? { status: 'hidden' as const } : {}) })
+      .where(eq(row.id, id));
+    return { ok: true, alreadyReported: false, hidden, reports };
+  });
+}
+
+// ── Moderation (scripts/moderate-templates.ts) ─────────────────────────────
+
+export type ModerationAction = 'hide' | 'remove' | 'restore';
+
+const MODERATION_STATUS: Record<ModerationAction, TemplateStatus> = {
+  hide: 'hidden',
+  remove: 'removed',
+  restore: 'visible',
+};
+
+/** Sets the status. Restoring also zeroes the report counter, so the template is not one report from hidden again. */
+export async function moderateTemplate(id: string, action: ModerationAction): Promise<TemplateStatus | null> {
+  if (!UUID_RE.test(id)) return null;
+  const [updated] = await db
+    .update(row)
+    .set({ status: MODERATION_STATUS[action], ...(action === 'restore' ? { reportsCount: 0 } : {}) })
+    .where(eq(row.id, id))
+    .returning({ status: row.status });
+  return updated?.status ?? null;
+}
+
+/**
+ * Takes a user's likes off other templates' counters. Account deletion calls it first: the like rows
+ * cascade away with the user, and without this the counters would keep counting them.
+ */
+export async function withdrawLikesOf(userId: string): Promise<void> {
+  await db
+    .update(row)
+    .set({ likesCount: sql`greatest(${row.likesCount} - 1, 0)` })
+    .where(sql`${row.id} in (select template_id from template_likes where user_id = ${userId})`);
+}

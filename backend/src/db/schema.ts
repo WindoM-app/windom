@@ -1,5 +1,18 @@
-import { pgTable, uuid, text, timestamp, boolean, index, uniqueIndex, integer, jsonb } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  boolean,
+  index,
+  uniqueIndex,
+  integer,
+  jsonb,
+  primaryKey,
+  customType,
+  check,
+} from 'drizzle-orm/pg-core';
+import { relations, sql } from 'drizzle-orm';
 
 // ── Users ──────────────────────────────────────────────────────────────────
 
@@ -169,6 +182,92 @@ export const auditLogs = pgTable(
   (table) => [
     index('audit_logs_user_created_idx').on(table.userId, table.createdAt),
     index('audit_logs_created_idx').on(table.createdAt),
+  ],
+);
+
+// ── Community templates (public gallery) ───────────────────────────────────
+
+/** Moderation state. `hidden`: auto-hidden by reports, awaiting review. `removed`: taken down by an admin. */
+export const TEMPLATE_STATUSES = ['visible', 'hidden', 'removed'] as const;
+export type TemplateStatus = (typeof TEMPLATE_STATUSES)[number];
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+/**
+ * A layout a verified user published for everyone. `data` holds the validated SavedTemplate
+ * envelope without id/name (layout geometry, appearance, widget visibility only - never tokens).
+ * `search` is a tsvector written by the service on every insert/update, not a generated column
+ * (array_to_string is not immutable, which Postgres requires of a generation expression).
+ */
+export const communityTemplates = pgTable(
+  'community_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::text[]`),
+    data: jsonb('data').notNull(),
+    /** The layout grid version of `data`; clients refuse a version newer than their own. */
+    v: integer('v').notNull(),
+    /** Oldest extension version that can apply it, when the author said so. */
+    minApp: text('min_app'),
+    likesCount: integer('likes_count').notNull().default(0),
+    reportsCount: integer('reports_count').notNull().default(0),
+    status: text('status').$type<TemplateStatus>().notNull().default('visible'),
+    search: tsvector('search')
+      .notNull()
+      .default(sql`''::tsvector`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check('community_templates_status_chk', sql`${table.status} in ('visible', 'hidden', 'removed')`),
+    index('community_templates_status_created_idx').on(table.status, table.createdAt),
+    index('community_templates_status_likes_idx').on(table.status, table.likesCount),
+    index('community_templates_search_idx').using('gin', table.search),
+    index('community_templates_tags_idx').using('gin', table.tags),
+    index('community_templates_author_idx').on(table.authorId),
+  ],
+);
+
+export const templateLikes = pgTable(
+  'template_likes',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => communityTemplates.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.templateId] }),
+    index('template_likes_template_idx').on(table.templateId),
+  ],
+);
+
+export const templateReports = pgTable(
+  'template_reports',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => communityTemplates.id, { onDelete: 'cascade' }),
+    reason: text('reason').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.templateId] }),
+    index('template_reports_template_idx').on(table.templateId),
   ],
 );
 

@@ -114,7 +114,7 @@ const dropUnknownWidgets = (value: unknown): unknown =>
     : value;
 const gridLayoutSchema = z.preprocess(dropUnknownWidgets, z.array(gridItemSchema).max(40));
 /** Optional widgets (sidebar sections, search) the user put on the grid. */
-const pinnedSchema = z.array(z.string().min(1).max(32)).max(20);
+export const pinnedSchema = z.array(z.string().min(1).max(32)).max(20);
 
 const clockSchema = z.object({
   timeFormat: z.enum(['12h', '24h']),
@@ -133,7 +133,7 @@ const clockSchema = z.object({
  * which show, and how the clock looks. No narrow layout: the extension keeps the whole
  * `layout` section under chrome.storage.sync's 8 KB per item.
  */
-const savedTemplateSchema = z.object({
+export const savedTemplateSchema = z.object({
   /** The grid its places are in; without it the next pull would read a v2 template as v1 and double it. */
   v: layoutVersionSchema.optional(),
   id: z.string().min(1).max(40),
