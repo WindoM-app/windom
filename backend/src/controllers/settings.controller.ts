@@ -3,6 +3,13 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import * as settingsService from '../services/settings.service.js';
 
 const quickLinkSchema = z.object({
+  /** The extension's own id for the link (`n` + 8 chars, or a seeded one); kept so a sync does not re-derive it. */
+  id: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   name: z.string().max(100),
   url: z
     .url()
@@ -188,6 +195,7 @@ export const settingsSectionSchema = z.object({
       showLinks: z.boolean(),
       showFocus: z.boolean(),
       showQuotes: z.boolean(),
+      siteIcons: z.boolean(),
       quoteSource: z.enum(['local', 'api']),
       quickLinks: z.array(quickLinkSchema).max(50),
     })

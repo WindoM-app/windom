@@ -335,3 +335,34 @@ describe('settings dashboard layout', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 });
+
+describe('quick link ids and site icons sync', () => {
+  const put = (payload: object) => app.inject({ method: 'PUT', url: '/settings', headers: { authorization }, payload });
+
+  it('keeps link ids and widgets.siteIcons through a save', async () => {
+    const widgets = { siteIcons: true, quickLinks: [{ id: 'nab12cd34', name: 'Example', url: 'https://example.com' }] };
+    expect((await put({ widgets })).statusCode).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('user-1', { widgets });
+  });
+
+  it.each(['', 'has space', 'a/b', '<x>', 'x'.repeat(65)])('rejects link id %j', async (id) => {
+    const response = await put({ widgets: { quickLinks: [{ id, name: 'Example', url: 'https://example.com' }] } });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('rejects a non-boolean siteIcons', async () => {
+    expect((await put({ widgets: { siteIcons: 'yes' } })).statusCode).toBe(400);
+  });
+
+  it('still strips unknown link and widget keys', async () => {
+    await put({ widgets: { evil: 1, quickLinks: [{ id: 'a1', name: 'E', url: 'https://example.com', evil: 1 }] } });
+    expect(saveSettings).toHaveBeenCalledWith('user-1', {
+      widgets: { quickLinks: [{ id: 'a1', name: 'E', url: 'https://example.com' }] },
+    });
+  });
+
+  it('still rejects oversize names and urls', async () => {
+    const link = { name: 'n'.repeat(101), url: 'https://example.com' };
+    expect((await put({ widgets: { quickLinks: [link] } })).statusCode).toBe(400);
+  });
+});

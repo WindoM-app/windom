@@ -162,7 +162,7 @@ export const SETTINGS_EXPORTED: Readonly<Record<string, readonly string[]>> = {
   clock: ['timeFormat', 'showSeconds', 'leadingZero', 'style', 'color', 'size', 'weight', 'showDate', 'dateFormat'],
   background: ['source', 'unsplashCollectionId'],
   weather: ['show', 'unit', 'location'],
-  widgets: ['showLinks', 'showFocus', 'showQuotes', 'quoteSource', 'quickLinks'],
+  widgets: ['showLinks', 'showFocus', 'showQuotes', 'siteIcons', 'quoteSource', 'quickLinks'],
   integrations: ['calendar', 'spotify', 'gmail', 'finance', 'github'],
   layout: ['v', 'items', 'small', 'template', 'pinned', 'off'],
   templates: ['saved'],
