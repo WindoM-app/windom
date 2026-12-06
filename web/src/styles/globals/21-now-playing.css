@@ -23,7 +23,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border-radius: var(--r-card);
+  border-radius: var(--tile-r, var(--r-card));
   color: white;
   overflow: hidden;
 }

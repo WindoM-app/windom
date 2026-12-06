@@ -3,7 +3,7 @@
    The one place a widget's glass, tint, outline, colour, shadow and
    effects are painted. lib/grid-engine/appearance.ts sets, from a tile's
    `ap`, the attributes `data-surface` / `data-fx` and the properties
-   --ap-c (colour), --ap-fg (ink on solid), --ap-shadow, --ap-radius.
+   --ap-c (colour), --ap-fg (ink on solid), --ap-shadow, --ap-rr (corner radius, percent; 03-grid turns it into --tile-r).
    A tile with no `data-surface` was never styled and keeps its widget's
    own look. glass.css loads after this file, so the rules that quiet a
    widget's built-in glass are written to outrank it.
@@ -33,7 +33,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: var(--ap-radius, var(--r-card));
+  border-radius: var(--tile-r, var(--r-card));
   pointer-events: none;
 }
 .grid-tile[data-surface]::before {
@@ -335,4 +335,8 @@
 .appearance-reset:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.radius-control {
+  display: grid;
+  gap: var(--space-2);
 }

@@ -42,6 +42,17 @@ export const EFFECTS: readonly { id: Effect; label: string }[] = [
 
 export const MAX_SHADOW = 3;
 const MAX_RADIUS = 4;
+export const MAX_RR = 100;
+
+/** The legacy presets r 0..4 as the continuous radius rr (percent of the short side). */
+const LEGACY_RR = [0, 12, 25, 45, 100] as const;
+
+/** The corner radius a tile paints with (percent of its short side), or undefined for the widget's own. */
+export function radiusOf(ap: ItemAppearance | undefined): number | undefined {
+  if (!ap) return undefined;
+  if (isIntIn(ap.rr, 0, MAX_RR)) return ap.rr;
+  return isIntIn(ap.r, 0, MAX_RADIUS) ? LEGACY_RR[ap.r] : undefined;
+}
 
 /** The widgets built with glass of their own; the rest have none until someone gives them a surface. */
 const GLASS_WIDGETS: ReadonlySet<WidgetId> = new Set([
@@ -127,8 +138,8 @@ export function normaliseAp(raw: unknown, id: WidgetId): ItemAppearance | undefi
     const e = EFFECTS.map((x) => x.id).filter((x) => (v.e as unknown[]).includes(x));
     if (e.length) out.e = e;
   }
-  if (isIntIn(v.r, 0, MAX_RADIUS)) out.r = v.r;
-  if (isIntIn(v.rr, 0, 100)) out.rr = v.rr;
+  if (isIntIn(v.rr, 0, MAX_RR)) out.rr = v.rr;
+  else if (isIntIn(v.r, 0, MAX_RADIUS)) out.r = v.r;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -139,7 +150,6 @@ const SHADOWS = [
   '0 8px 24px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.16)',
   '0 18px 48px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.24)',
 ];
-const RADII = ['0px', '8px', '16px', '28px', '999px'];
 
 /**
  * The tile's appearance as props: custom properties and the two data
@@ -157,7 +167,8 @@ export function apProps(
   const colour = clean.c ?? DEFAULT_COLOUR[surface];
   const style: Record<string, string> = { '--ap-c': colour, '--ap-shadow': SHADOWS[clean.sh ?? 0] };
   if (surface === 's') style['--ap-fg'] = readableOn(colour);
-  if (clean.r !== undefined) style['--ap-radius'] = RADII[clean.r];
+  const rr = radiusOf(clean);
+  if (rr !== undefined) style['--ap-rr'] = String(rr);
   return {
     'data-surface': surface,
     ...(clean.e ? { 'data-fx': clean.e.join(' ') } : {}),

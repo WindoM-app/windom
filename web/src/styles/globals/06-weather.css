@@ -7,14 +7,14 @@
   align-items: center;
   height: var(--ctl-h);
   max-width: 100%;
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
   overflow: hidden;
   padding: 0;
   gap: 0;
   transition: border-radius var(--dur-sm) var(--spring);
 }
 .weather-widget--open {
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
 }
 
 /* ── Circle core - always visible ─────────────────────────── */

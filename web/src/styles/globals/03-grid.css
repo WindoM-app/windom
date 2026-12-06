@@ -23,6 +23,8 @@
    (Unregistered, so the cq units resolve where --u is used, in the tile.) */
 .grid-tile {
   container-type: size;
+  /* One continuous corner radius (#645): --ap-rr percent of the short side, 100 = pill. Unset when the tile has no rr, so var(--tile-r, own) falls back. cq units resolve where it is used, in the tile. */
+  --tile-r: calc(min(100cqi, 100cqb) * var(--ap-rr) / 200);
   --u: min(calc(100cqi / var(--span-w, 1)), calc(100cqb / var(--span-h, 1)));
   /* One row of controls (a pill, a dock row, a search box): about two cells
      tall, and never taller than the tile it is in. Everything that was a fixed
@@ -384,12 +386,13 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   display: flex;
   height: 100%;
   min-height: 0;
-  border-radius: var(--r-card);
+  border-radius: var(--tile-r, var(--r-card));
 }
 .grid-card-scroll {
   flex: 1;
   min-height: 0;
-  padding: var(--space-4);
+  /* A round corner (#645) would cut the first line: inset by ~30% of the radius. */
+  padding: max(var(--space-4), calc(var(--tile-r, 0px) * 0.3));
   overflow-y: auto;
 }
 .grid-card:has(.grid-card-scroll:empty) {
@@ -402,7 +405,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   height: 100%;
   max-height: calc(var(--ctl-h) * 1.1);
   padding: 0 calc(var(--ctl-h) * 0.3);
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
 }
 .grid-search svg {
   flex-shrink: 0;

@@ -8,12 +8,14 @@ import {
   defaultColour,
   defaultSurface,
   normaliseAp,
+  radiusOf,
   type Effect,
   type ItemAppearance,
   type Surface,
 } from '../../lib/grid-engine/appearance';
 import { Z_MAX, Z_MIN, isLayered } from '../../lib/grid-engine/layers';
 import { ColourField } from '../ui/ColourField';
+import { RadiusControl } from '../ui/RadiusControl';
 import { Segmented } from '../ui/Segmented';
 import { Stepper } from '../ui/Stepper';
 
@@ -95,6 +97,7 @@ export function AppearanceEditor({ item, anchor, onChange, onLayer, onClose }: P
       {HAS_COLOUR.has(surface) && (
         <ColourField label="Colour" value={ap.c ?? defaultColour(surface)} onChange={(c) => change({ c })} />
       )}
+      <RadiusControl value={radiusOf(ap)} onChange={(rr) => change({ rr, r: undefined })} />
       <div className="appearance-row">
         <span className="appearance-name">Shadow</span>
         <Stepper label="Shadow" value={ap.sh ?? 0} min={0} max={MAX_SHADOW} onChange={(sh) => change({ sh })} />

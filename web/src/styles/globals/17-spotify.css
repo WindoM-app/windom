@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   flex-direction: row;
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
   overflow: hidden;
   cursor: default;
   flex-shrink: 0;
@@ -20,7 +20,7 @@
 .spotify-dock--open,
 .spotify-dock:focus-within {
   width: 376px;
-  border-radius: var(--r-pill);
+  border-radius: var(--tile-r, var(--r-pill));
 }
 
 /* ── Expandable panel (left side, grows when hovered) ─────────── */
