@@ -1,5 +1,6 @@
 /** The two ways of reaching Spotify, behind one shape. */
 import * as server from './spotify-api';
+import type { SpotifyApi } from './spotify-api';
 import { deviceTokenSource } from './spotify-device';
 import { createSpotifyClient } from './spotify-direct';
 
@@ -8,4 +9,4 @@ export type SpotifySource = 'device' | 'server';
 
 export const deviceSpotify = createSpotifyClient(deviceTokenSource);
 
-export const spotifyFor = (source: SpotifySource) => (source === 'device' ? deviceSpotify : server);
+export const spotifyFor = (source: SpotifySource): SpotifyApi => (source === 'device' ? deviceSpotify : server);

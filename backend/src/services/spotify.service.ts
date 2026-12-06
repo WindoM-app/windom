@@ -14,10 +14,37 @@ export type SpotifyError =
 
 export type PlaybackCommand = 'play' | 'pause' | 'next' | 'previous';
 
+/** Spotify answers 429 with how long to wait; it travels with the error. */
+export type SpotifyResult<T> = { ok: true; data: T } | { ok: false; error: SpotifyError; retryAfter?: number };
+
+type RepeatMode = 'off' | 'track' | 'context';
+
+/** A command for the device in use that carries a value. */
+export type PlayerAction =
+  | { kind: 'volume'; percent: number }
+  | { kind: 'seek'; ms: number }
+  | { kind: 'shuffle'; on: boolean }
+  | { kind: 'repeat'; mode: RepeatMode }
+  | { kind: 'queue'; uri: string }
+  | { kind: 'transfer'; deviceId: string; play?: boolean };
+
+export type SpotifyProduct = 'premium' | 'free' | 'unknown';
+
+export interface SpotifyDeviceInfo {
+  id: string;
+  name: string;
+  type: string;
+  isActive: boolean;
+  volume: number | null;
+  isRestricted: boolean;
+}
+
 const VALID_TIME_RANGES = ['short_term', 'medium_term', 'long_term'] as const;
 type TimeRange = (typeof VALID_TIME_RANGES)[number];
 
 interface SpotifyTrack {
+  /** Missing for local files. */
+  id?: string | null;
   name: string;
   artist: string;
   album: string;
@@ -30,9 +57,14 @@ interface NowPlayingResult {
   isPlaying: boolean;
   progressMs?: number;
   track: SpotifyTrack | null;
+  volume?: number | null;
+  shuffle?: boolean;
+  repeat?: RepeatMode;
+  deviceName?: string | null;
 }
 
 interface RawSpotifyTrack {
+  id?: string | null;
   name: string;
   artists: Array<{ name: string }>;
   album: { name: string; images: Array<{ url: string }> };
@@ -44,6 +76,7 @@ interface RawSpotifyTrack {
 /** A podcast episode; only returned when `additional_types=episode` is asked for. */
 interface RawSpotifyEpisode {
   type: 'episode';
+  id?: string | null;
   name: string;
   show?: { name: string; images?: Array<{ url: string }> };
   images?: Array<{ url: string }>;
@@ -55,6 +88,9 @@ interface SpotifyNowPlayingResponse {
   is_playing: boolean;
   progress_ms: number;
   item: RawSpotifyTrack | RawSpotifyEpisode | null;
+  device?: SpotifyDevice | null;
+  shuffle_state?: boolean;
+  repeat_state?: RepeatMode;
 }
 
 interface SpotifyTopTracksResponse {
@@ -63,6 +99,9 @@ interface SpotifyTopTracksResponse {
 
 interface SpotifyDevice {
   id: string | null;
+  name?: string;
+  type?: string;
+  volume_percent?: number | null;
   is_active?: boolean;
   /** Spotify accepts no Web API commands for a restricted device. */
   is_restricted?: boolean;
@@ -84,6 +123,28 @@ const COMMAND_CONFIG: Record<PlaybackCommand, { method: 'PUT' | 'POST'; endpoint
   previous: { method: 'POST', endpoint: '/me/player/previous' },
 };
 
+/** The query string and verb for a command that carries a value; the device is added by the caller. */
+function actionRequest(action: Exclude<PlayerAction, { kind: 'transfer' }>): [string, 'PUT' | 'POST', URLSearchParams] {
+  switch (action.kind) {
+    case 'volume':
+      return ['/me/player/volume', 'PUT', new URLSearchParams({ volume_percent: String(action.percent) })];
+    case 'seek':
+      return ['/me/player/seek', 'PUT', new URLSearchParams({ position_ms: String(action.ms) })];
+    case 'shuffle':
+      return ['/me/player/shuffle', 'PUT', new URLSearchParams({ state: String(action.on) })];
+    case 'repeat':
+      return ['/me/player/repeat', 'PUT', new URLSearchParams({ state: action.mode })];
+    case 'queue':
+      return ['/me/player/queue', 'POST', new URLSearchParams({ uri: action.uri })];
+  }
+}
+
+/** Starts playing on `deviceId`, moving playback there. */
+const transferRequest = (deviceId: string, play: boolean): [string, RequestInit] => [
+  '/me/player',
+  { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play }) },
+];
+
 /** The request that carries out `command` on a device. */
 function commandRequest(
   command: PlaybackCommand,
@@ -100,15 +161,22 @@ function commandRequest(
     ];
   }
   // An idle device has nothing to resume; transferring playback to it does.
-  if (command === 'play' && !isActive) {
-    return ['/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: true }) }];
-  }
+  if (command === 'play' && !isActive) return transferRequest(deviceId, true);
   const { method, endpoint } = COMMAND_CONFIG[command];
   return [`${endpoint}?device_id=${device}`, { method }];
 }
 
+/** The request that carries out `action` on a device. */
+function playerActionRequest(action: PlayerAction, deviceId: string): [path: string, init: RequestInit] {
+  if (action.kind === 'transfer') return transferRequest(action.deviceId, action.play ?? false);
+  const [endpoint, method, params] = actionRequest(action);
+  params.set('device_id', deviceId);
+  return [`${endpoint}?${params}`, { method }];
+}
+
 function normalizeTrack(item: RawSpotifyTrack): SpotifyTrack {
   return {
+    id: item.id,
     name: item.name,
     artist: item.artists.map((a) => a.name).join(', '),
     album: item.album.name,
@@ -122,6 +190,7 @@ function normalizeItem(item: RawSpotifyTrack | RawSpotifyEpisode): SpotifyTrack 
   if (!('type' in item) || item.type !== 'episode') return normalizeTrack(item as RawSpotifyTrack);
   const show = item.show?.name ?? '';
   return {
+    id: item.id,
     name: item.name,
     artist: show,
     album: show,
@@ -131,12 +200,22 @@ function normalizeItem(item: RawSpotifyTrack | RawSpotifyEpisode): SpotifyTrack 
   };
 }
 
+/** Seconds Spotify asked us to wait, from a 429. */
+function retryAfterOf(res: Response): number | undefined {
+  const seconds = Math.ceil(Number(res.headers?.get?.('Retry-After')));
+  return seconds > 0 ? Math.min(seconds, 3600) : undefined;
+}
+
 /** The failures every Spotify endpoint shares. */
-function errorForStatus(status: number): SpotifyError {
-  if (status === 401) return 'TOKEN_REFRESH_REVOKED';
-  if (status === 403) return 'FORBIDDEN';
-  if (status === 429) return 'RATE_LIMITED';
-  return 'API_ERROR';
+function failFor(res: Response): Extract<SpotifyResult<never>, { ok: false }> {
+  const { status } = res;
+  if (status === 401) return { ok: false, error: 'TOKEN_REFRESH_REVOKED' };
+  if (status === 403) return { ok: false, error: 'FORBIDDEN' };
+  if (status === 429) {
+    const retryAfter = retryAfterOf(res);
+    return { ok: false, error: 'RATE_LIMITED', ...(retryAfter ? { retryAfter } : {}) };
+  }
+  return { ok: false, error: 'API_ERROR' };
 }
 
 /** A Spotify call that answers null, rather than throwing, when the network fails. */
@@ -151,7 +230,7 @@ async function spotifyFetch(token: string, path: string, init: RequestInit = {})
   }
 }
 
-async function getSpotifyToken(userId: string): Promise<Result<string, SpotifyError>> {
+async function getSpotifyToken(userId: string): Promise<SpotifyResult<string>> {
   const [account] = await db
     .select()
     .from(oauthAccounts)
@@ -187,7 +266,7 @@ async function resolveDevice(token: string): Promise<Result<{ id: string; isActi
 
   const devicesRes = await spotifyFetch(token, '/me/player/devices');
   if (!devicesRes) return { ok: false, error: 'API_ERROR' };
-  if (!devicesRes.ok) return { ok: false, error: errorForStatus(devicesRes.status) };
+  if (!devicesRes.ok) return failFor(devicesRes);
 
   const { devices } = (await devicesRes.json()) as SpotifyDevicesResponse;
   const usable = devices.filter((d): d is SpotifyDevice & { id: string } => !!d.id && !d.is_restricted);
@@ -203,12 +282,14 @@ async function resolveDevice(token: string): Promise<Result<{ id: string; isActi
  */
 async function explainForbidden(
   token: string,
-  command: PlaybackCommand,
+  command: PlaybackCommand | undefined,
   res: Response,
-): Promise<Result<void, SpotifyError>> {
+): Promise<SpotifyResult<void>> {
   const body = (await res.json().catch(() => null)) as { error?: { reason?: string; message?: string } } | null;
   const detail = `${body?.error?.reason ?? ''} ${body?.error?.message ?? ''}`;
   if (/premium/i.test(detail)) return { ok: false, error: 'PREMIUM_REQUIRED' };
+  // A connection made before a scope was asked for; the client can fix it by reconnecting.
+  if (/scope/i.test(detail)) return { ok: false, error: 'SCOPE_MISSING' };
 
   if (command === 'play' || command === 'pause') {
     const stateRes = await spotifyFetch(token, '/me/player');
@@ -220,6 +301,16 @@ async function explainForbidden(
   return { ok: false, error: /restriction/i.test(detail) ? 'RESTRICTED' : 'FORBIDDEN' };
 }
 
+/** What the player reports besides the track: the device's volume and name, shuffle and repeat. */
+function playerFields(state: SpotifyNowPlayingResponse): Partial<NowPlayingResult> {
+  return {
+    volume: state.device?.volume_percent ?? null,
+    shuffle: state.shuffle_state === true,
+    repeat: state.repeat_state ?? 'off',
+    deviceName: state.device?.name ?? null,
+  };
+}
+
 // Short: it only has to absorb several tabs polling at once.
 const NOW_PLAYING_TTL_MS = 5_000;
 /**
@@ -227,11 +318,11 @@ const NOW_PLAYING_TTL_MS = 5_000;
  * nothing read in this window is worth keeping.
  */
 const COMMAND_SETTLE_MS = 5_000;
-const nowPlayingCache = new Map<string, { data: Result<NowPlayingResult, SpotifyError>; expiresAt: number }>();
+const nowPlayingCache = new Map<string, { data: SpotifyResult<NowPlayingResult>; expiresAt: number }>();
 const settlingUntil = new Map<string, number>();
 
-function cacheNowPlaying(userId: string, data: NowPlayingResult): Result<NowPlayingResult, SpotifyError> {
-  const result: Result<NowPlayingResult, SpotifyError> = { ok: true, data };
+function cacheNowPlaying(userId: string, data: NowPlayingResult): SpotifyResult<NowPlayingResult> {
+  const result: SpotifyResult<NowPlayingResult> = { ok: true, data };
   const until = settlingUntil.get(userId) ?? 0;
   if (Date.now() >= until) {
     settlingUntil.delete(userId);
@@ -240,7 +331,7 @@ function cacheNowPlaying(userId: string, data: NowPlayingResult): Result<NowPlay
   return result;
 }
 
-export async function getNowPlaying(userId: string): Promise<Result<NowPlayingResult, SpotifyError>> {
+export async function getNowPlaying(userId: string): Promise<SpotifyResult<NowPlayingResult>> {
   const cached = nowPlayingCache.get(userId);
   if (cached && Date.now() < cached.expiresAt) return cached.data;
 
@@ -248,20 +339,23 @@ export async function getNowPlaying(userId: string): Promise<Result<NowPlayingRe
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
   const token = tokenResult.data;
 
-  const res = await spotifyFetch(token, '/me/player/currently-playing?additional_types=episode');
+  const res = await spotifyFetch(token, '/me/player?additional_types=episode');
   if (!res) return { ok: false, error: 'API_ERROR' };
 
   if (res.status === 204) return cacheNowPlaying(userId, { isPlaying: false, track: null });
-  if (!res.ok) return { ok: false, error: errorForStatus(res.status) };
+  if (!res.ok) return failFor(res);
 
   const data = (await res.json()) as SpotifyNowPlayingResponse;
   // An advert has no item but is still playing.
-  if (!data.item) return cacheNowPlaying(userId, { isPlaying: data.is_playing === true, track: null });
+  if (!data.item) {
+    return cacheNowPlaying(userId, { isPlaying: data.is_playing === true, track: null, ...playerFields(data) });
+  }
 
   return cacheNowPlaying(userId, {
     isPlaying: data.is_playing,
     progressMs: data.progress_ms ?? 0,
     track: normalizeItem(data.item),
+    ...playerFields(data),
   });
 }
 
@@ -274,13 +368,14 @@ export function invalidateNowPlayingCache(userId: string): void {
 export function clearNowPlayingCacheForTest(): void {
   nowPlayingCache.clear();
   settlingUntil.clear();
+  profileCache.clear();
 }
 
 export async function getTopTracks(
   userId: string,
   limit: number,
   timeRange: string,
-): Promise<Result<SpotifyTrack[], SpotifyError>> {
+): Promise<SpotifyResult<SpotifyTrack[]>> {
   const tokenResult = await getSpotifyToken(userId);
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
   const token = tokenResult.data;
@@ -293,39 +388,124 @@ export async function getTopTracks(
   const params = new URLSearchParams({ limit: String(safeLimit), time_range: safeRange });
   const res = await spotifyFetch(token, `/me/top/tracks?${params}`);
   if (!res) return { ok: false, error: 'API_ERROR' };
-  if (!res.ok) return { ok: false, error: errorForStatus(res.status) };
+  if (!res.ok) return failFor(res);
 
   const data = (await res.json()) as SpotifyTopTracksResponse;
   return { ok: true, data: (data.items ?? []).map(normalizeTrack) };
 }
 
-export async function sendPlaybackCommand(
+/** Runs one player command; whatever it changes makes every cached answer wrong. */
+async function runCommand(
   userId: string,
-  command: PlaybackCommand,
-  options: { contextUri?: string } = {},
-): Promise<Result<void, SpotifyError>> {
+  forbiddenFor: PlaybackCommand | undefined,
+  build: (device: { id: string; isActive: boolean }) => [path: string, init: RequestInit],
+  needsDevice = true,
+): Promise<SpotifyResult<void>> {
   const tokenResult = await getSpotifyToken(userId);
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
   const token = tokenResult.data;
 
-  const device = await resolveDevice(token);
-  if (!device.ok) return device;
-  const { id, isActive } = device.data;
-
-  const contextUri = command === 'play' ? options.contextUri : undefined;
-  const res = await spotifyFetch(token, ...commandRequest(command, id, isActive, contextUri));
+  let device = { id: '', isActive: false };
+  if (needsDevice) {
+    const resolved = await resolveDevice(token);
+    if (!resolved.ok) return resolved;
+    device = resolved.data;
+  }
+  const res = await spotifyFetch(token, ...build(device));
   if (!res) return { ok: false, error: 'API_ERROR' };
 
   if (!res.ok) {
-    if (res.status === 403) return explainForbidden(token, command, res);
+    if (res.status === 403) return explainForbidden(token, forbiddenFor, res);
     // 404 is Spotify's "no active device": it vanished between lookup and command.
-    return { ok: false, error: res.status === 404 ? 'NO_DEVICE' : errorForStatus(res.status) };
+    return res.status === 404 ? { ok: false, error: 'NO_DEVICE' } : failFor(res);
   }
 
-  // The command just made every cached answer wrong.
   invalidateNowPlayingCache(userId);
   settlingUntil.set(userId, Date.now() + COMMAND_SETTLE_MS);
   return { ok: true, data: undefined };
+}
+
+export function sendPlaybackCommand(
+  userId: string,
+  command: PlaybackCommand,
+  options: { contextUri?: string } = {},
+): Promise<SpotifyResult<void>> {
+  const contextUri = command === 'play' ? options.contextUri : undefined;
+  return runCommand(userId, command, ({ id, isActive }) => commandRequest(command, id, isActive, contextUri));
+}
+
+/** Volume, seek, shuffle, repeat, queue and transfer. Transfer names its own device. */
+export function sendPlayerAction(userId: string, action: PlayerAction): Promise<SpotifyResult<void>> {
+  return runCommand(userId, undefined, ({ id }) => playerActionRequest(action, id), action.kind !== 'transfer');
+}
+
+/** Save or remove one track in the user's library. Needs `user-library-modify`. */
+export function setTrackLiked(userId: string, id: string, on: boolean): Promise<SpotifyResult<void>> {
+  const request: [string, RequestInit] = [
+    `/me/tracks?ids=${encodeURIComponent(id)}`,
+    { method: on ? 'PUT' : 'DELETE' },
+  ];
+  return runCommand(userId, undefined, () => request, false);
+}
+
+/** Every device Spotify knows for this user. */
+export async function getDevices(userId: string): Promise<SpotifyResult<SpotifyDeviceInfo[]>> {
+  const result = await libraryGet<SpotifyDevicesResponse>(userId, '/me/player/devices');
+  if (!result.ok) return result;
+  const devices = (result.data.devices ?? [])
+    .filter((d): d is SpotifyDevice & { id: string } => !!d.id)
+    .map((d) => ({
+      id: d.id,
+      name: d.name ?? '',
+      type: d.type ?? 'Unknown',
+      isActive: d.is_active === true,
+      volume: d.volume_percent ?? null,
+      isRestricted: d.is_restricted === true,
+    }));
+  return { ok: true, data: devices };
+}
+
+const QUEUE_LIMIT = 10;
+
+/** What plays next, capped; read only. */
+export async function getQueue(userId: string): Promise<SpotifyResult<SpotifyTrack[]>> {
+  const result = await libraryGet<{ queue?: Array<RawSpotifyTrack | RawSpotifyEpisode | null> }>(
+    userId,
+    '/me/player/queue',
+  );
+  if (!result.ok) return result;
+  const queue = (result.data.queue ?? []).filter((i): i is RawSpotifyTrack | RawSpotifyEpisode => !!i);
+  return { ok: true, data: queue.slice(0, QUEUE_LIMIT).map(normalizeItem) };
+}
+
+/** Which of these tracks (at most 50) are saved. Needs `user-library-read`. */
+export async function getLikedState(userId: string, ids: string[]): Promise<SpotifyResult<Record<string, boolean>>> {
+  const result = await libraryGet<boolean[]>(
+    userId,
+    `/me/tracks/contains?ids=${ids.map(encodeURIComponent).join(',')}`,
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: Object.fromEntries(ids.map((id, i) => [id, result.data[i] === true])) };
+}
+
+const PROFILE_TTL_MS = 60 * 60_000;
+const profileCache = new Map<string, { product: SpotifyProduct; expiresAt: number }>();
+
+/**
+ * The account's plan, from /me (needs `user-read-private`; without it Spotify
+ * leaves `product` out and this says 'unknown'). Read once an hour: a plan
+ * rarely changes, and the 403 inference still covers the gap.
+ */
+export async function getProduct(userId: string): Promise<SpotifyResult<SpotifyProduct>> {
+  const cached = profileCache.get(userId);
+  if (cached && Date.now() < cached.expiresAt) return { ok: true, data: cached.product };
+  const result = await libraryGet<{ product?: string }>(userId, '/me');
+  if (!result.ok) return result;
+  const { product } = result.data;
+  const known: SpotifyProduct =
+    product === 'premium' ? 'premium' : product === 'free' || product === 'open' ? 'free' : 'unknown';
+  profileCache.set(userId, { product: known, expiresAt: Date.now() + PROFILE_TTL_MS });
+  return { ok: true, data: known };
 }
 
 // ── Your music ─────────────────────────────────────────────────────────────
@@ -390,18 +570,18 @@ interface RawPage<T> {
  * library scopes (a connection made before they were asked for), and that
  * is the one case the client can fix by reconnecting.
  */
-async function libraryError(res: Response): Promise<SpotifyError> {
-  if (res.status !== 403) return errorForStatus(res.status);
+async function libraryError(res: Response): Promise<Extract<SpotifyResult<never>, { ok: false }>> {
+  if (res.status !== 403) return failFor(res);
   const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-  return /scope/i.test(body?.error?.message ?? '') ? 'SCOPE_MISSING' : 'FORBIDDEN';
+  return { ok: false, error: /scope/i.test(body?.error?.message ?? '') ? 'SCOPE_MISSING' : 'FORBIDDEN' };
 }
 
-async function libraryGet<T>(userId: string, path: string): Promise<Result<T, SpotifyError>> {
+async function libraryGet<T>(userId: string, path: string): Promise<SpotifyResult<T>> {
   const tokenResult = await getSpotifyToken(userId);
   if (!tokenResult.ok) return { ok: false, error: tokenResult.error };
   const res = await spotifyFetch(tokenResult.data, path);
   if (!res) return { ok: false, error: 'API_ERROR' };
-  if (!res.ok) return { ok: false, error: await libraryError(res) };
+  if (!res.ok) return libraryError(res);
   return { ok: true, data: (await res.json()) as T };
 }
 
@@ -459,7 +639,7 @@ function safeOffset(offset: number): number {
   return Number.isInteger(offset) && offset >= 0 ? Math.min(offset, 10_000) : 0;
 }
 
-export async function getMyPlaylists(userId: string, offset: number): Promise<Result<LibraryPage, SpotifyError>> {
+export async function getMyPlaylists(userId: string, offset: number): Promise<SpotifyResult<LibraryPage>> {
   const params = new URLSearchParams({ limit: String(LIBRARY_PAGE_SIZE), offset: String(safeOffset(offset)) });
   const result = await libraryGet<RawPage<RawPlaylist | null>>(userId, `/me/playlists?${params}`);
   if (!result.ok) return result;
@@ -469,7 +649,7 @@ export async function getMyPlaylists(userId: string, offset: number): Promise<Re
   };
 }
 
-export async function getMyAlbums(userId: string, offset: number): Promise<Result<LibraryPage, SpotifyError>> {
+export async function getMyAlbums(userId: string, offset: number): Promise<SpotifyResult<LibraryPage>> {
   const params = new URLSearchParams({ limit: String(LIBRARY_PAGE_SIZE), offset: String(safeOffset(offset)) });
   const result = await libraryGet<RawPage<{ album: RawAlbum | null }>>(userId, `/me/albums?${params}`);
   if (!result.ok) return result;
@@ -480,7 +660,7 @@ export async function getMyAlbums(userId: string, offset: number): Promise<Resul
 }
 
 /** Liked Songs, read from the user's library. */
-export async function getLiked(userId: string): Promise<Result<LikedSummary, SpotifyError>> {
+export async function getLiked(userId: string): Promise<SpotifyResult<LikedSummary>> {
   const liked = await libraryGet<{ total: number; items: Array<{ track?: RawSpotifyTrack | null }> }>(
     userId,
     '/me/tracks?limit=1',

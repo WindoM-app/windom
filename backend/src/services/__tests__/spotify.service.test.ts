@@ -16,6 +16,12 @@ import {
   getMyPlaylists,
   getMyAlbums,
   getLiked,
+  sendPlayerAction,
+  setTrackLiked,
+  getDevices,
+  getQueue,
+  getLikedState,
+  getProduct,
 } from '../spotify.service.js';
 
 const mockDb = db as unknown as { select: ReturnType<typeof vi.fn> };
@@ -275,11 +281,11 @@ describe('a playback command and the now-playing cache', () => {
     );
   }
 
-  /** Device resolution precedes every command; this is the shortest valid path. */
-  const activeDevice = () => new Response(JSON.stringify({ device: { id: 'dev-1' } }), { status: 200 });
-
   const playingBody = (name: string) =>
-    new Response(JSON.stringify({ is_playing: true, progress_ms: 1000, item: { ...rawTrack, name } }), { status: 200 });
+    new Response(
+      JSON.stringify({ is_playing: true, progress_ms: 1000, item: { ...rawTrack, name }, device: { id: 'dev-1' } }),
+      { status: 200 },
+    );
 
   beforeEach(() => {
     dbReturnsAccount({ accessToken: 'enc', refreshToken: 'enc', expiresAt: new Date(Date.now() + 3_600_000) });
@@ -289,8 +295,7 @@ describe('a playback command and the now-playing cache', () => {
   it('serves a fresh track after next, rather than the cached previous one', async () => {
     let current = 'First Song';
     respond({
-      'currently-playing': () => playingBody(current),
-      'me/player': activeDevice,
+      'me/player': () => playingBody(current),
       'me/player/next': () => {
         current = 'Second Song';
         return new Response(null, { status: 204 });
@@ -311,9 +316,10 @@ describe('a playback command and the now-playing cache', () => {
   it('reflects a pause immediately instead of reporting still playing', async () => {
     let playing = true;
     respond({
-      'currently-playing': () =>
-        new Response(JSON.stringify({ is_playing: playing, progress_ms: 0, item: rawTrack }), { status: 200 }),
-      'me/player': activeDevice,
+      'me/player': () =>
+        new Response(JSON.stringify({ is_playing: playing, progress_ms: 0, item: rawTrack, device: { id: 'dev-1' } }), {
+          status: 200,
+        }),
       'me/player/pause': () => {
         playing = false;
         return new Response(null, { status: 204 });
@@ -331,7 +337,6 @@ describe('a playback command and the now-playing cache', () => {
 
   it('keeps the cache when the command failed, so a no-op costs no extra calls', async () => {
     respond({
-      'currently-playing': () => playingBody('First Song'),
       // No active device and an empty device list - the NO_DEVICE path.
       'me/player': () => new Response(null, { status: 204 }),
       'me/player/devices': () => new Response(JSON.stringify({ devices: [] }), { status: 200 }),
@@ -459,7 +464,7 @@ describe('what is playing', () => {
 
   it('shows a podcast episode under its show', async () => {
     spotifyApi({
-      'GET /me/player/currently-playing': [
+      'GET /me/player': [
         200,
         {
           is_playing: true,
@@ -476,7 +481,7 @@ describe('what is playing', () => {
 
   it('copes with a local file, which has no link or artwork', async () => {
     const item = { ...rawTrack, external_urls: {}, album: { name: '', images: [] } };
-    spotifyApi({ 'GET /me/player/currently-playing': [200, { is_playing: true, progress_ms: 0, item }] });
+    spotifyApi({ 'GET /me/player': [200, { is_playing: true, progress_ms: 0, item }] });
 
     const result = await getNowPlaying('user-1');
 
@@ -484,9 +489,9 @@ describe('what is playing', () => {
   });
 
   it('says an advert is playing even though it has no track', async () => {
-    spotifyApi({ 'GET /me/player/currently-playing': [200, { is_playing: true, item: null }] });
+    spotifyApi({ 'GET /me/player': [200, { is_playing: true, item: null }] });
 
-    expect(await getNowPlaying('user-1')).toEqual({ ok: true, data: { isPlaying: true, track: null } });
+    expect(await getNowPlaying('user-1')).toMatchObject({ ok: true, data: { isPlaying: true, track: null } });
   });
 
   it('does not keep what it reads while a command is settling', async () => {
@@ -495,7 +500,7 @@ describe('what is playing', () => {
       'GET /me/player': active,
       'POST /me/player/next': [204],
       // Spotify still reports the old track on the first read after the command.
-      'GET /me/player/currently-playing': [body('Old'), body('New')],
+      'GET /me/player': [body('Old'), body('New')],
     });
 
     await sendPlaybackCommand('user-1', 'next');
@@ -612,5 +617,203 @@ describe('your music', () => {
     const [url, init] = fetch.mock.calls[1] as [string, RequestInit];
     expect(url).toContain('/me/player/play?device_id=dev-1');
     expect(JSON.parse(init.body as string)).toEqual({ context_uri: 'spotify:album:c' });
+  });
+});
+
+// ── Volume, seek, shuffle, repeat, queue, transfer, like ───────────────────
+
+describe('player actions', () => {
+  beforeEach(() => {
+    dbReturnsAccount({ id: 'acct-1' });
+    mockGetToken.mockResolvedValue({ ok: true, data: 'token' });
+  });
+
+  it.each([
+    [{ kind: 'volume', percent: 40 }, 'PUT /me/player/volume'],
+    [{ kind: 'seek', ms: 9000 }, 'PUT /me/player/seek'],
+    [{ kind: 'shuffle', on: true }, 'PUT /me/player/shuffle'],
+    [{ kind: 'repeat', mode: 'track' }, 'PUT /me/player/repeat'],
+    [{ kind: 'queue', uri: 'spotify:track:abc' }, 'POST /me/player/queue'],
+  ] as const)('sends %j to the active device', async (action, key) => {
+    const calls = spotifyApi({ 'GET /me/player': active, [key]: [204] });
+
+    expect((await sendPlayerAction('user-1', action)).ok).toBe(true);
+
+    expect(calls[1]).toBe(key);
+  });
+
+  it('puts the value and the device in the query', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        urls.push(url);
+        return Promise.resolve(
+          url.endsWith('/me/player')
+            ? new Response(JSON.stringify({ device: { id: 'dev-1' } }), { status: 200 })
+            : new Response(null, { status: 204 }),
+        );
+      }),
+    );
+
+    await sendPlayerAction('user-1', { kind: 'repeat', mode: 'context' });
+
+    expect(urls[1]).toContain('/me/player/repeat?state=context&device_id=dev-1');
+  });
+
+  it('transfers without looking for a device first', async () => {
+    const calls = spotifyApi({ 'PUT /me/player': [204] });
+
+    await sendPlayerAction('user-1', { kind: 'transfer', deviceId: 'dev-2', play: true });
+
+    expect(calls).toEqual(['PUT /me/player {"device_ids":["dev-2"],"play":true}']);
+  });
+
+  it('does not start playing on transfer unless asked', async () => {
+    const calls = spotifyApi({ 'PUT /me/player': [204] });
+
+    await sendPlayerAction('user-1', { kind: 'transfer', deviceId: 'dev-2' });
+
+    expect(calls).toEqual(['PUT /me/player {"device_ids":["dev-2"],"play":false}']);
+  });
+
+  it('passes Retry-After on a 429', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}', { status: 429, headers: { 'Retry-After': '7' } }))),
+    );
+
+    expect(await sendPlayerAction('user-1', { kind: 'transfer', deviceId: 'd' })).toEqual({
+      ok: false,
+      error: 'RATE_LIMITED',
+      retryAfter: 7,
+    });
+  });
+
+  it('says PREMIUM_REQUIRED for a free account', async () => {
+    spotifyApi({
+      'GET /me/player': active,
+      'PUT /me/player/volume': [403, { error: { reason: 'PREMIUM_REQUIRED', message: 'Premium required' } }],
+    });
+
+    expect(await sendPlayerAction('user-1', { kind: 'volume', percent: 5 })).toEqual({
+      ok: false,
+      error: 'PREMIUM_REQUIRED',
+    });
+  });
+
+  it('says SCOPE_MISSING when the token lacks the scope', async () => {
+    spotifyApi({ 'PUT /me/tracks': [403, { error: { message: 'Insufficient client scope' } }] });
+
+    expect(await setTrackLiked('user-1', 'abc', true)).toEqual({ ok: false, error: 'SCOPE_MISSING' });
+  });
+
+  it('saves and removes a track', async () => {
+    const calls = spotifyApi({ 'PUT /me/tracks': [200], 'DELETE /me/tracks': [200] });
+
+    await setTrackLiked('user-1', 'abc', true);
+    await setTrackLiked('user-1', 'abc', false);
+
+    expect(calls).toEqual(['PUT /me/tracks', 'DELETE /me/tracks']);
+  });
+});
+
+describe('reading the player', () => {
+  beforeEach(() => {
+    dbReturnsAccount({ id: 'acct-1' });
+    mockGetToken.mockResolvedValue({ ok: true, data: 'token' });
+  });
+
+  it('lists devices with volume and restriction', async () => {
+    spotifyApi({
+      'GET /me/player/devices': [
+        200,
+        {
+          devices: [
+            { id: 'a', name: 'Phone', type: 'Smartphone', is_active: true, volume_percent: 30 },
+            { id: null, name: 'Gap', type: 'Speaker' },
+            { id: 'b', name: 'TV', type: 'TV', is_restricted: true, volume_percent: null },
+          ],
+        },
+      ],
+    });
+
+    expect(await getDevices('user-1')).toEqual({
+      ok: true,
+      data: [
+        { id: 'a', name: 'Phone', type: 'Smartphone', isActive: true, volume: 30, isRestricted: false },
+        { id: 'b', name: 'TV', type: 'TV', isActive: false, volume: null, isRestricted: true },
+      ],
+    });
+  });
+
+  it('caps the queue at ten', async () => {
+    spotifyApi({ 'GET /me/player/queue': [200, { queue: Array.from({ length: 25 }, () => rawTrack) }] });
+
+    const result = await getQueue('user-1');
+
+    expect(result.ok && result.data).toHaveLength(10);
+  });
+
+  it('answers which tracks are liked', async () => {
+    spotifyApi({ 'GET /me/tracks/contains': [200, [true, false]] });
+
+    expect(await getLikedState('user-1', ['a', 'b'])).toEqual({ ok: true, data: { a: true, b: false } });
+  });
+
+  it('reports volume, shuffle, repeat and device in now-playing', async () => {
+    spotifyApi({
+      'GET /me/player': [
+        200,
+        {
+          is_playing: true,
+          progress_ms: 1,
+          item: { ...rawTrack, id: 't1' },
+          shuffle_state: true,
+          repeat_state: 'track',
+          device: { id: 'd', name: 'Kitchen', volume_percent: 55 },
+        },
+      ],
+    });
+
+    const result = await getNowPlaying('user-1');
+
+    expect(result.ok && result.data).toMatchObject({
+      volume: 55,
+      shuffle: true,
+      repeat: 'track',
+      deviceName: 'Kitchen',
+      track: { id: 't1' },
+    });
+  });
+
+  it('surfaces Retry-After from now-playing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}', { status: 429, headers: { 'Retry-After': '12' } }))),
+    );
+
+    expect(await getNowPlaying('user-1')).toEqual({ ok: false, error: 'RATE_LIMITED', retryAfter: 12 });
+  });
+});
+
+describe('the plan', () => {
+  beforeEach(() => {
+    dbReturnsAccount({ id: 'acct-1' });
+    mockGetToken.mockResolvedValue({ ok: true, data: 'token' });
+  });
+
+  it.each([
+    ['premium', 'premium'],
+    ['free', 'free'],
+    ['open', 'free'],
+    [undefined, 'unknown'],
+  ])('reads product %s as %s, once', async (product, expected) => {
+    const calls = spotifyApi({ 'GET /me': [200, { product }] });
+
+    expect(await getProduct('user-1')).toEqual({ ok: true, data: expected });
+    await getProduct('user-1');
+
+    expect(calls).toHaveLength(1);
   });
 });

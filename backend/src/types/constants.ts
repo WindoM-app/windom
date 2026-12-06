@@ -52,7 +52,13 @@ export const SPOTIFY_SCOPES = [
   'playlist-read-private',
   'playlist-read-collaborative',
   'user-library-read',
+  // Like (2026-12): saves one track on request. user-read-private is how /me reports Premium.
+  'user-library-modify',
+  'user-read-private',
 ].join(' ');
+
+/** A track or episode the queue accepts. */
+export const SPOTIFY_ITEM_URI = /^spotify:(?:track|episode):[A-Za-z0-9]{22}$/;
 
 /** A context the play endpoint accepts: a playlist, an album, or a user's Liked Songs. */
 export const SPOTIFY_CONTEXT_URI =

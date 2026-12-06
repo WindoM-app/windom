@@ -10,7 +10,11 @@ import type {
   LikedSummary,
   NowPlaying,
   PlaybackAction,
+  PlayerAction,
+  RepeatMode,
+  SpotifyDeviceInfo,
   SpotifyFailure,
+  SpotifyProduct,
   SpotifyResult,
   SpotifyTrack,
 } from './spotify-api';
@@ -20,6 +24,8 @@ const API = 'https://api.spotify.com/v1';
 const TIMEOUT_MS = 10_000;
 
 interface RawTrack {
+  id?: string | null;
+  uri?: string;
   name: string;
   artists: Array<{ name: string }>;
   album: { name: string; images: Array<{ url: string }> };
@@ -31,6 +37,8 @@ interface RawTrack {
 /** A podcast episode; only returned when `additional_types=episode` is asked for. */
 interface RawEpisode {
   type: 'episode';
+  id?: string | null;
+  uri?: string;
   name: string;
   show?: { name: string; images?: Array<{ url: string }> };
   images?: Array<{ url: string }>;
@@ -44,12 +52,17 @@ interface Device {
   /** Spotify accepts no Web API commands for a restricted device. */
   is_restricted?: boolean;
   name?: string;
+  type?: string;
+  volume_percent?: number | null;
 }
 
 interface PlayerState {
   is_playing?: boolean;
-  device?: Device;
-  item?: { uri?: string } | null;
+  progress_ms?: number;
+  device?: Device | null;
+  item?: (RawTrack | RawEpisode) | null;
+  shuffle_state?: boolean;
+  repeat_state?: RepeatMode;
 }
 
 const COMMANDS: Record<PlaybackAction, { method: 'PUT' | 'POST'; path: string }> = {
@@ -59,10 +72,54 @@ const COMMANDS: Record<PlaybackAction, { method: 'PUT' | 'POST'; path: string }>
   previous: { method: 'POST', path: '/me/player/previous' },
 };
 
-const fail = (failure: SpotifyFailure) => ({ ok: false as const, failure });
+const fail = (failure: SpotifyFailure, retryAfter?: number) => ({
+  ok: false as const,
+  failure,
+  ...(retryAfter ? { retryAfter } : {}),
+});
+
+/** Spotify's own words for a 429: seconds to wait. */
+function failFor(res: Response): ReturnType<typeof fail> {
+  const { status } = res;
+  if (status === 401) return fail('RECONNECT_REQUIRED');
+  if (status === 403) return fail('FORBIDDEN');
+  if (status === 429) {
+    const seconds = Math.ceil(Number(res.headers.get('Retry-After')));
+    return fail('RATE_LIMITED', seconds > 0 ? Math.min(seconds, 3600) : undefined);
+  }
+  return fail('API_ERROR');
+}
+
+/** The request for `action` on one device. Transfer names its own device. */
+function actionRequest(action: PlayerAction, deviceId: string): [path: string, init: RequestInit] {
+  if (action.kind === 'transfer') {
+    return [
+      '/me/player',
+      { method: 'PUT', body: JSON.stringify({ device_ids: [action.deviceId], play: action.play ?? false }) },
+    ];
+  }
+  const params = new URLSearchParams({ device_id: deviceId });
+  switch (action.kind) {
+    case 'volume':
+      params.set('volume_percent', String(action.percent));
+      return [`/me/player/volume?${params}`, { method: 'PUT' }];
+    case 'seek':
+      params.set('position_ms', String(action.ms));
+      return [`/me/player/seek?${params}`, { method: 'PUT' }];
+    case 'shuffle':
+      params.set('state', String(action.on));
+      return [`/me/player/shuffle?${params}`, { method: 'PUT' }];
+    case 'repeat':
+      params.set('state', action.mode);
+      return [`/me/player/repeat?${params}`, { method: 'PUT' }];
+    case 'queue':
+      params.set('uri', action.uri);
+      return [`/me/player/queue?${params}`, { method: 'POST' }];
+  }
+}
 
 function toTrack(item: RawTrack | RawEpisode): SpotifyTrack {
-  const common = { name: item.name, durationMs: item.duration_ms, url: item.external_urls?.spotify ?? '' };
+  const common = { id: item.id, name: item.name, durationMs: item.duration_ms, url: item.external_urls?.spotify ?? '' };
   if ('type' in item && item.type === 'episode') {
     const show = item.show?.name ?? '';
     return {
@@ -79,13 +136,6 @@ function toTrack(item: RawTrack | RawEpisode): SpotifyTrack {
     album: track.album.name,
     albumArt: track.album.images[0]?.url ?? null,
   };
-}
-
-function failureForStatus(status: number): SpotifyFailure {
-  if (status === 401) return 'RECONNECT_REQUIRED';
-  if (status === 403) return 'FORBIDDEN';
-  if (status === 429) return 'RATE_LIMITED';
-  return 'API_ERROR';
 }
 
 const PAGE_SIZE = 24;
@@ -212,7 +262,7 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
 
     const result = await call('/me/player/devices');
     if (!result.ok) return result;
-    if (!result.data.ok) return fail(failureForStatus(result.data.status));
+    if (!result.data.ok) return failFor(result.data);
     const body = await read<{ devices: Device[] }>(result.data);
     if (!body) return fail('API_ERROR');
     const usable = body.devices.filter((d): d is Device & { id: string } => !!d.id && !d.is_restricted);
@@ -225,10 +275,12 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
    * Spotify answers 403 both for accounts without Premium and for commands that
    * do not fit the current state, such as pausing what is already paused.
    */
-  async function explainForbidden(action: PlaybackAction, res: Response): Promise<SpotifyResult<null>> {
+  async function explainForbidden(action: PlaybackAction | undefined, res: Response): Promise<SpotifyResult<null>> {
     const body = await read<{ error?: { reason?: string; message?: string } }>(res);
     const detail = `${body?.error?.reason ?? ''} ${body?.error?.message ?? ''}`;
     if (/premium/i.test(detail)) return fail('PREMIUM_REQUIRED');
+    // A connection made before a scope was asked for; reconnecting fixes it.
+    if (/scope/i.test(detail)) return fail('SCOPE_MISSING');
     if (action === 'play' || action === 'pause') {
       const state = await playerState();
       if (state.ok && state.data?.is_playing === (action === 'play')) return { ok: true, data: null };
@@ -242,23 +294,26 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
     if (!result.ok) return result;
     const res = result.data;
     if (!res.ok) {
-      if (res.status !== 403) return fail(failureForStatus(res.status));
-      const body = await read<{ error?: { message?: string } }>(res);
-      return fail(/scope/i.test(body?.error?.message ?? '') ? 'SCOPE_MISSING' : 'FORBIDDEN');
+      if (res.status !== 403) return failFor(res);
+      const reason = await explainForbidden(undefined, res);
+      return reason.ok ? fail('FORBIDDEN') : reason;
     }
     const body = await read<T>(res);
     return body ? { ok: true, data: body } : fail('API_ERROR');
   }
 
   /** For commands whose only answer is whether they were taken. */
-  async function command(path: string, body: unknown): Promise<SpotifyResult<null>> {
-    const result = await call(path, { method: 'PUT', body: JSON.stringify(body) });
+  async function run(path: string, init: RequestInit, forbiddenFor?: PlaybackAction): Promise<SpotifyResult<null>> {
+    const result = await call(path, init);
     if (!result.ok) return result;
     const res = result.data;
     if (res.ok) return { ok: true, data: null };
-    if (res.status === 403) return explainForbidden('play', res);
-    return fail(res.status === 404 ? 'NO_DEVICE' : failureForStatus(res.status));
+    if (res.status === 403) return explainForbidden(forbiddenFor, res);
+    // 404 is Spotify's "no active device": it vanished between lookup and command.
+    return res.status === 404 ? fail('NO_DEVICE') : failFor(res);
   }
+
+  const command = (path: string, body: unknown) => run(path, { method: 'PUT', body: JSON.stringify(body) }, 'play');
 
   return {
     playerState,
@@ -271,12 +326,21 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
     transferTo: (deviceId: string) => command('/me/player', { device_ids: [deviceId], play: true }),
 
     async fetchNowPlaying(): Promise<SpotifyResult<NowPlaying>> {
-      const result = await call('/me/player/currently-playing?additional_types=episode');
+      const result = await call('/me/player?additional_types=episode');
       if (!result.ok) return result;
       const res = result.data;
-      if (res.status === 204) return { ok: true, data: { isPlaying: false, progressMs: 0, track: null } };
-      if (!res.ok) return fail(failureForStatus(res.status));
-      const body = await read<{ is_playing?: boolean; progress_ms?: number; item?: RawTrack | RawEpisode | null }>(res);
+      const idle = {
+        isPlaying: false,
+        progressMs: 0,
+        track: null,
+        volume: null,
+        shuffle: false,
+        repeat: 'off' as const,
+        deviceName: null,
+      };
+      if (res.status === 204) return { ok: true, data: idle };
+      if (!res.ok) return failFor(res);
+      const body = await read<PlayerState>(res);
       if (!body) return fail('API_ERROR');
       // An advert has no item but is still playing.
       return {
@@ -285,6 +349,10 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
           isPlaying: body.is_playing === true,
           progressMs: body.item ? (body.progress_ms ?? 0) : 0,
           track: body.item ? toTrack(body.item) : null,
+          volume: body.device?.volume_percent ?? null,
+          shuffle: body.shuffle_state === true,
+          repeat: body.repeat_state ?? 'off',
+          deviceName: body.device?.name ?? null,
         },
       };
     },
@@ -295,16 +363,60 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
       const { id, isActive } = device.data;
       const { method, path } = COMMANDS[action];
       // An idle device has nothing to resume; transferring playback to it does.
-      const result =
-        action === 'play' && !isActive
-          ? await call('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [id], play: true }) })
-          : await call(`${path}?device_id=${encodeURIComponent(id)}`, { method });
-      if (!result.ok) return result;
-      const res = result.data;
-      if (res.ok) return { ok: true, data: null };
-      if (res.status === 403) return explainForbidden(action, res);
-      // 404 is Spotify's "no active device": it vanished between lookup and command.
-      return fail(res.status === 404 ? 'NO_DEVICE' : failureForStatus(res.status));
+      return action === 'play' && !isActive
+        ? run('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [id], play: true }) }, action)
+        : run(`${path}?device_id=${encodeURIComponent(id)}`, { method }, action);
+    },
+
+    /** Volume, seek, shuffle, repeat, queue and transfer. */
+    async sendPlayerAction(action: PlayerAction): Promise<SpotifyResult<null>> {
+      if (action.kind === 'transfer') return run(...actionRequest(action, ''));
+      const device = await resolveDevice();
+      return device.ok ? run(...actionRequest(action, device.data.id)) : device;
+    },
+
+    /** Save or remove one track in the library. Needs `user-library-modify`. */
+    setLiked: (id: string, on: boolean) =>
+      run(`/me/tracks?ids=${encodeURIComponent(id)}`, { method: on ? 'PUT' : 'DELETE' }),
+
+    async fetchDevices(): Promise<SpotifyResult<SpotifyDeviceInfo[]>> {
+      const body = await readLibrary<{ devices?: Device[] }>('/me/player/devices');
+      if (!body.ok) return body;
+      const devices = (body.data.devices ?? [])
+        .filter((d): d is Device & { id: string } => !!d.id)
+        .map((d) => ({
+          id: d.id,
+          name: d.name ?? '',
+          type: d.type ?? 'Unknown',
+          isActive: d.is_active === true,
+          volume: d.volume_percent ?? null,
+          isRestricted: d.is_restricted === true,
+        }));
+      return { ok: true, data: devices };
+    },
+
+    async fetchQueue(): Promise<SpotifyResult<SpotifyTrack[]>> {
+      const body = await readLibrary<{ queue?: Array<RawTrack | RawEpisode | null> }>('/me/player/queue');
+      if (!body.ok) return body;
+      const queue = (body.data.queue ?? []).filter((i): i is RawTrack | RawEpisode => !!i);
+      return { ok: true, data: queue.slice(0, 10).map(toTrack) };
+    },
+
+    async fetchLikedState(ids: string[]): Promise<SpotifyResult<Record<string, boolean>>> {
+      const body = await readLibrary<boolean[]>(`/me/tracks/contains?ids=${ids.map(encodeURIComponent).join(',')}`);
+      if (!body.ok) return body;
+      return { ok: true, data: Object.fromEntries(ids.map((id, i) => [id, body.data[i] === true])) };
+    },
+
+    /** The account's plan from /me; 'unknown' without `user-read-private`. */
+    async fetchProduct(): Promise<SpotifyResult<SpotifyProduct>> {
+      const body = await readLibrary<{ product?: string }>('/me');
+      if (!body.ok) return body;
+      const { product } = body.data;
+      return {
+        ok: true,
+        data: product === 'premium' ? 'premium' : product === 'free' || product === 'open' ? 'free' : 'unknown',
+      };
     },
 
     /**
@@ -346,7 +458,7 @@ export function createSpotifyClient(tokens: SpotifyTokenSource) {
       const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 10));
       const result = await call(`/me/top/tracks?limit=${safeLimit}&time_range=short_term`);
       if (!result.ok) return result;
-      if (!result.data.ok) return fail(failureForStatus(result.data.status));
+      if (!result.data.ok) return failFor(result.data);
       const body = await read<{ items?: RawTrack[] }>(result.data);
       return body ? { ok: true, data: (body.items ?? []).map(toTrack) } : fail('API_ERROR');
     },

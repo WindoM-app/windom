@@ -41,6 +41,10 @@ const now = (over: Partial<NowPlaying> = {}): NowPlaying => ({
   isPlaying: false,
   progressMs: 0,
   track: track('one'),
+  volume: null,
+  shuffle: false,
+  repeat: 'off',
+  deviceName: null,
   ...over,
 });
 const ok = <T>(data: T) => ({ ok: true as const, data });

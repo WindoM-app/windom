@@ -49,7 +49,7 @@ describe('requests', () => {
   it('retries once with the renewed token, which then works', async () => {
     getAccessToken.mockResolvedValueOnce({ ok: true, data: 't1' }).mockResolvedValueOnce({ ok: true, data: 't2' });
     replies(empty(401), json(200, { is_playing: false, item: null }));
-    expect(await client.fetchNowPlaying()).toEqual({
+    expect(await client.fetchNowPlaying()).toMatchObject({
       ok: true,
       data: { isPlaying: false, progressMs: 0, track: null },
     });
@@ -108,9 +108,20 @@ describe('playerState', () => {
 describe('fetchNowPlaying', () => {
   it('takes no position during an advert, and 0 when Spotify sends none', async () => {
     replies(json(200, { is_playing: true, progress_ms: 900, item: null }), json(200, { item: rawTrack }));
-    expect(await client.fetchNowPlaying()).toEqual({ ok: true, data: { isPlaying: true, progressMs: 0, track: null } });
+    expect(await client.fetchNowPlaying()).toEqual({
+      ok: true,
+      data: {
+        isPlaying: true,
+        progressMs: 0,
+        track: null,
+        volume: null,
+        shuffle: false,
+        repeat: 'off',
+        deviceName: null,
+      },
+    });
     expect(await client.fetchNowPlaying()).toMatchObject({ ok: true, data: { isPlaying: false, progressMs: 0 } });
-    expect(calls()[0]).toBe('GET /me/player/currently-playing?additional_types=episode');
+    expect(calls()[0]).toBe('GET /me/player?additional_types=episode');
   });
 
   it('reports a body that is not JSON', async () => {
@@ -131,7 +142,7 @@ describe('fetchNowPlaying', () => {
       json(200, { is_playing: true, item: episode }),
       json(200, { is_playing: true, item: { type: 'episode', name: 'Bare', duration_ms: 1 } }),
     );
-    expect(await client.fetchNowPlaying()).toEqual({
+    expect(await client.fetchNowPlaying()).toMatchObject({
       ok: true,
       data: {
         isPlaying: true,
@@ -364,9 +375,7 @@ describe('mapping edges', () => {
   it('calls the Spotify Web API itself', async () => {
     replies(empty());
     await client.fetchNowPlaying();
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      'https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode',
-    );
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.spotify.com/v1/me/player?additional_types=episode');
   });
 
   it('a track that names its type is still a track', async () => {

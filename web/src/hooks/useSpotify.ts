@@ -38,7 +38,15 @@ export type SpotifyProblem =
   | { kind: SpotifyFailure; source: 'poll' }
   | { kind: SpotifyFailure; source: 'command'; at: number };
 
-const NOTHING: NowPlaying = { isPlaying: false, progressMs: 0, track: null };
+const NOTHING: NowPlaying = {
+  isPlaying: false,
+  progressMs: 0,
+  track: null,
+  volume: null,
+  shuffle: false,
+  repeat: 'off',
+  deviceName: null,
+};
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
