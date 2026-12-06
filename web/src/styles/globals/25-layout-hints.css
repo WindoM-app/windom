@@ -1,0 +1,99 @@
+/* ============================================================
+   Layout hints (#662): the chip for widgets that do not fit the
+   window, and the one-time edit-mode coach-mark. Light glass, quiet.
+   ============================================================ */
+.unfit {
+  position: fixed;
+  right: 62px;
+  bottom: 10px;
+  z-index: var(--z-chrome);
+  pointer-events: auto; /* the grid around it lets clicks through */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.unfit-chip,
+.unfit-list,
+.coach-mark {
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  color: var(--ink-primary);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  font-size: var(--text-sm);
+}
+.unfit-chip {
+  height: 42px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--dur-fade) ease;
+}
+.unfit-chip:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.unfit-list {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-card);
+  max-width: 260px;
+}
+.unfit-list ul {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+}
+.unfit-edit,
+.coach-mark button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.unfit-chip:focus-visible,
+.unfit-edit:focus-visible,
+.coach-mark button:focus-visible {
+  outline: var(--focus-ring);
+  box-shadow: var(--focus-halo);
+  outline-offset: 2px;
+}
+
+.coach-mark {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  z-index: var(--z-panel);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--r-card);
+  max-width: min(560px, calc(100vw - 32px));
+  animation: coach-in var(--dur-content) var(--ease-out);
+}
+.coach-mark p {
+  margin: 0;
+}
+@keyframes coach-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-mark {
+    animation: none;
+  }
+  .unfit-chip {
+    transition: none;
+  }
+}

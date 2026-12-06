@@ -6,6 +6,7 @@ import {
   keptFor,
   layoutFor,
   layoutPatch,
+  notDrawn,
   type GridItem,
   type GridShape,
   type WidgetId,
@@ -69,11 +70,17 @@ export function useDashboardLayout(): {
   /** The layout's stored places, for putting a widget back where it was. */
   remembered: (id: WidgetId) => GridItem | undefined;
   hidden: Map<WidgetId, HiddenReason>;
+  /** Widgets that are on but do not fit this window's grid. */
+  unfit: WidgetId[];
   hide: (id: WidgetId) => void;
   show: (id: WidgetId, reason: HiddenReason) => boolean;
 } {
   const { shape, layout, width, height, stored, patchFor, visibility } = useGridLayout();
   const { update } = useSettings();
+  const unfit = useMemo(
+    () => notDrawn(stored, layout, new Set<string>(visibility.hidden.keys())),
+    [stored, layout, visibility.hidden],
+  );
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
@@ -95,5 +102,5 @@ export function useDashboardLayout(): {
     (id: WidgetId) => (shape.small ? stored.small : stored.items)?.find((g) => g.i === id),
     [stored, shape.small],
   );
-  return { shape, layout, width, height, editing, stopEditing, save, remembered, ...visibility };
+  return { shape, layout, width, height, editing, stopEditing, save, remembered, unfit, ...visibility };
 }
