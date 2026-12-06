@@ -16,6 +16,7 @@ vi.mock('../../../../hooks/useWidgetVisibility', () => ({
   useWidgetVisibility: () => ({ hidden, hide, show }),
 }));
 vi.mock('../TemplatesGallery', () => ({ TemplatesGallery: () => null }));
+vi.mock('../CommunityTemplates', () => ({ CommunityTemplates: () => null }));
 
 const { LayoutSettings } = await import('../LayoutSettings');
 

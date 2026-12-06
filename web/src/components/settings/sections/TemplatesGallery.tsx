@@ -1,45 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettings, useSettingsSection } from '../../../contexts/SettingsContext';
-import type { Settings } from '../../../types/settings';
-import {
-  WIDGETS,
-  sanitizeLayout,
-  BIG_COLS,
-  STORED_ROWS,
-  type GridItem,
-  type WidgetId,
-} from '../../../lib/dashboard-grid';
+import type { GridItem, WidgetId } from '../../../lib/dashboard-grid';
 import { isNewerVersion, migrateTemplate } from '../../../lib/grid-engine/migrate';
 import {
   MAX_SAVED_TEMPLATES,
   TEMPLATES,
-  applyTemplate,
   captureTemplate,
   shownInTemplate,
   templatesFit,
-  type SettingsTemplate,
+  uniqueName,
 } from '../../../lib/templates';
-
-/** A small picture of the grid: one block per widget the template shows, where it sits. */
-function LayoutPreview({ layout, shown }: { layout: GridItem[]; shown: Set<WidgetId> }) {
-  const items = sanitizeLayout(layout, BIG_COLS, STORED_ROWS, false, [...shown]).filter((g) => shown.has(g.i));
-  return (
-    <div
-      className="template-preview"
-      aria-hidden="true"
-      style={{ '--preview-cols': BIG_COLS, '--preview-rows': STORED_ROWS } as React.CSSProperties}
-    >
-      {items.map((g) => (
-        <span
-          key={g.i}
-          className={`template-preview-block template-preview-${g.i}`}
-          style={{ gridColumn: `${g.x + 1} / span ${g.w}`, gridRow: `${g.y + 1} / span ${g.h}` }}
-          title={WIDGETS[g.i].label}
-        />
-      ))}
-    </div>
-  );
-}
+import { LayoutPreview } from './LayoutPreview';
+import { StatusRegion, useApplyTemplate, useStatus } from './template-status';
 
 interface CardProps {
   name: string;
@@ -82,40 +54,15 @@ function TemplateCard({ name, description, accent, layout, shown, active, onAppl
   );
 }
 
-const STATUS_MS = 6000;
-
-interface Status {
-  text: string;
-  error?: boolean;
-  undo?: () => void;
-}
-
-/** "Work" taken: "Work 2", "Work 3"... so two cards never share a name. */
-function uniqueName(wanted: string, taken: readonly string[]): string {
-  const lower = new Set(taken.map((t) => t.toLowerCase()));
-  if (!lower.has(wanted.toLowerCase())) return wanted;
-  for (let n = 2; ; n++) {
-    const candidate = `${wanted.slice(0, 40 - String(n).length - 1)} ${n}`;
-    if (!lower.has(candidate.toLowerCase())) return candidate;
-  }
-}
-
 export function TemplatesGallery() {
-  const { settings, update, updateMultiple } = useSettings();
+  const { settings, update } = useSettings();
   const layout = useSettingsSection('layout');
   const saved = useSettingsSection('templates').saved ?? [];
   const [name, setName] = useState('');
-  const [status, setStatus] = useState<Status | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { status, say } = useStatus();
+  const apply = useApplyTemplate(say);
   const savedGrid = useRef<HTMLDivElement>(null);
   const scrollToNew = useRef(false);
-
-  const say = (next: Status) => {
-    setStatus(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setStatus(null), STATUS_MS);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   // A new card lands at the end of a long page: bring it into view.
   useEffect(() => {
@@ -124,16 +71,6 @@ export function TemplatesGallery() {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     savedGrid.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   }, [saved.length]);
-
-  // Applying changes the page but takes nothing away, so it happens at once and can be undone.
-  function apply(template: Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned' | 'off'>) {
-    const patch = applyTemplate(template, layout);
-    const before = Object.fromEntries(
-      (Object.keys(patch) as (keyof Settings)[]).map((key) => [key, settings[key]]),
-    ) as Partial<Settings>;
-    void updateMultiple(patch);
-    say({ text: `Applied ${template.name}`, undo: () => void updateMultiple(before) });
-  }
 
   function save(event: React.SubmitEvent) {
     event.preventDefault();
@@ -163,25 +100,7 @@ export function TemplatesGallery() {
 
   return (
     <div className="templates-gallery">
-      <div className="template-status-region" role="status" aria-live="polite">
-        {status && (
-          <div className={`template-status${status.error ? ' error' : ''}`}>
-            <span>{status.text}</span>
-            {status.undo && (
-              <button
-                type="button"
-                className="template-status-undo"
-                onClick={() => {
-                  status.undo?.();
-                  say({ text: 'Undone' });
-                }}
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <StatusRegion status={status} say={say} />
       <section className="settings-group">
         <h3 className="settings-section-heading">
           Your templates{' '}

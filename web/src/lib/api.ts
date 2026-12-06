@@ -332,22 +332,53 @@ export async function apiFetch(path: string, options: RequestInit = {}, _retry =
 
 // ── Typed helpers ───────────────────────────────────────────────────────────
 
+/** A failed API call: the server's message, the HTTP status and its `code` (EMAIL_NOT_VERIFIED, ...) when it sent one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
+async function parseJson<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string; code?: string };
+    throw new ApiError(payload.message ?? payload.error ?? `Request failed (${res.status})`, res.status, payload.code);
+  }
+  return res.json() as Promise<T>;
+}
+
 /**
- * One JSON request: the parsed body on success; otherwise an Error carrying the
+ * One JSON request: the parsed body on success; otherwise an ApiError carrying the
  * server's message (or its error code, or the status).
  */
 async function apiJson<T>(path: string, method: string, body?: unknown): Promise<T> {
   const init: RequestInit =
     method === 'GET' ? {} : { method, body: body === undefined ? undefined : JSON.stringify(body) };
-  const res = await apiFetch(path, init);
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-    throw new Error(payload.message ?? payload.error ?? `Request failed (${res.status})`);
+  return parseJson<T>(await apiFetch(path, init));
+}
+
+/**
+ * A GET on a public endpoint: no token and no cookie, so never a refresh or a logout,
+ * whatever the session is doing. Browsing the community gallery works signed out.
+ */
+export async function apiGetPublic<T>(path: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`);
+  } catch (err) {
+    log.debug(`Network error on ${path}:`, err);
+    // eslint-disable-next-line preserve-caught-error -- tsconfig's lib predates Error cause
+    throw new Error('Network error - check your connection and try again.');
   }
-  return res.json() as Promise<T>;
+  return parseJson<T>(res);
 }
 
 export const apiGet = <T>(path: string): Promise<T> => apiJson<T>(path, 'GET');
 export const apiPost = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'POST', body);
 export const apiPut = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'PUT', body);
 export const apiPatch = <T>(path: string, body?: unknown): Promise<T> => apiJson<T>(path, 'PATCH', body);
+export const apiDelete = <T>(path: string): Promise<T> => apiJson<T>(path, 'DELETE');

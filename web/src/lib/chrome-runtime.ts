@@ -15,6 +15,11 @@ export const hasChromeApi = typeof chrome !== 'undefined';
  */
 export const isContentScript = typeof window !== 'undefined' && window.location.protocol !== 'chrome-extension:';
 
+/** The extension's version from its manifest; '' outside the extension. */
+export function appVersion(): string {
+  return typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '';
+}
+
 /** Absolute URL of a file packaged with the extension; `/<path>` outside it. */
 export function extensionUrl(path: string): string {
   if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
