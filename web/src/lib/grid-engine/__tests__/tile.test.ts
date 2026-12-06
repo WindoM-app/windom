@@ -8,7 +8,7 @@ describe('tileProps', () => {
     expect(p['data-align']).toBe('start');
     expect(p['data-size']).toBe('m');
     expect(p['data-aspect']).toBe('wide');
-    expect(p.style).toEqual({ '--span-w': 6, '--span-h': 2 });
+    expect(p.style).toEqual({ '--span-w': 6, '--span-h': 2, '--safe-c': 0.24 });
   });
 
   it('says where the content sits down the tile and which way it runs, with the defaults when untouched', () => {
@@ -26,6 +26,6 @@ describe('tileProps', () => {
       style: { gridRow: '1 / span 1' },
     });
     expect(p.className).toBe('grid-tile grid-tile-clock grid-edit-tile');
-    expect(p.style).toEqual({ '--span-w': 2, '--span-h': 1, gridRow: '1 / span 1' });
+    expect(p.style).toEqual({ '--span-w': 2, '--span-h': 1, '--safe-c': 0.12, gridRow: '1 / span 1' });
   });
 });

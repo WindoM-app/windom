@@ -4,6 +4,7 @@ import { aspectOf, sizeClass } from './size';
 import { apProps } from './appearance';
 import { isLayered, liftOf, stackIndex } from './layers';
 import { modeProps } from './modes';
+import { safeInset } from './safe';
 
 /**
  * Everything a tile says about itself, as props for its element. The one place
@@ -38,6 +39,7 @@ export function tileProps(
     style: {
       '--span-w': item.w,
       '--span-h': item.h,
+      '--safe-c': safeInset(item.w, item.h, Number((apStyle as Record<string, string | undefined>)['--ap-rr'] ?? 0)),
       ...layer,
       ...apStyle,
       ...modeStyle,
