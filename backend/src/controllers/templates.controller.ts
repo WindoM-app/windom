@@ -96,7 +96,10 @@ const templateBodySchema = savedTemplateSchema
   .superRefine((t, ctx) => {
     if (t.items.length === 0)
       ctx.addIssue({ code: 'custom', path: ['items'], message: 'A template needs at least one widget' });
+    const seen = new Set<string>();
     t.items.forEach((g, n) => {
+      if (seen.has(g.i)) ctx.addIssue({ code: 'custom', path: ['items', n], message: 'A widget can be placed once' });
+      seen.add(g.i);
       if (g.x + g.w > GRID_COLS || g.y + g.h > GRID_ROWS) {
         ctx.addIssue({ code: 'custom', path: ['items', n], message: 'Place is outside the grid' });
       }
