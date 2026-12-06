@@ -30,6 +30,9 @@
      tall, and never taller than the tile it is in. Everything that was a fixed
      52px / 44px / 56px height is this. */
   --ctl-h: min(calc(var(--u) * 2.2), 100cqb);
+  /* The safe area (#654): how far content keeps from the tile's edge and round corner. The engine
+     (grid-engine/safe.ts) says it in cells as --safe-c; here it is one cell times that. */
+  --safe: calc(var(--u) * var(--safe-c, 0.4));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -446,8 +449,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-card-scroll {
   flex: 1;
   min-height: 0;
-  /* A round corner (#645) would cut the first line: inset by ~30% of the radius. */
-  padding: max(var(--space-4), calc(var(--tile-r, 0px) * 0.3));
   overflow-y: auto;
 }
 .grid-card:has(.grid-card-scroll:empty) {
@@ -459,7 +460,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   gap: var(--space-2);
   height: 100%;
   max-height: calc(var(--ctl-h) * 1.1);
-  padding: 0 calc(var(--ctl-h) * 0.3);
   border-radius: var(--tile-r, var(--r-pill));
 }
 .grid-search svg {
@@ -539,9 +539,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   }
 }
 /* A quote shows as many whole lines as its tile has room for. */
-.grid-tile .quote-container {
-  padding: min(var(--space-5), 8cqb) min(var(--space-5), 4cqi);
-}
 .grid-tile .quote-text {
   font-size: clamp(var(--text-base), 16cqb, 18px);
   line-height: 1.3;
@@ -611,4 +608,18 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   justify-content: space-between;
   align-items: center;
   margin-top: var(--space-3);
+}
+
+/* The safe area (#654): the one rule that keeps a widget's data off the edge and out of a round
+   corner. It is padding on the inner pane or block of each widget, never on the tile (a tile's
+   own cq units would resolve against the wrong container). Last in this file, so it outranks the
+   widgets' own paddings; the pane keeps the full tile, its content keeps to --safe. */
+.grid-tile :is(.grid-card-scroll, .np-card, .grid-search, .center-content-inner, .focus-container, .quote-container) {
+  box-sizing: border-box;
+  padding: var(--safe);
+}
+.grid-tile :is(.center-content-inner, .focus-container, .quote-container) {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
 }
