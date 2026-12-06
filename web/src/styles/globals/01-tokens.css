@@ -135,8 +135,8 @@
        --tile-glass-tint      the veil over the backdrop; any colour with alpha
        --tile-glass-tint-mix  how much of the tile's colour Tint adds to it
        --tile-glass-frost     the extra frost of the Blur effect (0px = none) */
-  --tile-glass-tint: rgba(255, 255, 255, 0.08);
-  --tile-glass-tint-mix: 30%;
+  --tile-glass-tint: rgba(26, 28, 32, 0.44);
+  --tile-glass-tint-mix: 34%;
   --tile-glass-frost: 12px;
   --scrim-blur: 8px;
 
