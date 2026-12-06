@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api';
-import { describeError, parseTags, parseTemplateRef, turnsOff } from '../community-templates';
+import { describeError, hasLinkCredentials, parseTags, parseTemplateRef, turnsOff } from '../community-templates';
+
+describe('hasLinkCredentials', () => {
+  it('spots user:pass@host in a link, and nothing else', () => {
+    expect(hasLinkCredentials('https://user:pass@windom.app/templates/abcdef12')).toBe(true);
+    expect(hasLinkCredentials(' http://x@windom.app/templates/abcdef12')).toBe(true);
+    expect(hasLinkCredentials('https://windom.app/templates/abcdef12')).toBe(false);
+    expect(hasLinkCredentials('https://windom.app/templates/abcdef12?e=a@b')).toBe(false);
+    expect(hasLinkCredentials('abcdef12')).toBe(false);
+  });
+});
 
 describe('parseTemplateRef', () => {
   it('reads a windom.app link, with or without a trailing slash or query', () => {

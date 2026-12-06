@@ -159,6 +159,37 @@ describe('CommunityTemplates', () => {
     expect(await screen.findByRole('button', { name: /Unlike Calm focus, 4 likes/ })).toBeTruthy();
   });
 
+  it('a double-click on the heart sends one request, and the next click un-likes from the server answer', async () => {
+    user = { id: 'u1', emailVerified: true };
+    route([summary()]);
+    let finish: (v: { liked: boolean; likes: number }) => void = () => undefined;
+    api.apiPut.mockReturnValueOnce(new Promise((res) => (finish = res)));
+    api.apiDelete.mockResolvedValue({ liked: false, likes: 3 });
+    render(<CommunityTemplates />);
+    await screen.findByText('Calm focus');
+    const heart = screen.getByRole('button', { name: /Like Calm focus/ });
+    fireEvent.click(heart);
+    fireEvent.click(heart);
+    expect(api.apiPut).toHaveBeenCalledTimes(1);
+    expect(api.apiDelete).not.toHaveBeenCalled();
+    finish({ liked: true, likes: 4 });
+    fireEvent.click(await screen.findByRole('button', { name: /Unlike Calm focus, 4 likes/ }));
+    expect(await screen.findByRole('button', { name: /^Like Calm focus, 3 likes/ })).toBeTruthy();
+    expect(api.apiDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('says credentials in a link are not allowed instead of calling it a bad link', async () => {
+    route([summary()]);
+    render(<CommunityTemplates />);
+    await screen.findByText('Calm focus');
+    fireEvent.change(screen.getByLabelText('Paste link or id'), {
+      target: { value: 'https://user:pass@windom.app/templates/abcdef12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText(/username or password/)).toBeTruthy();
+    expect(screen.queryByText(/Paste a windom.app\/templates link/)).toBeNull();
+  });
+
   it('publishes, and says so plainly when the email is not verified', async () => {
     user = { id: 'u1', emailVerified: true };
     route([summary()]);

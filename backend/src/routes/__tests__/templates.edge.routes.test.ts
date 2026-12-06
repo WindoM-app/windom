@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { communityTemplates, users } from '../../db/schema.js';
+import { auditLogs, communityTemplates, users } from '../../db/schema.js';
 import { signAccessToken } from '../../lib/jwt.js';
 import { buildTestApp } from '../../test-utils/app.js';
 import { closeDb, truncateAll } from '../../test-utils/db.js';
@@ -98,6 +98,26 @@ describe('cursor hardening', () => {
   });
 });
 
+describe('publish limit', () => {
+  it('counts deleted templates: delete-then-republish does not reset the daily limit', async () => {
+    for (let n = 0; n < MAX_PUBLISHES_PER_DAY; n++) {
+      const id = await publish(author, { name: `T${n}` });
+      const del = await app.inject({ method: 'DELETE', url: `/templates/${id}`, headers: author.auth });
+      expect(del.statusCode).toBe(200);
+    }
+    const res = await post(author, { name: 'Again' });
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toMatchObject({ code: 'PUBLISH_LIMIT' });
+  });
+
+  it('forgets publishes older than 24 hours', async () => {
+    for (let n = 0; n < MAX_PUBLISHES_PER_DAY; n++) await publish(author, { name: `T${n}` });
+    await db.update(auditLogs).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    await db.update(communityTemplates).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    expect((await post(author, { name: 'Fresh' })).statusCode).toBe(201);
+  });
+});
+
 describe('query edge cases', () => {
   it('filters tags case-insensitively, as tags are stored lowercase', async () => {
     await publish(author, { name: 'Dark one', tags: ['dark'] });
@@ -126,6 +146,13 @@ describe('query edge cases', () => {
   it('finds a Hebrew template when the query carries niqqud', async () => {
     await publish(author, { name: 'שלום', tags: [] });
     expect(count(await list('q=' + encodeURIComponent('שָׁלוֹם')))).toBe(1);
+  });
+
+  it('finds a template by a part of a dotted, hyphenated or underscored word', async () => {
+    await publish(author, { name: 'example.com start page', description: 'dark_mode tweaks', tags: ['my-tag'] });
+    for (const q of ['com', 'example', 'example.com', 'mode', 'dark_mode', 'tag', 'my-tag']) {
+      expect(count(await list(`q=${encodeURIComponent(q)}`)), q).toBe(1);
+    }
   });
 
   it('bounds limit', async () => {
@@ -189,7 +216,8 @@ describe('publish fuzz', () => {
     }
     expect((await post(author, { name: '​‮ ' })).statusCode).toBe(400);
     expect((await post(author, { name: '<b></b>' })).statusCode).toBe(400);
-    expect((await post(author, { name: 'x\ud800y' })).statusCode).toBe(201);
+    // A fresh account: the five publishes above (deleted or not) used up this one's day.
+    expect((await post(await account(), { name: 'x\ud800y' })).statusCode).toBe(201);
     expect((await post(author, { description: 'q'.repeat(201) })).statusCode).toBe(400);
   });
 
