@@ -126,7 +126,9 @@ export function describeError(err: unknown, doing: 'publish' | 'like' | 'report'
     case 'TEMPLATE_VERSION_NEWER':
       return 'This layout was made by a newer WindoM. Update WindoM first.';
     case 'PUBLISH_LIMIT':
-      return 'You have published 5 templates in the last 24 hours. Try again tomorrow.';
+      return `${err.message}. Try again tomorrow.`;
+    case 'LIKE_LIMIT':
+      return err.message;
     case 'TEMPLATE_LIMIT':
       return 'You have 20 templates published, the most allowed. Delete one first.';
     case 'INVALID_TEMPLATE':

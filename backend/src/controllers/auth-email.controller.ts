@@ -281,6 +281,32 @@ function verifyErrorBody(message: string): string {
     </div>`;
 }
 
+function confirmChangeFormBody(token: string): string {
+  return `
+    <h1>Confirm your new email</h1>
+    <p class="subtitle">Your WindoM account will sign in with this address from now on. Only continue if you asked for this.</p>
+    <form method="POST" action="/auth/confirm-email-change">
+      <input type="hidden" name="token" value="${escapeHtml(token)}" />
+      <button type="submit">Use this address</button>
+    </form>`;
+}
+
+function confirmChangeResultBody(ok: boolean): string {
+  return ok
+    ? `
+    <h1>Email changed</h1>
+    <div class="msg-success">
+      <span class="icon">✓</span>
+      <span>Sign in again with your new address. You have been signed out everywhere.</span>
+    </div>`
+    : `
+    <h1>Email not changed</h1>
+    <div class="msg-error">
+      <span class="icon">⚠</span>
+      <span>This link is invalid or has expired. Ask for the change again from your account.</span>
+    </div>`;
+}
+
 // ── Controllers ────────────────────────────────────────────────────────────
 
 export async function resendVerificationController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
@@ -386,4 +412,28 @@ export async function resetPasswordController(req: FastifyRequest, reply: Fastif
   } else {
     void reply.send({ ok: true });
   }
+}
+
+export function confirmEmailChangePageController(req: FastifyRequest, reply: FastifyReply): void {
+  // As on the reset page: the form must post with a real Origin, or CORS refuses it.
+  void reply.header('Referrer-Policy', 'same-origin');
+  const { token } = req.query as { token?: string };
+  const body = token ? confirmChangeFormBody(token) : confirmChangeResultBody(false);
+  void reply.type('text/html').send(buildPage({ title: 'Confirm Email', body }));
+}
+
+const confirmChangeSchema = z.object({ token: z.string().min(1).max(200) });
+
+export async function confirmEmailChangeController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const parsed = confirmChangeSchema.safeParse(req.body);
+  const result = parsed.success
+    ? await authEmailService.confirmEmailChange(parsed.data.token, extractSessionMeta(req))
+    : 'invalid';
+  const ok = result === 'ok';
+  if ((req.headers['content-type'] ?? '').includes('application/x-www-form-urlencoded')) {
+    void reply.type('text/html').send(buildPage({ title: 'Confirm Email', body: confirmChangeResultBody(ok) }));
+    return;
+  }
+  if (ok) void reply.send({ ok: true });
+  else void reply.status(400).send({ error: 'INVALID_TOKEN', message: 'Link is invalid or has expired' });
 }

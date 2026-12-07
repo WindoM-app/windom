@@ -32,7 +32,9 @@ function selectReturns(rows: unknown[]): void {
 
 function enableWrites(): { inserted: ReturnType<typeof vi.fn>; updated: ReturnType<typeof vi.fn> } {
   const inserted = vi.fn().mockResolvedValue(undefined);
-  const updated = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+  // Marking a token used reads the row back (only one of two racing clicks gets it); other updates ignore it.
+  const returning = vi.fn().mockResolvedValue([{ id: 'token-1' }]);
+  const updated = vi.fn().mockReturnValue({ where: vi.fn().mockReturnValue({ returning }) });
   mockDb.delete.mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
   mockDb.insert.mockReturnValue({ values: inserted });
   mockDb.update.mockReturnValue({ set: updated });

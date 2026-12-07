@@ -94,7 +94,7 @@ export function templatesRoutes(app: FastifyInstance): void {
         tags: ['Templates'],
         summary: 'Browse and search community templates (public)',
         description:
-          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes, `sort=trending` by likes of the last 7 days (ties by newest). `author=<handle>` lists the templates of one public creator. The author is a display name only; no email address is ever returned.',
+          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes, `sort=trending` by likes of the last 7 days, not counting the author or accounts under a day old when they liked (ties by newest). `author=<handle>` lists the templates of one public creator. The author is a display name only; no email address is ever returned.',
         querystring: {
           type: 'object',
           properties: {
@@ -161,13 +161,13 @@ export function templatesRoutes(app: FastifyInstance): void {
     '/templates',
     {
       preHandler: authenticate,
-      // Per IP, generously; the real cap is 5 a day per account (templates.service.ts).
+      // Per IP, generously; the real cap is per account per day (templates.service.ts).
       config: { rateLimit: { max: 20, timeWindow: '1 day' } },
       schema: {
         tags: ['Templates'],
         summary: 'Publish a template (verified email)',
         description:
-          'Published at once and visible to everyone. Validated strictly: widget ids are checked and unknown ones dropped, at most 40 tiles inside the 64x36 grid, `v` newer than 2 refused, at most 8 KB. At most 5 publishes per account per 24 hours and 20 published at a time.',
+          'Published at once and visible to everyone. Validated strictly: widget ids are checked and unknown ones dropped, at most 40 tiles inside the 64x36 grid, `v` newer than 2 refused, at most 8 KB. At most 5 publishes per account per 24 hours (2 while the account is under a day old) and 20 published at a time.',
         security,
         body: templateBody,
         response: {

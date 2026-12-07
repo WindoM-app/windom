@@ -17,6 +17,8 @@ import { run as moderate } from '../../scripts/moderate-templates.js';
 
 /** Collections: CRUD, caps, ownership, reports, cascade and cursors (issue #707). */
 const app = await buildTestApp();
+/** Older than a day, so the new-account limits (#709) stay out of these tests. */
+const ESTABLISHED = new Date(Date.now() - 30 * 86_400_000);
 
 interface Account {
   id: string;
@@ -27,7 +29,9 @@ async function account(opts: { verified?: boolean; name?: string } = {}): Promis
   const id = randomUUID();
   const email = `${id}@example.com`;
   const verified = opts.verified ?? true;
-  await db.insert(users).values({ id, email, name: opts.name ?? 'Tester', emailVerified: verified });
+  await db
+    .insert(users)
+    .values({ id, email, name: opts.name ?? 'Tester', emailVerified: verified, createdAt: ESTABLISHED });
   const token = await signAccessToken({ sub: id, email, name: opts.name ?? 'Tester', emailVerified: verified });
   return { id, auth: { authorization: `Bearer ${token}` } };
 }

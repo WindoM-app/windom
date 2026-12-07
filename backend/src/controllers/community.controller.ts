@@ -110,6 +110,15 @@ export async function createCollectionController(req: FastifyRequest, reply: Fas
   if (!(await requireVerified(req, reply))) return;
   const created = await collections.createCollection(req.user.sub, parsed.data);
   if (!created.ok) {
+    if (created.reason === 'daily_limit') {
+      return fail(
+        reply,
+        429,
+        'Too Many Requests',
+        'You have created as many collections as a day allows. Try again tomorrow.',
+        'COLLECTION_DAILY_LIMIT',
+      );
+    }
     return fail(
       reply,
       409,

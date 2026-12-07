@@ -8,6 +8,7 @@ import {
   users,
   type TemplateStatus,
 } from '../db/schema.js';
+import { NEW_ACCOUNT_HOURS, isNewAccount } from '../lib/account-age.js';
 
 /** Reports from distinct users that hide a template until an admin reviews it. */
 export const REPORT_HIDE_THRESHOLD = 5;
@@ -15,6 +16,12 @@ export const REPORT_HIDE_THRESHOLD = 5;
 export const MAX_TEMPLATES_PER_USER = 20;
 /** Publishes one account may make in any 24 hours. */
 export const MAX_PUBLISHES_PER_DAY = 5;
+export const NEW_ACCOUNT_MAX_PUBLISHES_PER_DAY = 2;
+/** New likes one account may hold from any 24 hours. */
+export const MAX_LIKES_PER_DAY = 200;
+export const NEW_ACCOUNT_MAX_LIKES_PER_DAY = 30;
+/** Likes one template accepts from one network (while its digest is kept). Room for a household or a small office. */
+export const MAX_LIKES_PER_NETWORK = 5;
 export const PAGE_SIZE_DEFAULT = 20;
 export const PAGE_SIZE_MAX = 50;
 
@@ -260,8 +267,12 @@ function isDataError(err: unknown): boolean {
   return false;
 }
 
-/** Likes in the last 7 days. Uses template_likes_template_created_idx; a template without any counts 0 and sorts by age. */
-const TREND = sql<number>`(select count(*)::int from template_likes tl where tl.template_id = ${row.id} and tl.created_at > now() - interval '7 days')`;
+/**
+ * Likes in the last 7 days that are worth ranking by: not the author's own, and not from an account that was new when
+ * it liked (the cheap way to farm). `likes` and `sort=top` still count them. Uses template_likes_template_created_idx;
+ * a template without any counts 0 and sorts by age.
+ */
+const TREND = sql<number>`(select count(*)::int from template_likes tl join users liker on liker.id = tl.user_id where tl.template_id = ${row.id} and tl.created_at > now() - interval '7 days' and tl.user_id <> ${row.authorId} and tl.created_at >= liker.created_at + make_interval(hours => ${NEW_ACCOUNT_HOURS}))`;
 
 export async function listRows(opts: ListOptions): Promise<Page<SummaryRow>> {
   const where: SQL[] = [];
@@ -369,37 +380,54 @@ export async function isEmailVerified(userId: string): Promise<boolean> {
   return rows[0]?.v === true;
 }
 
-export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'daily_limit' | 'total_limit' };
+export type CreateResult =
+  { ok: true; id: string } | { ok: false; reason: 'daily_limit'; max: number } | { ok: false; reason: 'total_limit' };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Takes a per-account lock until the transaction ends and says whether the account is new. The daily limits are
+ * read-then-insert, so without the lock concurrent requests would all read the same count.
+ */
+export async function lockAccount(tx: Tx, scope: string, userId: string): Promise<{ isNew: boolean }> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${scope}:${userId}`}, 0))`);
+  const [user] = await tx.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1);
+  return { isNew: !user || isNewAccount(user.createdAt) };
+}
+
+const dayAgo = (): Date => new Date(Date.now() - 24 * 3_600_000);
+
+/** Audit rows of one counting action in the last 24 hours; unlike the content itself, a delete does not remove them. */
+export async function countToday(
+  tx: Tx,
+  userId: string,
+  action: 'template_published' | 'collection_created',
+): Promise<number> {
+  const [logged] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.userId, userId), eq(auditLogs.action, action), gt(auditLogs.createdAt, dayAgo())));
+  return logged?.n ?? 0;
+}
 
 export async function createTemplate(userId: string, input: TemplateInput): Promise<CreateResult> {
-  // One publish at a time per account: the limits are read-then-insert, so concurrent requests would all read the same counts.
   return db.transaction(async (tx): Promise<CreateResult> => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`template-publish:${userId}`}, 0))`);
-    const dayAgo = new Date(Date.now() - 24 * 3_600_000);
+    const { isNew } = await lockAccount(tx, 'template-publish', userId);
+    const max = isNew ? NEW_ACCOUNT_MAX_PUBLISHES_PER_DAY : MAX_PUBLISHES_PER_DAY;
     // Publishes are counted in the audit log, not in the templates table: deleting a template removes its row, and
     // delete-then-republish would otherwise never reach the limit. Templates that predate the log still count.
     const [logged, recent, total] = await Promise.all([
-      tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(auditLogs)
-        .where(
-          and(
-            eq(auditLogs.userId, userId),
-            eq(auditLogs.action, 'template_published'),
-            gt(auditLogs.createdAt, dayAgo),
-          ),
-        ),
+      countToday(tx, userId, 'template_published'),
       tx
         .select({ n: sql<number>`count(*)::int` })
         .from(row)
-        .where(and(eq(row.authorId, userId), gt(row.createdAt, dayAgo))),
+        .where(and(eq(row.authorId, userId), gt(row.createdAt, dayAgo()))),
       tx
         .select({ n: sql<number>`count(*)::int` })
         .from(row)
         .where(and(eq(row.authorId, userId), inArray(row.status, ['visible', 'hidden']))),
     ]);
-    if (Math.max(logged[0]?.n ?? 0, recent[0]?.n ?? 0) >= MAX_PUBLISHES_PER_DAY)
-      return { ok: false, reason: 'daily_limit' };
+    if (Math.max(logged, recent[0]?.n ?? 0) >= max) return { ok: false, reason: 'daily_limit', max };
     if ((total[0]?.n ?? 0) >= MAX_TEMPLATES_PER_USER) return { ok: false, reason: 'total_limit' };
 
     const [created] = await tx
@@ -479,29 +507,56 @@ export async function deleteIfOwned(own: Ownership, remove: () => Promise<unknow
   return 'ok';
 }
 
-/** Idempotent like: a second call changes nothing. Null when the template is not visible. */
-export async function likeTemplate(userId: string, id: string): Promise<{ likes: number } | null> {
-  if (!UUID_RE.test(id)) return null;
-  return db.transaction(async (tx) => {
-    const target = await tx
+export type LikeResult =
+  { ok: true; likes: number } | { ok: false; reason: 'not_found' | 'daily_limit' | 'network_limit' };
+
+/** Why a new like is refused, if it is. The caller holds the template's row lock and takes the account's here. */
+async function likeLimit(
+  tx: Tx,
+  userId: string,
+  templateId: string,
+  ipHash: string,
+): Promise<'daily_limit' | 'network_limit' | null> {
+  const { isNew } = await lockAccount(tx, 'template-like', userId);
+  const count = sql<number>`count(*)::int`;
+  const [today] = await tx
+    .select({ n: count })
+    .from(templateLikes)
+    .where(and(eq(templateLikes.userId, userId), gt(templateLikes.createdAt, dayAgo())));
+  if ((today?.n ?? 0) >= (isNew ? NEW_ACCOUNT_MAX_LIKES_PER_DAY : MAX_LIKES_PER_DAY)) return 'daily_limit';
+  const [network] = await tx
+    .select({ n: count })
+    .from(templateLikes)
+    .where(and(eq(templateLikes.templateId, templateId), eq(templateLikes.ipHash, ipHash)));
+  return (network?.n ?? 0) >= MAX_LIKES_PER_NETWORK ? 'network_limit' : null;
+}
+
+/** Idempotent like: a second call changes nothing and is never refused by a limit. */
+export async function likeTemplate(userId: string, id: string, ipHash: string): Promise<LikeResult> {
+  if (!UUID_RE.test(id)) return { ok: false, reason: 'not_found' };
+  return db.transaction(async (tx): Promise<LikeResult> => {
+    const [target] = await tx
       .select({ likes: row.likesCount })
       .from(row)
       .where(and(eq(row.id, id), eq(row.status, 'visible')))
       .for('update')
       .limit(1);
-    if (!target[0]) return null;
-    const inserted = await tx
-      .insert(templateLikes)
-      .values({ userId, templateId: id })
-      .onConflictDoNothing()
-      .returning({ id: templateLikes.templateId });
-    if (inserted.length === 0) return { likes: target[0].likes };
+    if (!target) return { ok: false, reason: 'not_found' };
+    const [existing] = await tx
+      .select({ id: templateLikes.templateId })
+      .from(templateLikes)
+      .where(and(eq(templateLikes.userId, userId), eq(templateLikes.templateId, id)))
+      .limit(1);
+    if (existing) return { ok: true, likes: target.likes };
+    const refused = await likeLimit(tx, userId, id, ipHash);
+    if (refused) return { ok: false, reason: refused };
+    await tx.insert(templateLikes).values({ userId, templateId: id, ipHash });
     const [updated] = await tx
       .update(row)
       .set({ likesCount: sql`${row.likesCount} + 1` })
       .where(eq(row.id, id))
       .returning({ likes: row.likesCount });
-    return { likes: updated.likes };
+    return { ok: true, likes: updated.likes };
   });
 }
 

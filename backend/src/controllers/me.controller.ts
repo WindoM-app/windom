@@ -6,6 +6,7 @@ import { sanitiseText } from '../lib/text.js';
 import * as profileService from '../services/profiles.service.js';
 import { BIO_MAX } from '../services/profiles.service.js';
 import * as meService from '../services/me.service.js';
+import { requestEmailChange, type EmailChangeRequest } from '../services/auth-email.service.js';
 import { listActiveSessions, revokeOtherSessions, revokeOwnedSession } from '../services/session.service.js';
 import { buildUserExport } from '../services/export.service.js';
 import { listUserActivity, recordAudit } from '../services/audit.service.js';
@@ -226,4 +227,37 @@ export async function revokeOtherSessionsController(req: FastifyRequest, reply: 
     meta: extractSessionMeta(req),
   });
   void reply.send({ revoked });
+}
+
+const emailChangeSchema = z.object({
+  newEmail: z.email().max(254),
+  currentPassword: z.string().min(1).max(1000),
+});
+
+const EMAIL_CHANGE_ERRORS: Record<Exclude<EmailChangeRequest, 'ok'>, [number, string, string, string]> = {
+  no_password: [
+    400,
+    'Bad Request',
+    'NO_PASSWORD_SET',
+    'This account uses Google sign-in; its address comes from Google',
+  ],
+  wrong_password: [403, 'Forbidden', 'WRONG_PASSWORD', 'Current password is incorrect'],
+  same_email: [400, 'Bad Request', 'SAME_EMAIL', 'That is already the address of this account'],
+  limit: [429, 'Too Many Requests', 'EMAIL_CHANGE_LIMIT', 'Too many address changes today. Try again tomorrow.'],
+};
+
+/** POST /me/email - ask to move the account to another address (#708). */
+export async function changeEmailController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const parsed = emailChangeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    void reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: parsed.error.issues[0]?.message });
+    return;
+  }
+  const result = await requestEmailChange(req.user.sub, parsed.data.newEmail, parsed.data.currentPassword);
+  if (result !== 'ok') {
+    const [statusCode, error, code, message] = EMAIL_CHANGE_ERRORS[result];
+    void reply.status(statusCode).send({ statusCode, error, code, message });
+    return;
+  }
+  void reply.send({ ok: true });
 }

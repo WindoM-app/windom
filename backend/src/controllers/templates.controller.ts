@@ -2,6 +2,8 @@ import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { savedTemplateSchema, pinnedSchema } from './settings.controller.js';
 import { sanitiseText } from '../lib/text.js';
+import { networkDigest } from '../lib/network-digest.js';
+import { extractSessionMeta } from '../lib/request.js';
 import { resolvePublicCreator } from '../services/profiles.service.js';
 import * as templates from '../services/templates.service.js';
 import {
@@ -236,13 +238,7 @@ export async function publishTemplateController(req: FastifyRequest, reply: Fast
   const created = await templates.createTemplate(req.user.sub, result.input);
   if (!created.ok) {
     return created.reason === 'daily_limit'
-      ? fail(
-          reply,
-          429,
-          'Too Many Requests',
-          `You can publish at most ${templates.MAX_PUBLISHES_PER_DAY} templates a day`,
-          'PUBLISH_LIMIT',
-        )
+      ? fail(reply, 429, 'Too Many Requests', `You can publish at most ${created.max} templates a day`, 'PUBLISH_LIMIT')
       : fail(
           reply,
           409,
@@ -284,8 +280,15 @@ function sendOwned(reply: FastifyReply, result: templates.OwnedResult, ok: () =>
 export async function likeTemplateController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const { id } = idParams.parse(req.params);
   if (!(await requireVerified(req, reply))) return;
-  const result = await templates.likeTemplate(req.user.sub, id);
-  if (!result) return notFound(reply);
+  const result = await templates.likeTemplate(req.user.sub, id, networkDigest(extractSessionMeta(req).ip));
+  if (!result.ok) {
+    if (result.reason === 'not_found') return notFound(reply);
+    const message =
+      result.reason === 'daily_limit'
+        ? 'You have liked as many templates as a day allows. Try again tomorrow.'
+        : 'This template already has as many likes from your network as it accepts.';
+    return fail(reply, 429, 'Too Many Requests', message, 'LIKE_LIMIT');
+  }
   void reply.send({ liked: true, likes: result.likes });
 }
 
