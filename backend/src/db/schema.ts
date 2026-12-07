@@ -124,7 +124,9 @@ export const emailTokens = pgTable(
     tokenHash: text('token_hash'),
     /** SHA-256 hex of raw token — for O(1) lookup (deterministic). */
     tokenLookup: text('token_lookup'),
-    type: text('type').notNull(), // 'verify_email' | 'password_reset'
+    type: text('type').notNull(), // 'verify_email' | 'password_reset' | 'change_email'
+    /** change_email only: the address the account moves to once its owner confirms it. */
+    newEmail: text('new_email'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     usedAt: timestamp('used_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -158,6 +160,9 @@ export const AUDIT_ACTIONS = [
   'password_reset_requested',
   'password_reset',
   'email_verified',
+  /** Also the counter for the daily limit on change requests. */
+  'email_change_requested',
+  'email_changed',
   'account_deleted',
   'session_revoked',
   'sessions_revoked_others',
@@ -173,6 +178,8 @@ export const AUDIT_ACTIONS = [
   'template_published',
   /** Not a security event: the cooldown clock for changing a creator handle. Only changes are logged, not the first claim. */
   'handle_changed',
+  /** Not a security event: the counter for the daily collection limit, which a delete must not reset. */
+  'collection_created',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -263,6 +270,8 @@ export const templateLikes = pgTable(
       .notNull()
       .references(() => communityTemplates.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Server-keyed digest of the liker's network (lib/network-digest.ts); cleared after 30 days. */
+    ipHash: text('ip_hash'),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.templateId] }),

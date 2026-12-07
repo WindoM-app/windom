@@ -11,6 +11,8 @@ import { MAX_PUBLISHES_PER_DAY, REPORT_HIDE_THRESHOLD } from '../../services/tem
 import { run as moderate } from '../../scripts/moderate-templates.js';
 
 const app = await buildTestApp();
+/** Older than a day, so the new-account limits (#709) stay out of these tests. */
+const ESTABLISHED = new Date(Date.now() - 30 * 86_400_000);
 
 interface Account {
   id: string;
@@ -21,7 +23,7 @@ async function account(opts: { verified?: boolean; name?: string; email?: string
   const id = randomUUID();
   const email = opts.email ?? `${id}@example.com`;
   const name = opts.name ?? 'Tester';
-  await db.insert(users).values({ id, email, name, emailVerified: opts.verified ?? true });
+  await db.insert(users).values({ id, email, name, emailVerified: opts.verified ?? true, createdAt: ESTABLISHED });
   const token = await signAccessToken({ sub: id, email, name, emailVerified: opts.verified ?? true });
   return { id, auth: { authorization: `Bearer ${token}` } };
 }

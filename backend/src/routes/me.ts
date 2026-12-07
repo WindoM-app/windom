@@ -9,6 +9,7 @@ import {
   exportMeController,
   revokeOtherSessionsController,
   listActivityController,
+  changeEmailController,
 } from '../controllers/me.controller.js';
 import { userProperties } from '../plugins/swagger.js';
 
@@ -222,6 +223,30 @@ export function meRoutes(app: FastifyInstance): void {
       },
     },
     updateMeController,
+  );
+
+  app.post(
+    '/me/email',
+    {
+      preHandler: authenticate,
+      // Each attempt checks a password and may send mail; there is also a per-account daily limit.
+      config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
+      schema: {
+        tags: ['Me'],
+        summary: 'Ask to change the sign-in address - { newEmail, currentPassword }',
+        description:
+          'Mails a confirmation link (1 hour) to the new address and a notice to the old one; nothing changes until the link is confirmed, which ends every session. Answers ok for an address that already has an account too (its owner is mailed, without a link). Errors: NO_PASSWORD_SET, SAME_EMAIL, WRONG_PASSWORD, EMAIL_CHANGE_LIMIT (5 a day).',
+        security,
+        response: {
+          200: { type: 'object', properties: { ok: { type: 'boolean' } } },
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          429: errorResponse,
+        },
+      },
+    },
+    changeEmailController,
   );
 
   app.delete(

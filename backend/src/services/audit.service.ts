@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, lt, notInArray } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, lt, notInArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { auditLogs, emailTokens, oauthStates, type AuditAction } from '../db/schema.js';
+import { auditLogs, emailTokens, oauthStates, templateLikes, type AuditAction } from '../db/schema.js';
 import { parseDeviceLabel } from '../lib/device-label.js';
 import { logger } from '../lib/logger.js';
 import { purgeStaleSessions } from './session.service.js';
@@ -22,6 +22,8 @@ import type { SessionMeta } from '../types/auth.types.js';
 export const AUDIT_RETENTION_DAYS = 180;
 const AUDIT_PURGE_INTERVAL_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long a like keeps the digest of the network it came from. */
+const LIKE_NETWORK_DAYS = 30;
 
 let lastPurgeAt = 0;
 
@@ -68,10 +70,15 @@ export async function recordAudit(action: AuditAction, entry: AuditEntry): Promi
   }
 }
 
-/** Delete OAuth states and mail tokens past their expiry; neither can be redeemed again. */
+/** Delete OAuth states and mail tokens past their expiry, which cannot be redeemed again, and old network digests. */
 export async function purgeSpentTokens(now = new Date()): Promise<void> {
   await db.delete(oauthStates).where(lt(oauthStates.expiresAt, now));
   await db.delete(emailTokens).where(lt(emailTokens.expiresAt, now));
+  const cutoff = new Date(now.getTime() - LIKE_NETWORK_DAYS * DAY_MS);
+  await db
+    .update(templateLikes)
+    .set({ ipHash: null })
+    .where(and(isNotNull(templateLikes.ipHash), lt(templateLikes.createdAt, cutoff)));
 }
 
 /** Delete audit rows older than the retention window. Returns how many were removed. */
@@ -104,8 +111,8 @@ export async function listUserActivity(userId: string, limit: number): Promise<A
       and(
         eq(auditLogs.userId, userId),
         gte(auditLogs.createdAt, cutoff),
-        // The publish counter is bookkeeping, not something the account holder needs to review.
-        notInArray(auditLogs.action, ['template_published', 'handle_changed']),
+        // Limit counters are bookkeeping, not something the account holder needs to review.
+        notInArray(auditLogs.action, ['template_published', 'handle_changed', 'collection_created']),
       ),
     )
     .orderBy(desc(auditLogs.createdAt))

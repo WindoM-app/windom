@@ -1,6 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { emailTokens, users } from '../db/schema.js';
+import { users } from '../db/schema.js';
+import { cancelPendingTokens } from './auth-email.service.js';
 import { revokeAllUserSessions, revokeOtherSessions } from './session.service.js';
 import { loadRevocableAccounts, revokeAccounts } from './provider-revoke.service.js';
 import { withdrawLikesOf } from './templates.service.js';
@@ -61,10 +62,8 @@ export async function updatePassword(
 
   const newHash = await hashPassword(newPassword);
   await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, userId));
-  // Whoever else knew the old password is signed out, and a pending reset link dies.
-  await db
-    .delete(emailTokens)
-    .where(and(eq(emailTokens.userId, userId), eq(emailTokens.type, 'password_reset'), isNull(emailTokens.usedAt)));
+  // Whoever else knew the old password is signed out, and a pending reset or address change dies.
+  await cancelPendingTokens(userId, 'password_reset', 'change_email');
   if (currentSessionId) await revokeOtherSessions(userId, currentSessionId);
   else await revokeAllUserSessions(userId);
   return 'ok';

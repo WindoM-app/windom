@@ -9,6 +9,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Backend: change the account email, with the current password and a confirmation link to the new address (#708).
+
+### Security
+- Community: daily limits on likes, publishes and collections (tighter for accounts under a day old), at most 5 likes
+  on a template from one network, and trending ignores new-account and self likes (#709).
+
 ## [1.13.0] - 2026-12-07
 
 A community template gallery, true liquid glass on every widget, a redesigned layout editor, and a round of privacy and bug fixes. No new extension permissions. One additive database migration (community templates).

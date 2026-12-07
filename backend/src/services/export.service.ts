@@ -92,7 +92,7 @@ export const EXPORT_POLICY = {
   }),
   emailTokens: policy({
     table: emailTokens,
-    exported: ['type', 'createdAt', 'expiresAt', 'usedAt'],
+    exported: ['type', 'newEmail', 'createdAt', 'expiresAt', 'usedAt'],
     withheld: {
       id: { kind: 'internal', reason: 'row key' },
       userId: { kind: 'internal', reason: 'always the requesting user' },
@@ -144,6 +144,7 @@ export const EXPORT_POLICY = {
     exported: ['templateId', 'createdAt'],
     withheld: {
       userId: { kind: 'internal', reason: 'always the requesting user' },
+      ipHash: { kind: 'internal', reason: 'keyed digest of the network for the like limit; no IP address is held' },
     },
   }),
   templateReports: policy({

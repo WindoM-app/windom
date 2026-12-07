@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
+  auditLogs,
   collectionItems,
   collectionReports,
   collections,
@@ -19,6 +20,8 @@ import {
   InvalidCursorError,
   guardCursor,
   deleteIfOwned,
+  lockAccount,
+  countToday,
   publicAuthorName,
   listRows,
   toPublic,
@@ -28,6 +31,9 @@ import {
 
 /** Collections one account may own. */
 export const MAX_COLLECTIONS_PER_USER = 20;
+/** Collections one account may create in any 24 hours, deleted ones included. */
+export const MAX_COLLECTIONS_PER_DAY = 30;
+export const NEW_ACCOUNT_MAX_COLLECTIONS_PER_DAY = 5;
 /** Templates one collection may hold. */
 export const MAX_ITEMS_PER_COLLECTION = 50;
 
@@ -216,21 +222,23 @@ export async function getOwnCollection(
 
 // ── Writes ────────────────────────────────────────────────────────────────
 
-export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'limit' };
+export type CreateResult = { ok: true; id: string } | { ok: false; reason: 'limit' | 'daily_limit' };
 
 export async function createCollection(userId: string, input: CollectionInput): Promise<CreateResult> {
   return db.transaction(async (tx): Promise<CreateResult> => {
-    // The cap is read-then-insert; serialise one account's creates.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`collection-create:${userId}`}, 0))`);
+    const { isNew } = await lockAccount(tx, 'collection-create', userId);
     const [n] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(c)
       .where(eq(c.ownerId, userId));
     if ((n?.n ?? 0) >= MAX_COLLECTIONS_PER_USER) return { ok: false, reason: 'limit' };
+    const perDay = isNew ? NEW_ACCOUNT_MAX_COLLECTIONS_PER_DAY : MAX_COLLECTIONS_PER_DAY;
+    if ((await countToday(tx, userId, 'collection_created')) >= perDay) return { ok: false, reason: 'daily_limit' };
     const [created] = await tx
       .insert(c)
       .values({ ownerId: userId, name: input.name, description: input.description, visibility: input.visibility })
       .returning({ id: c.id });
+    await tx.insert(auditLogs).values({ userId, action: 'collection_created' });
     return { ok: true, id: created.id };
   });
 }
