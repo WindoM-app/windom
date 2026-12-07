@@ -57,7 +57,8 @@ export interface TemplateSummary {
   v: number;
   minApp: string | null;
   likes: number;
-  author: { name: string };
+  /** `handle` only while the author's profile is public, so only then is there a creator page to link to. */
+  author: { name: string; handle: string | null };
   preview: PreviewItem[];
   createdAt: string;
   updatedAt: string;
@@ -83,6 +84,7 @@ const summaryColumns = {
   status: row.status,
   items: sql<unknown>`${row.data} -> 'items'`,
   authorName: users.name,
+  authorHandle: sql<string | null>`case when ${users.profilePublic} then ${users.handle} else null end`,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   // Round-trips through ::timestamptz without losing the microseconds a JS Date would drop.
@@ -100,6 +102,7 @@ interface SummaryRow {
   status: TemplateStatus;
   items: unknown;
   authorName: string;
+  authorHandle: string | null;
   createdAt: Date;
   updatedAt: Date;
   ts: string;
@@ -135,7 +138,7 @@ function toOwn(r: SummaryRow): OwnTemplateSummary {
     minApp: r.minApp,
     likes: r.likes,
     status: r.status,
-    author: { name: publicAuthorName(r.authorName) },
+    author: { name: publicAuthorName(r.authorName), handle: r.authorHandle },
     preview: previewOf(r.items),
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),

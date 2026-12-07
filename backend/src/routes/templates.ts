@@ -25,7 +25,13 @@ const summaryProperties = {
   v: { type: 'integer' },
   minApp: { type: ['string', 'null'] },
   likes: { type: 'integer' },
-  author: { type: 'object', properties: { name: { type: 'string' } } },
+  author: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      handle: { type: ['string', 'null'], description: "The creator's handle, only while their profile is public" },
+    },
+  },
   preview: {
     type: 'array',
     items: {
@@ -94,7 +100,7 @@ export function templatesRoutes(app: FastifyInstance): void {
         tags: ['Templates'],
         summary: 'Browse and search community templates (public)',
         description:
-          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes, `sort=trending` by likes of the last 7 days, not counting the author or accounts under a day old when they liked (ties by newest). `author=<handle>` lists the templates of one public creator. The author is a display name only; no email address is ever returned.',
+          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes, `sort=trending` by likes of the last 7 days, not counting the author or accounts under a day old when they liked (ties by newest). `author=<handle>` lists the templates of one public creator. The author is a display name, plus their handle while their profile is public; no email address is ever returned.',
         querystring: {
           type: 'object',
           properties: {

@@ -64,6 +64,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('CommunityTemplates', () => {
+  it('links to the community on windom.app in a new tab, also while the list is loading', () => {
+    api.apiGetPublic.mockReturnValue(new Promise(() => undefined));
+    render(<CommunityTemplates />);
+    const link = screen.getByRole('link', { name: 'Open the community on windom.app' });
+    expect(link.getAttribute('href')).toBe('https://windom.app/community');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it("links a creator's name to their page when the API gives a handle", async () => {
+    route([summary({ author: { name: 'Dana', handle: 'dana-k' } })]);
+    render(<CommunityTemplates />);
+    const link = await screen.findByRole('link', { name: 'Dana' });
+    expect(link.getAttribute('href')).toBe('https://windom.app/u/dana-k');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it.each([
+    ['no handle field (an older server)', undefined],
+    ['a null handle (private profile)', null],
+    ['something that is not a handle', '../account'],
+  ])('shows the name as plain text with %s', async (_, handle) => {
+    route([summary({ author: { name: 'Dana', handle } })]);
+    render(<CommunityTemplates />);
+    expect(await screen.findByText('Dana')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Dana' })).toBeNull();
+  });
+
   it('lists templates signed out, with no token call, and asks for sign-in on like', async () => {
     route([summary()]);
     render(<CommunityTemplates />);

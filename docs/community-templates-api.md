@@ -20,9 +20,10 @@ email is **verified** (checked against the database, not the token claim): other
 | `GET /collections?sort=new\|top&cursor=&limit=` | Public, visible collections that hold at least one template. `top` is the largest. Keyset pagination like `/templates`. 60/min/IP. |
 | `GET /collections/:id` | A public collection with its visible templates in the order they were added (`items`, at most 50). `404` for unknown, private, hidden or removed. 120/min/IP. |
 
-A summary is `{ id, name, description, tags, v, minApp, likes, author: { name }, preview: [{ i, x, y, w, h }], createdAt, updatedAt }`.
+A summary is `{ id, name, description, tags, v, minApp, likes, author: { name, handle }, preview: [{ i, x, y, w, h }], createdAt, updatedAt }`.
 `preview` is the tiles' places only, enough to draw a thumbnail. The author is a display name; an account whose name is
-empty or contains `@` shows as `Anonymous`. **No email address is ever returned.**
+empty or contains `@` shows as `Anonymous`. `author.handle` is the creator's handle only while their profile is public,
+otherwise `null`. **No email address is ever returned.**
 
 ## Signed in (Bearer access token, verified email)
 

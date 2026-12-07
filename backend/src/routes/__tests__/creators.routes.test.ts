@@ -454,3 +454,36 @@ describe('account deletion', () => {
     expect((await patchMe(eve, { handle: 'ada' })).statusCode).toBe(200);
   });
 });
+
+describe('the author handle on template responses', () => {
+  type Author = { name: string; handle: string | null };
+  const authorIn = async (url: string, headers = {}): Promise<Author | undefined> => {
+    const res = await app.inject({ method: 'GET', url, headers });
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<{ author?: Author; items?: { author: Author }[] }>();
+    return body.author ?? body.items?.[0]?.author;
+  };
+
+  it('is the handle on list, one template, own and liked lists while the profile is public', async () => {
+    await goPublic(ada, 'ada-l');
+    const id = await publish(ada);
+    const fan = await account();
+    await app.inject({ method: 'PUT', url: `/templates/${id}/like`, headers: fan.auth });
+    const want = { name: 'Ada', handle: 'ada-l' };
+    expect(await authorIn('/templates')).toEqual(want);
+    expect(await authorIn(`/templates/${id}`)).toEqual(want);
+    expect(await authorIn('/me/templates', ada.auth)).toEqual(want);
+    expect(await authorIn('/me/likes', fan.auth)).toEqual(want);
+  });
+
+  it('is null without a handle, with a private profile, and again after going private', async () => {
+    const id = await publish(ada);
+    const hidden = { name: 'Ada', handle: null };
+    expect(await authorIn(`/templates/${id}`)).toEqual(hidden);
+    expect((await patchMe(ada, { handle: 'ada-l' })).statusCode).toBe(200);
+    expect(await authorIn('/templates')).toEqual(hidden);
+    await goPublic(ada, 'ada-l');
+    expect((await patchMe(ada, { profilePublic: false })).statusCode).toBe(200);
+    expect(await authorIn(`/templates/${id}`)).toEqual(hidden);
+  });
+});
