@@ -18,7 +18,8 @@ export interface CommunitySummary {
   v: number;
   minApp: string | null;
   likes: number;
-  author: { name: string };
+  /** `handle` only for a public profile; a server from before handles were listed sends none. */
+  author: { name: string; handle?: string | null };
   preview: { i: string; x: number; y: number; w: number; h: number }[];
   createdAt: string;
   updatedAt: string;
@@ -45,6 +46,12 @@ export const REPORT_REASONS: readonly { id: ReportReason; label: string }[] = [
 ];
 
 const enc = encodeURIComponent;
+
+export const COMMUNITY_URL = 'https://windom.app/community';
+
+/** The creator's page on windom.app; null without a public handle, and for anything not shaped like one. */
+export const creatorUrl = (handle: string | null | undefined): string | null =>
+  handle && /^[a-z0-9-]{3,24}$/.test(handle) ? `https://windom.app/u/${handle}` : null;
 
 export function listCommunity(opts: {
   q: string;

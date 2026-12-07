@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Search } from 'lucide-react';
+import { ExternalLink, Heart, Search } from 'lucide-react';
 import { ApiError } from '../../../lib/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useSettings, useSettingsSection } from '../../../contexts/SettingsContext';
 import { isNewerVersion, migrateTemplate } from '../../../lib/grid-engine/migrate';
 import { MAX_SAVED_TEMPLATES, TEMPLATES, templatesFit, uniqueName } from '../../../lib/templates';
 import {
+  COMMUNITY_URL,
   REPORT_REASONS,
+  creatorUrl,
   describeError,
   getCommunity,
   getCommunityData,
@@ -47,6 +49,8 @@ interface CardProps {
 function CommunityCard({ t, liked, busy, liking, onApply, onSave, onLike, onReport }: CardProps) {
   const [reporting, setReporting] = useState(false);
   const newer = isNewerVersion(t.v);
+  const creator = creatorUrl(t.author.handle);
+  const author = <bdi>{t.author.name}</bdi>;
   return (
     <div className="template-card community-card">
       <LayoutPreview layout={t.preview} />
@@ -55,7 +59,14 @@ function CommunityCard({ t, liked, busy, liking, onApply, onSave, onLike, onRepo
           {t.name}
         </span>
         <span className="community-meta">
-          by <bdi>{t.author.name}</bdi>
+          by{' '}
+          {creator ? (
+            <a href={creator} target="_blank" rel="noopener noreferrer">
+              {author}
+            </a>
+          ) : (
+            author
+          )}
         </span>
         {t.description && (
           <span className="template-desc" dir="auto">
@@ -308,6 +319,10 @@ export function CommunityTemplates() {
           Layouts shared by other people. Browsing needs no account.
           {!user && ' Sign in to like, report or share your own.'}
         </p>
+        <a className="community-site-link" href={COMMUNITY_URL} target="_blank" rel="noopener noreferrer">
+          Open the community on windom.app
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
 
         <div className="community-toolbar">
           <label className="community-search">

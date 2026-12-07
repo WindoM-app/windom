@@ -37,6 +37,24 @@
   font-size: 12px;
   color: var(--settings-ink-soft);
 }
+.community-site-link,
+.community-meta a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.community-site-link:hover,
+.community-meta a:hover {
+  color: #fff;
+}
+.community-site-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: var(--space-3);
+  font-size: 13px;
+}
 .community-tags {
   display: flex;
   flex-wrap: wrap;

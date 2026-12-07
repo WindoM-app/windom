@@ -11,6 +11,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Backend: change the account email, with the current password and a confirmation link to the new address (#708).
+- Community tab: a link to the community on windom.app, and creator names that link to their page when the creator's
+  profile is public. Template responses carry that handle (`author.handle`, null otherwise).
 
 ### Security
 - Community: daily limits on likes, publishes and collections (tighter for accounts under a day old), at most 5 likes
