@@ -9,7 +9,6 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { syncStorage } from '../lib/chrome-storage';
 import { type Settings, defaultSettings } from '../types/settings';
 import { getAccessToken, refreshAccessToken, apiGet, apiPut } from '../lib/api';
-import { loadLocalSettings } from '../lib/settings-load';
 import { KEY_TIMESTAMPS_STORAGE_KEY } from './useSettingsCrossTab';
 import {
   type DirtyMap,
@@ -64,8 +63,8 @@ async function pushSections(
 }
 
 interface SettingsBackendSync {
-  /** Reconcile `localSettings` with the backend; `backendWins` on login. */
-  syncWithBackend: (localSettings: Settings, backendWins?: boolean) => Promise<void>;
+  /** Reconcile the settings with the backend; `backendWins` on login. */
+  syncWithBackend: (backendWins?: boolean) => Promise<void>;
   /** Queue sections for the debounced upload. */
   queuePush: (delta: Partial<Settings>) => void;
   /** Record sections as edited here and not yet acknowledged by the server. */
@@ -77,6 +76,7 @@ export function useSettingsBackendSync(
   settingsRef: RefObject<Settings>,
   stamp: (sections: string[]) => Record<string, number>,
   initialLoad: Promise<void>,
+  persist: (values: Record<string, unknown>) => Promise<boolean>,
 ): SettingsBackendSync {
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingDeltaRef = useRef<Partial<Settings>>({});
@@ -109,7 +109,7 @@ export function useSettingsBackendSync(
   );
 
   const syncWithBackend = useCallback(
-    async (localSettings: Settings, backendWins = false) => {
+    async (backendWins = false) => {
       try {
         const token = await getAccessToken();
         if (!token) return;
@@ -117,6 +117,8 @@ export function useSettingsBackendSync(
         const res = await apiGet<SettingsResponse<Partial<Settings> & { _updatedAt?: number }>>('/settings');
         const data = res.data;
         const serverRev = res.updatedAt;
+        // Read after the answer: an edit made while it was on its way is part of what this device holds.
+        const localSettings = settingsRef.current as Settings;
         const syncableSections = Object.keys(pickSyncable(localSettings));
         const [baseRev, dirty, legacyLocalUpdatedAt] = await Promise.all([
           getBaseRev(),
@@ -189,13 +191,13 @@ export function useSettingsBackendSync(
           Object.fromEntries(Object.entries(merged).filter(([k]) => !SYNC_EXCLUDE.has(k as keyof Settings))),
         );
         // Stamped, or tabs holding an older stamp would ignore the pulled copy.
-        await syncStorage.setMultiple({
+        const stored = await persist({
           ...(storable as unknown as Record<string, unknown>),
           [KEY_TIMESTAMPS_STORAGE_KEY]: stamp(Object.keys(storable)),
         });
 
-        // We have now seen everything up to serverRev.
-        if (typeof serverRev === 'number') await setBaseRev(serverRev);
+        // We have now seen everything up to serverRev - unless it could not be kept, so the next load pulls again.
+        if (stored && typeof serverRev === 'number') await setBaseRev(serverRev);
         if (backendWins) await clearAllDirty();
 
         if (keepLocal.size > 0) {
@@ -206,7 +208,7 @@ export function useSettingsBackendSync(
         log.warn('Backend sync failed - staying on local:', err);
       }
     },
-    [setSettings, stamp],
+    [setSettings, settingsRef, stamp, persist],
   );
 
   // Re-sync when auth lands. On a sign-in the account's copy replaces local state.
@@ -218,9 +220,9 @@ export function useSettingsBackendSync(
       if (detail?.restore) {
         // Restore can beat the initial load, which may still be migrating storage.
         await initialLoad;
-        await syncWithBackend(await loadLocalSettings());
+        await syncWithBackend();
       } else {
-        await syncWithBackend(settingsRef.current, true);
+        await syncWithBackend(true);
       }
       if (!authName) return;
       setSettings((s) => {
@@ -233,7 +235,7 @@ export function useSettingsBackendSync(
     };
     window.addEventListener('windom-auth-login', handler);
     return () => window.removeEventListener('windom-auth-login', handler);
-  }, [syncWithBackend, setSettings, settingsRef, initialLoad]);
+  }, [syncWithBackend, setSettings, initialLoad]);
 
   return { syncWithBackend, queuePush, markUnsynced };
 }

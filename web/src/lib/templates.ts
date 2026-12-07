@@ -191,12 +191,22 @@ export function applyTemplate(
   };
 }
 
+/** At most `max` UTF-16 units without cutting a character in half: the server's database refuses half an emoji. */
+function clip(text: string, max: number): string {
+  let out = '';
+  for (const ch of text) {
+    if (out.length + ch.length > max) break;
+    out += ch;
+  }
+  return out;
+}
+
 /** What a saved template keeps of the current settings. */
 export function captureTemplate(settings: Settings, name: string, id: string): SavedTemplate {
   const { style, weight, size, showDate, color } = settings.clock;
   return {
     id,
-    name: name.trim().slice(0, 40),
+    name: clip(name.trim(), 40),
     v: LAYOUT_VERSION,
     items: sanitizeLayout(migrateLayout(settings.layout).items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
     pinned: [...(settings.layout.pinned ?? [])],
@@ -229,7 +239,7 @@ export function uniqueName(wanted: string, taken: readonly string[]): string {
   const lower = new Set(taken.map((t) => t.toLowerCase()));
   if (!lower.has(wanted.toLowerCase())) return wanted;
   for (let n = 2; ; n++) {
-    const candidate = `${wanted.slice(0, 40 - String(n).length - 1)} ${n}`;
+    const candidate = `${clip(wanted, 40 - String(n).length - 1)} ${n}`;
     if (!lower.has(candidate.toLowerCase())) return candidate;
   }
 }

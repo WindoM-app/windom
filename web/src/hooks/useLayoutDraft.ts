@@ -18,7 +18,11 @@ interface Step {
   onUndo?: () => void;
 }
 
-export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) => string | void) {
+export function useLayoutDraft(
+  layout: GridItem[],
+  /** `seen`: every widget this editor has had on screen. */
+  onSave: (drawn: GridItem[], seen: ReadonlySet<string>) => string | void,
+) {
   const [draft, setDraft] = useState(layout);
   const [history, setHistory] = useState<Step[]>([]);
   const [refusals, setRefusals] = useState(0);
@@ -26,10 +30,14 @@ export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) =
   /** Why the last save was refused (the layout would not fit sync storage); cleared by the next change. */
   const [refused, setRefused] = useState('');
   const pending = useRef<GridItem[] | null>(null);
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    for (const g of draft) seen.current.add(g.i);
+  }, [draft]);
 
   const flush = useCallback(() => {
     if (pending.current) {
-      const why = onSave(pending.current);
+      const why = onSave(pending.current, seen.current);
       if (why) {
         setRefused(why);
         setMessage(why);
@@ -44,6 +52,11 @@ export function useLayoutDraft(layout: GridItem[], onSave: (drawn: GridItem[]) =
     return () => clearTimeout(timer);
   }, [draft, flush]);
   useEffect(() => flush, [flush]);
+  // A reload or a closed tab unmounts nothing: the change still waiting is saved as the page goes.
+  useEffect(() => {
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, [flush]);
 
   const commit = useCallback(
     (next: GridItem[] | null, said: string, onUndo?: () => void) => {

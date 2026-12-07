@@ -10,6 +10,7 @@ import { BackgroundOverlay } from './components/background/BackgroundOverlay';
 import { PhotographerCredit } from './components/background/PhotographerCredit';
 import { TopBar } from './components/layout/TopBar';
 import { DashboardGrid } from './components/layout/DashboardGrid';
+import { SaveFailedNotice } from './components/ui/SaveFailedNotice';
 import { RightSidebar } from './components/layout/RightSidebar';
 import { SpotifyLibrary } from './components/spotify/SpotifyLibrary';
 import { GlassFilters } from './components/GlassFilters';
@@ -73,6 +74,8 @@ function Dashboard(): React.ReactElement {
       <ErrorBoundary name="Photo credit" silent>
         <PhotographerCredit />
       </ErrorBoundary>
+
+      <SaveFailedNotice />
 
       {showOnboarding && <OnboardingModal onComplete={completeOnboarding} />}
       {showSpotifyNotice && <SpotifyNotice onDismiss={dismissSpotifyNotice} />}

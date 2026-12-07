@@ -105,7 +105,7 @@ describe('LayoutEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onDone).toHaveBeenCalled();
-    expect(onSave).toHaveBeenLastCalledWith(layout);
+    expect(onSave).toHaveBeenLastCalledWith(layout, expect.any(Set));
   });
 
   it('adds a sidebar section from the tray, focuses it, and removes it with Delete', () => {

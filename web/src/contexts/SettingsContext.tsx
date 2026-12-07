@@ -14,8 +14,15 @@ import { removeDeviceSpotify } from '../lib/spotify-player';
 import { syncStorage, localStore } from '../lib/chrome-storage';
 import { type Settings, defaultSettings } from '../types/settings';
 import { SECRETS_KEY, stripSecrets, extractSecrets, saveSecrets } from '../lib/secret-settings';
-import { loadLocalSettings } from '../lib/settings-load';
-import { subscribeToStore, notifyStore, getStoreSnapshot, pickSyncable, type SetSettings } from '../lib/settings-store';
+import { loadLocalSettings, seedFirstInstall } from '../lib/settings-load';
+import {
+  subscribeToStore,
+  notifyStore,
+  getStoreSnapshot,
+  pickSyncable,
+  pickSections,
+  type SetSettings,
+} from '../lib/settings-store';
 import { createCoalescedWriter } from '../lib/coalesced-write';
 import { useSettingsBackendSync } from '../hooks/useSettingsBackendSync';
 import { useSettingsCrossTab, KEY_TIMESTAMPS_STORAGE_KEY } from '../hooks/useSettingsCrossTab';
@@ -41,6 +48,8 @@ interface SettingsContextValue {
   /** Same contract as `update`: `false` when the storage write failed. */
   updateMultiple: (patches: Partial<Settings>) => Promise<boolean>;
   reset: () => Promise<void>;
+  /** A change is on screen but storage refused it; cleared once it gets through. */
+  saveFailed?: boolean;
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -48,39 +57,56 @@ export const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsRaw] = useState<Settings>({ ...defaultSettings });
   const [loaded, setLoaded] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const settingsRef = useRef<Settings>(settings);
 
-  // Wrap the setter so the external store is always updated in the same tick.
+  // `settingsRef` is the settings as of now, not as of the last render: two writes in one tick must
+  // build on each other, or the second stores the section without the first.
   const setSettings = useCallback<SetSettings>((next) => {
-    setSettingsRaw((prev) => {
-      const resolved = typeof next === 'function' ? next(prev) : next;
-      notifyStore(resolved);
-      return resolved;
-    });
+    const resolved = typeof next === 'function' ? next(settingsRef.current) : next;
+    settingsRef.current = resolved;
+    setSettingsRaw(resolved);
+    notifyStore(resolved);
   }, []);
-  const settingsRef = useRef<Settings>({ ...defaultSettings });
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
 
   const { loadStamps, stamp } = useSettingsCrossTab(setSettings);
   // Settles once storage has been read (and migrated) on mount.
   const [initialLoad] = useState(() => {
     let done!: () => void;
     const promise = new Promise<void>((resolve) => (done = resolve));
-    return { promise, done };
+    const state = { promise, ready: false, done: () => ((state.ready = true), done()) };
+    return state;
   });
+
+  const [syncWriter] = useState(() =>
+    createCoalescedWriter((values) => syncStorage.setMultiple(values), undefined, {
+      refresh: (keys) => {
+        const now = getStoreSnapshot() as unknown as Record<string, unknown>;
+        const sections = keys.filter((k) => k in now);
+        return {
+          ...stripSecrets(Object.fromEntries(sections.map((k) => [k, now[k]]))),
+          [KEY_TIMESTAMPS_STORAGE_KEY]: stamp(sections),
+        };
+      },
+      onStatus: setSaveFailed,
+    }),
+  );
+  useEffect(() => {
+    window.addEventListener('pagehide', syncWriter.close);
+    window.addEventListener('pageshow', syncWriter.reopen);
+    return () => {
+      window.removeEventListener('pagehide', syncWriter.close);
+      window.removeEventListener('pageshow', syncWriter.reopen);
+    };
+  }, [syncWriter]);
+
   const { syncWithBackend, queuePush, markUnsynced } = useSettingsBackendSync(
     setSettings,
     settingsRef,
     stamp,
     initialLoad.promise,
+    syncWriter.write,
   );
-
-  const [syncWriter] = useState(() => createCoalescedWriter((values) => syncStorage.setMultiple(values)));
-  useEffect(() => {
-    window.addEventListener('pagehide', syncWriter.flush);
-    return () => window.removeEventListener('pagehide', syncWriter.flush);
-  }, [syncWriter]);
 
   // Focus is device-local, so other tabs' changes arrive on the local area.
   useEffect(
@@ -95,101 +121,67 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // Load settings on mount, running legacy migration if needed
   useEffect(() => {
     (async () => {
-      const local = await loadLocalSettings();
+      try {
+        const local = await loadLocalSettings();
 
-      setSettings(local);
-      await loadStamps();
-
-      const isFirstInstall = await syncStorage.get('isFirstInstall', true);
-      if (isFirstInstall) {
-        await syncStorage.setMultiple({
-          ...stripSecrets(defaultSettings),
-          isFirstInstall: false,
-        } as unknown as Record<string, unknown>);
+        setSettings(local);
+        await loadStamps();
+        await seedFirstInstall();
+      } finally {
+        setLoaded(true);
+        initialLoad.done();
       }
-
-      setLoaded(true);
-      initialLoad.done();
-      await syncWithBackend(local);
+      await syncWithBackend();
     })();
   }, [syncWithBackend, setSettings, loadStamps, initialLoad]);
 
   const get = useCallback(<S extends keyof Settings>(section: S): Settings[S] => settings[section], [settings]);
 
+  /** Apply `patches` to their sections, then store and queue for upload each whole section. */
+  const write = useCallback(
+    async (patches: Partial<Settings>): Promise<boolean> => {
+      // Before storage is read the state is the defaults: writing a section now would store them over the user's.
+      if (!initialLoad.ready) await initialLoad.promise;
+      const keys = Object.entries(patches)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([k]) => k);
+      const stamps = stamp(keys);
+
+      setSettings((prev) => {
+        const next = { ...prev } as unknown as Record<string, object>;
+        for (const k of keys) next[k] = { ...next[k], ...(patches as Record<string, object>)[k] };
+        return next as unknown as Settings;
+      });
+      const sections = pickSections(settingsRef.current, keys);
+
+      queuePush(sections);
+
+      const [saved, savedSecrets] = await Promise.all([
+        syncWriter.write({
+          ...(stripSecrets(sections) as Record<string, unknown>),
+          [KEY_TIMESTAMPS_STORAGE_KEY]: stamps,
+        }),
+        saveSecrets(extractSecrets(sections as Record<string, unknown>)),
+        markUnsynced(keys),
+      ]);
+      return saved && savedSecrets;
+    },
+    [queuePush, markUnsynced, stamp, setSettings, syncWriter, initialLoad],
+  );
+
   const update = useCallback(
     async <S extends keyof Settings>(section: S, patch: Partial<Settings[S]>): Promise<boolean> => {
       // Focus is device-local - store in chrome.storage.local only, never sync or backend
       if (section === 'focus') {
-        const next = { ...(settingsRef.current.focus as object), ...(patch as object) } as Settings['focus'];
-        setSettings((prev) => ({ ...prev, focus: next }));
-        return localStore.set('windom_focus', next);
+        setSettings((prev) => ({ ...prev, focus: { ...prev.focus, ...(patch as Partial<Settings['focus']>) } }));
+        return localStore.set('windom_focus', settingsRef.current.focus);
       }
-
-      const stamps = stamp([section as string]);
-
-      const mergedSection = { ...(settingsRef.current[section] as object), ...(patch as object) } as Settings[S];
-
-      setSettings((prev) => ({
-        ...prev,
-        [section]: { ...(prev[section] as object), ...(patch as object) },
-      }));
-      settingsRef.current = { ...settingsRef.current, [section]: mergedSection };
-
-      queuePush({ [section]: mergedSection } as Partial<Settings>);
-
-      const [saved, savedSecrets] = await Promise.all([
-        syncWriter.write({
-          [section]: stripSecrets({ [section]: mergedSection })[section],
-          [KEY_TIMESTAMPS_STORAGE_KEY]: stamps,
-        } as Record<string, unknown>),
-        saveSecrets(extractSecrets({ [section]: mergedSection })),
-        markUnsynced([section as string]),
-      ]);
-      return saved && savedSecrets;
+      return write({ [section]: patch } as Partial<Settings>);
     },
-    [queuePush, markUnsynced, stamp, setSettings, syncWriter],
+    [write, setSettings],
   );
 
-  const updateMultiple = useCallback(
-    async (patches: Partial<Settings>): Promise<boolean> => {
-      const stamps = stamp(Object.keys(patches));
-
-      setSettings((prev) => {
-        const next = { ...prev };
-        for (const [k, v] of Object.entries(patches)) {
-          if (v && typeof v === 'object') {
-            (next as Record<string, unknown>)[k] = {
-              ...(prev as unknown as Record<string, object>)[k],
-              ...(v as object),
-            };
-          }
-        }
-        return next;
-      });
-
-      const storageUpdate: Record<string, unknown> = {
-        [KEY_TIMESTAMPS_STORAGE_KEY]: stamps,
-      };
-      for (const [k, v] of Object.entries(patches)) {
-        if (v && typeof v === 'object') {
-          storageUpdate[k] = {
-            ...(settingsRef.current as unknown as Record<string, object>)[k],
-            ...(v as object),
-          };
-        }
-      }
-
-      queuePush(patches);
-
-      const [saved, savedSecrets] = await Promise.all([
-        syncWriter.write(stripSecrets(storageUpdate)),
-        saveSecrets(extractSecrets(storageUpdate)),
-        markUnsynced(Object.keys(patches)),
-      ]);
-      return saved && savedSecrets;
-    },
-    [queuePush, markUnsynced, stamp, setSettings, syncWriter],
-  );
+  const updateMultiple = write;
 
   const reset = useCallback(async () => {
     setSettings({ ...defaultSettings });
@@ -211,8 +203,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   // Memoised: a new object every render re-rendered every consumer on every provider render.
   const value = useMemo(
-    () => ({ settings, loaded, get, update, updateMultiple, reset }),
-    [settings, loaded, get, update, updateMultiple, reset],
+    () => ({ settings, loaded, get, update, updateMultiple, reset, saveFailed }),
+    [settings, loaded, get, update, updateMultiple, reset, saveFailed],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

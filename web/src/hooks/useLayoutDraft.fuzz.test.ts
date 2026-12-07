@@ -63,7 +63,7 @@ describe('useLayoutDraft: random commit and undo sequences', () => {
       }
       expect(result.current.canUndo).toBe(false);
       act(() => void vi.runAllTimers());
-      expect(onSave).toHaveBeenLastCalledWith(start);
+      expect(onSave).toHaveBeenLastCalledWith(start, expect.any(Set));
       vi.useRealTimers();
     }
   });

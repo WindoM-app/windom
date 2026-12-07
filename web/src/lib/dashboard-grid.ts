@@ -296,6 +296,8 @@ export const defaultLayout: LayoutSettings = {
   small: [],
   template: '',
   pinned: [],
+  // Always stored, so putting a layout back (a template's Undo) also puts back "nothing hidden".
+  off: [],
 };
 
 export interface GridShape {
@@ -563,6 +565,8 @@ export function keptFor(
   shape: GridShape,
   drawn: readonly GridItem[],
   hidden: ReadonlySet<string>,
+  /** Every widget the editor has had on screen: only those can have been removed by the user. */
+  seen?: ReadonlySet<string>,
 ): Kept {
   const source = (shape.small ? stored.small : stored.items) ?? [];
   // Every widget not drawn keeps its place, hidden or not yet known to be:
@@ -570,7 +574,8 @@ export function keptFor(
   const isDrawn = (i: string) => drawn.some((g) => g.i === i);
   return {
     items: (Array.isArray(source) ? source : []).filter((g) => isItem(g) && !isDrawn(g.i)),
-    pinned: (stored.pinned ?? []).filter((i) => hidden.has(i) && !isDrawn(i)),
+    // A pin this window had no room to draw was not removed: it stays.
+    pinned: (stored.pinned ?? []).filter((i) => !isDrawn(i) && (hidden.has(i) || seen?.has(i) === false)),
   };
 }
 
@@ -621,18 +626,57 @@ export function removeWidget(layout: GridItem[], id: WidgetId): GridItem[] | nul
   return dissolveIfBroken(layout.filter((g) => g.i !== id));
 }
 
-/** A layout drawn at `shape` in the coordinates it is stored in. */
-function toStored(layout: GridItem[], shape: GridShape): GridItem[] {
+const samePlace = (a: Place, b: Place) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+/**
+ * A layout drawn at `shape` in the coordinates it is stored in. A window with fewer rows shows
+ * rounded places, and rounding them back would nudge every tile on a taller window; so a tile
+ * still drawn where its stored (or default) place draws keeps that place exactly.
+ */
+function toStored(layout: GridItem[], shape: GridShape, stored: LayoutSettings, hidden: ReadonlySet<string>) {
   // Only what is drawn: a core widget missing here is hidden, not to be put back at its default.
   const absent = new Set<string>(CORE_WIDGET_IDS.filter((i) => !layout.some((g) => g.i === i)));
-  return sanitizeLayout(
-    scaleRows(layout, shape.rows, STORED_ROWS),
-    shape.cols,
-    STORED_ROWS,
-    shape.small,
-    pinnedIn(layout),
-    absent,
-  );
+  const pinned = pinnedIn(layout);
+  const clean = (items: GridItem[]) => sanitizeLayout(items, shape.cols, STORED_ROWS, shape.small, pinned, absent);
+  const scaled = scaleRows(layout, shape.rows, STORED_ROWS);
+  if (shape.rows === STORED_ROWS) return clean(scaled);
+
+  const off = new Set<string>([...hidden, ...absent]);
+  const keep = new Map<WidgetId, Place>();
+  // The stored places first, then the defaults (what Reset puts there).
+  const defaults = { ...defaultLayout, pinned: stored.pinned ?? [] };
+  const candidates = [
+    { from: stored, source: (shape.small ? stored.small : stored.items) ?? [] },
+    {
+      from: defaults,
+      source: sanitizeLayout(
+        shape.small ? [] : defaults.items,
+        shape.cols,
+        STORED_ROWS,
+        shape.small,
+        defaults.pinned,
+        off,
+      ),
+    },
+  ];
+  for (const { from, source } of candidates) {
+    for (const shown of layoutFor(from, shape, off)) {
+      const drawn = layout.find((g) => g.i === shown.i);
+      const kept = source.find((g) => g.i === shown.i);
+      if (!keep.has(shown.i) && drawn && kept && samePlace(drawn, shown)) {
+        keep.set(shown.i, { x: kept.x, y: kept.y, w: kept.w, h: kept.h });
+      }
+    }
+  }
+  // Keep as many as still draw the page that was saved; a tile that would not is rounded after all.
+  while (keep.size > 0) {
+    const items = clean(scaled.map((g) => ({ ...g, ...keep.get(g.i) })));
+    const view = layoutFor({ ...stored, items, small: items, pinned }, shape, off);
+    const wrong = layout.filter((g) => !view.some((v) => v.i === g.i && samePlace(v, g)));
+    if (wrong.length === 0) return items;
+    if (!wrong.map((g) => keep.delete(g.i)).includes(true)) break;
+  }
+  return clean(scaled);
 }
 
 /** The optional widgets a drawn layout holds. */
@@ -713,8 +757,9 @@ export function layoutPatch(
   shape: GridShape,
   kept: Kept = NOTHING_KEPT,
   stored: LayoutSettings = defaultLayout,
+  hidden: ReadonlySet<string> = NONE,
 ): Partial<LayoutSettings> {
-  const drawn = toStored(layout, shape);
+  const drawn = toStored(layout, shape, stored, hidden);
   const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
   const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];
   // Both lists go out with the version, so a layout stored before the finer grid is never half-converted.

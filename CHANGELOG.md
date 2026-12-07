@@ -9,6 +9,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A change made just before a reload or closing the tab was lost.
+- Saving a layout in a narrow window could remove widgets from the wide one; saving in a short window nudged every tile.
+- Undo after applying a template left widgets hidden.
+- Profiles from the first version were reset to defaults, and their tasks deleted, on upgrade.
+- With an account: a change made while the server copy was loading, or just before applying a template, could be overwritten.
+- A change that storage refused (write limit, size limit) was dropped silently; it is now retried and the page says so.
+- A template name cut through an emoji stopped every later account sync.
+
 ## [1.14.1] - 2026-12-07
 
 Urgent fix: saved layouts and templates changed after a refresh in 1.14.0. No permission or database changes.
