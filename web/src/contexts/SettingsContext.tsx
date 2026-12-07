@@ -11,7 +11,8 @@ import {
 } from 'react';
 import { removeEmbedItem } from '../lib/spotify-embed';
 import { removeDeviceSpotify } from '../lib/spotify-player';
-import { syncStorage, localStore } from '../lib/chrome-storage';
+import { localStore } from '../lib/chrome-storage';
+import { writeSections } from '../lib/template-storage';
 import { type Settings, defaultSettings } from '../types/settings';
 import { SECRETS_KEY, stripSecrets, extractSecrets, saveSecrets } from '../lib/secret-settings';
 import { loadLocalSettings, seedFirstInstall } from '../lib/settings-load';
@@ -79,7 +80,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   });
 
   const [syncWriter] = useState(() =>
-    createCoalescedWriter((values) => syncStorage.setMultiple(values), undefined, {
+    createCoalescedWriter(writeSections, undefined, {
       refresh: (keys) => {
         const now = getStoreSnapshot() as unknown as Record<string, unknown>;
         const sections = keys.filter((k) => k in now);

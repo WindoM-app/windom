@@ -60,7 +60,7 @@ describe('Templates window, built in and mine', () => {
     settings = { ...defaultSettings, templates: { saved } };
     mine();
     expect((screen.getByLabelText('Template name') as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText(/the most there is room for/)).toBeTruthy();
+    expect(screen.getByText(/the most you can save/)).toBeTruthy();
   });
 
   it('says that locks and groups on the current layout are replaced, and Undo brings them back', () => {

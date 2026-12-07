@@ -295,7 +295,7 @@ describe('settings dashboard layout', () => {
     expect(saveSettings).toHaveBeenCalledWith('user-1', { layout: { v: 1, items, template: 'minimal' } });
   });
 
-  it('stores up to 8 saved templates and refuses a 9th', async () => {
+  it('stores up to 32 saved templates (a merge of devices) and refuses a 33rd', async () => {
     const saved = (n: number) =>
       Array.from({ length: n }, (_, k) => ({
         id: `t${k}`,
@@ -310,10 +310,10 @@ describe('settings dashboard layout', () => {
         headers: { authorization },
         payload: { templates: { saved: list } },
       });
-    expect((await putTemplates(saved(8))).statusCode).toBe(200);
+    expect((await putTemplates(saved(32))).statusCode).toBe(200);
     const stored = saveSettings.mock.calls[0][1] as { templates: { saved: { name: string }[] } };
     expect(stored.templates.saved[0].name).toBe('Mine 0');
-    expect((await putTemplates(saved(9))).statusCode).toBe(400);
+    expect((await putTemplates(saved(33))).statusCode).toBe(400);
     expect((await putTemplates([{ ...saved(1)[0], pinned: ['todo', 'search'] }])).statusCode).toBe(200);
   });
 

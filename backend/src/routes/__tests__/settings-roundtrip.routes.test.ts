@@ -83,6 +83,7 @@ const settings = {
         id: 'mine-12345678',
         name: 'Work \u{1F600}',
         items: [item],
+        small: [{ i: 'quote', x: 0, y: 0, w: 14, h: 4 }],
         pinned: ['calendar'],
         off: ['spotify'],
         settings: {

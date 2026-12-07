@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSettings, useSettingsSection } from '../contexts/SettingsContext';
 import {
   defaultLayout,
@@ -9,12 +9,18 @@ import {
   notDrawn,
   type GridItem,
   type GridShape,
+  type LayoutSettings,
   type WidgetId,
 } from '../lib/dashboard-grid';
 import type { HiddenReason } from '../lib/widget-visibility';
 import { useWidgetVisibility } from './useWidgetVisibility';
 import { migrateLayout } from '../lib/grid-engine/migrate';
 import { layoutFits } from '../lib/templates';
+import { syncStorage } from '../lib/chrome-storage';
+import { raiseConflict } from '../lib/conflicts';
+import { lookOf, placesOf, sameLook, stable } from '../lib/look';
+import type { Settings } from '../types/settings';
+import { KEY_TIMESTAMPS_STORAGE_KEY } from './useSettingsCrossTab';
 
 /** Said when an edit would take the layout past sync storage's limit per item, so it is kept off the page rather than failing to sync. */
 const LAYOUT_TOO_BIG =
@@ -47,12 +53,33 @@ function useGridLayout() {
   const hiddenIds = useMemo(() => new Set<string>(hidden.keys()), [hidden]);
   const layout = useMemo(() => layoutFor(stored, shape, hiddenIds), [stored, shape, hiddenIds]);
   /** The patch that stores `drawn`, carrying hidden widgets' places through. */
+  /** `onto`: the layout the drawn tiles are stored into. */
   const patchFor = useCallback(
-    (drawn: GridItem[], seen?: ReadonlySet<string>) =>
-      layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds, seen), stored, hiddenIds),
+    (drawn: GridItem[], seen?: ReadonlySet<string>, onto: LayoutSettings = stored) =>
+      layoutPatch(drawn, shape, keptFor(onto, shape, drawn, hiddenIds, seen), onto, hiddenIds),
     [stored, shape, hiddenIds],
   );
   return { shape, layout, width: size.width, height: size.height, stored, patchFor, visibility };
+}
+
+/** Whether someone else changed the places an editor of this shape works on. */
+function movedUnder(started: LayoutSettings, now: LayoutSettings, small: boolean): boolean {
+  const places = (l: LayoutSettings) => {
+    const pinned = [...(l.pinned ?? [])].sort();
+    return stable([pinned, [...placesOf(small ? l.small : l.items, small, pinned).values()]]);
+  };
+  return places(started) !== places(now);
+}
+
+/** Another writer stored a layout since this editor started: keep both and ask. */
+async function askAboutTabs(settings: Settings, mine: LayoutSettings): Promise<void> {
+  const stamps = await syncStorage.get<Record<string, number>>(KEY_TIMESTAMPS_STORAGE_KEY, {});
+  await raiseConflict({
+    kind: 'tab',
+    other: lookOf({ ...settings, layout: mine }),
+    otherAt: Date.now(),
+    liveAt: stamps?.layout,
+  });
 }
 
 /**
@@ -85,7 +112,14 @@ export function useDashboardLayout(): {
   show: (id: WidgetId, reason: HiddenReason) => boolean;
 } {
   const { shape, layout, width, height, stored, patchFor, visibility } = useGridLayout();
-  const { update } = useSettings();
+  const { update, settings } = useSettings();
+  // A save can come from a callback made before the newest change arrived: it reads what is stored now.
+  const latest = useRef({ stored, settings });
+  useLayoutEffect(() => {
+    latest.current = { stored, settings };
+  }, [stored, settings]);
+  /** The layout as this editor last knew it. */
+  const started = useRef<LayoutSettings | null>(null);
   const unfit = useMemo(
     () => notDrawn(stored, layout, new Set<string>(visibility.hidden.keys())),
     [stored, layout, visibility.hidden],
@@ -101,15 +135,32 @@ export function useDashboardLayout(): {
     return () => document.removeEventListener(LAYOUT_EVENT.EDIT, onEdit);
   }, []);
 
+  useLayoutEffect(() => {
+    started.current = editing ? latest.current.stored : null;
+  }, [editing]);
+
   const stopEditing = useCallback(() => setEditing(false), []);
   // A hand-made layout no longer matches the template it came from.
   const save = useCallback(
     (drawn: GridItem[], seen?: ReadonlySet<string>) => {
-      const patch = { ...patchFor(drawn, seen), template: '' };
-      if (!layoutFits({ ...stored, ...patch })) return LAYOUT_TOO_BIG;
+      const now = latest.current.stored;
+      const patch = { ...patchFor(drawn, seen, now), template: '' };
+      const next = { ...now, ...patch };
+      if (!layoutFits(next)) return LAYOUT_TOO_BIG;
+      const { settings } = latest.current;
+      if (
+        started.current &&
+        movedUnder(started.current, now, shape.small) &&
+        !sameLook(lookOf({ ...settings, layout: next }), lookOf({ ...settings, layout: now }))
+      ) {
+        void askAboutTabs(settings, next);
+        setEditing(false);
+        return;
+      }
+      if (started.current) started.current = next;
       void update('layout', patch);
     },
-    [update, patchFor, stored],
+    [update, patchFor, shape.small],
   );
   const resetShared = useCallback(() => {
     const off = stored.off ?? [];

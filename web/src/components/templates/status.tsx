@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettings, useSettingsSection } from '../../contexts/SettingsContext';
-import type { LayoutSettings } from '../../lib/dashboard-grid';
+import type { LayoutSettings, SavedTemplate } from '../../lib/dashboard-grid';
 import type { Settings } from '../../types/settings';
 import { applyTemplate, type SettingsTemplate } from '../../lib/templates';
 
@@ -49,13 +49,14 @@ export function StatusRegion({ status, say }: { status: Status | null; say: (s: 
   );
 }
 
-type Applicable = Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned' | 'off'>;
+type Applicable = Pick<SettingsTemplate, 'id' | 'name' | 'settings' | 'layout' | 'pinned' | 'off'> &
+  Pick<SavedTemplate, 'small'>;
 
 /** What a template would wipe from the page: `Locks`, `Groups`, `Locks and groups` or '' (a template brings its own, if any). */
-function replacedByTemplate(layout: LayoutSettings): string {
+function replacedByTemplate(layout: LayoutSettings, narrowToo: boolean): string {
   const all = [
     ...(Array.isArray(layout.items) ? layout.items : []),
-    ...(Array.isArray(layout.small) ? layout.small : []),
+    ...(narrowToo && Array.isArray(layout.small) ? layout.small : []),
   ];
   const locks = all.some((g) => g?.lk === true);
   const groups = all.some((g) => typeof g?.g === 'string');
@@ -69,7 +70,7 @@ export function useApplyTemplate(say: (s: Status) => void) {
   const layout = useSettingsSection('layout');
   return (template: Applicable, note = '') => {
     const patch = applyTemplate(template, layout);
-    const wiped = replacedByTemplate(layout);
+    const wiped = replacedByTemplate(layout, template.small !== undefined);
     const warning = wiped ? `. ${wiped} on your layout were replaced` : '';
     const before = Object.fromEntries(
       (Object.keys(patch) as (keyof Settings)[]).map((key) => [key, settings[key]]),

@@ -85,9 +85,9 @@ describe('the built-in templates', () => {
 });
 
 describe('the patch', () => {
-  it('empties the narrow layout', () => {
+  it('leaves the narrow layout alone when the template says nothing about it', () => {
     const current = { ...defaultSettings.layout, small: [{ i: 'clock' as const, x: 0, y: 0, w: 8, h: 4 }] };
-    expect(applyTemplate(TEMPLATES[1], current).layout!.small).toEqual([]);
+    expect(applyTemplate(TEMPLATES[1], current).layout!.small).toEqual(current.small);
   });
 
   it('a capture fills missing widgets from the wide defaults', () => {
@@ -97,13 +97,15 @@ describe('the patch', () => {
 });
 
 describe('applyTemplate', () => {
-  it('patches the sections a template sets, and leaves out the ones it does not', () => {
+  it('sets everything a template decides, with the defaults for what it leaves out', () => {
     const patch = applyTemplate(
       { id: 't', settings: { weather: { show: true }, clock: undefined }, layout: [] },
       defaultSettings.layout,
     );
-    expect(Object.keys(patch).sort()).toEqual(['layout', 'weather']);
+    expect(Object.keys(patch).sort()).toEqual(['clock', 'layout', 'weather', 'widgets']);
     expect(patch.weather).toEqual({ show: true });
+    expect(patch.clock).toMatchObject({ color: '#ffffff', style: 'default' });
+    expect(patch.widgets).toEqual({ showLinks: true, showFocus: true, showQuotes: true });
   });
 
   it('keeps only optional widgets as pins, and clears the pins without any', () => {
