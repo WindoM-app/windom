@@ -44,4 +44,8 @@ export interface UserRecord {
   createdAt: Date;
   hasPassword: boolean;
   emailVerified: boolean;
+  /** Public creator handle, once claimed. */
+  handle: string | null;
+  bio: string;
+  profilePublic: boolean;
 }

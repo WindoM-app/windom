@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, notInArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { auditLogs, emailTokens, oauthStates, type AuditAction } from '../db/schema.js';
 import { parseDeviceLabel } from '../lib/device-label.js';
@@ -105,7 +105,7 @@ export async function listUserActivity(userId: string, limit: number): Promise<A
         eq(auditLogs.userId, userId),
         gte(auditLogs.createdAt, cutoff),
         // The publish counter is bookkeeping, not something the account holder needs to review.
-        ne(auditLogs.action, 'template_published'),
+        notInArray(auditLogs.action, ['template_published', 'handle_changed']),
       ),
     )
     .orderBy(desc(auditLogs.createdAt))

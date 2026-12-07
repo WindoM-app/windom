@@ -10,6 +10,9 @@ import {
   communityTemplates,
   templateLikes,
   templateReports,
+  collections,
+  collectionItems,
+  collectionReports,
 } from '../db/schema.js';
 
 /**
@@ -17,6 +20,9 @@ import {
  * Call in beforeEach for integration tests to ensure a clean slate.
  */
 export async function truncateAll(): Promise<void> {
+  await db.delete(collectionReports);
+  await db.delete(collectionItems);
+  await db.delete(collections);
   await db.delete(templateReports);
   await db.delete(templateLikes);
   await db.delete(communityTemplates);

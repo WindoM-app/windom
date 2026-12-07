@@ -15,6 +15,9 @@ export async function getUserById(id: string): Promise<UserRecord | null> {
       createdAt: users.createdAt,
       passwordHash: users.passwordHash,
       emailVerified: users.emailVerified,
+      handle: users.handle,
+      bio: users.bio,
+      profilePublic: users.profilePublic,
     })
     .from(users)
     .where(eq(users.id, id))
@@ -27,6 +30,9 @@ export async function getUserById(id: string): Promise<UserRecord | null> {
     createdAt: user.createdAt,
     hasPassword: user.passwordHash !== null,
     emailVerified: user.emailVerified,
+    handle: user.handle,
+    bio: user.bio,
+    profilePublic: user.profilePublic,
   };
 }
 

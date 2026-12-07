@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { savedTemplateSchema, pinnedSchema } from './settings.controller.js';
+import { sanitiseText } from '../lib/text.js';
+import { resolvePublicCreator } from '../services/profiles.service.js';
 import * as templates from '../services/templates.service.js';
 import {
   EVENT_NAME_KEY,
@@ -17,46 +19,16 @@ const GRID_ROWS = 36;
 /** The stored envelope, as UTF-8 JSON. The extension keeps whole layouts under chrome.storage.sync's 8 KB per item. */
 const MAX_TEMPLATE_BYTES = 8192;
 
-const REPORT_REASONS = ['spam', 'offensive', 'broken', 'other'] as const;
+export const REPORT_REASONS = ['spam', 'offensive', 'broken', 'other'] as const;
 
 // ── Text ──────────────────────────────────────────────────────────────────
 
-// Zero-width, word-joiner, BOM and bidi embedding/override/isolate characters. Built from a string so the escapes stay visible.
-// eslint-disable-next-line no-misleading-character-class
-const INVISIBLE = new RegExp('[\\u200B\\u200C\\u200D\\u2060\\uFEFF\\u202A-\\u202E\\u2066-\\u2069]', 'g');
-
-/** Drops everything from a `<` to the next `>` (or the end) and every stray `>`: no angle bracket survives. */
-function stripTags(input: string): string {
-  let out = '';
-  let inTag = false;
-  for (const ch of input) {
-    if (ch === '<') inTag = true;
-    else if (ch === '>') inTag = false;
-    else if (!inTag) out += ch;
-  }
-  return out;
-}
-
-/**
- * Plain text only. Removes HTML tags and any stray angle bracket, control characters (newline and tab
- * survive only when `multiline`), zero-width and bidi-override characters (an LRM or RLM is kept: Hebrew needs them),
- * then trims.
- */
-function sanitiseText(input: string, multiline: boolean): string {
-  let s = stripTags(input.normalize('NFC'));
-  // eslint-disable-next-line no-control-regex
-  s = s.replace(multiline ? /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g : /[\u0000-\u001F\u007F-\u009F]/g, ' ');
-  s = s.replace(INVISIBLE, '');
-  s = multiline ? s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ');
-  return s.trim();
-}
-
-const nameSchema = z
+export const nameSchema = z
   .string()
   .max(200)
   .transform((s) => sanitiseText(s, false))
   .pipe(z.string().min(1).max(40));
-const descriptionSchema = z
+export const descriptionSchema = z
   .string()
   .max(1000)
   .transform((s) => sanitiseText(s, true))
@@ -167,36 +139,38 @@ function parsePublish(body: unknown): { ok: true; input: templates.TemplateInput
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
-function fail(reply: FastifyReply, statusCode: number, error: string, message: string, code?: string): void {
+export function fail(reply: FastifyReply, statusCode: number, error: string, message: string, code?: string): void {
   void reply.status(statusCode).send({ statusCode, error, message, ...(code ? { code } : {}) });
 }
 
 const notFound = (reply: FastifyReply): void => fail(reply, 404, 'Not Found', 'Template not found');
 
 /** Publishing and liking need a verified address; the database decides, not a token claim that may predate the verification. */
-async function requireVerified(req: FastifyRequest, reply: FastifyReply): Promise<boolean> {
+export async function requireVerified(req: FastifyRequest, reply: FastifyReply): Promise<boolean> {
   if (await templates.isEmailVerified(req.user.sub)) return true;
   fail(reply, 403, 'Forbidden', 'Verify your email address to do this', 'EMAIL_NOT_VERIFIED');
   return false;
 }
 
-const idParams = z.object({ id: z.string().max(64) });
-const pageQuery = z.object({
+export const idParams = z.object({ id: z.string().max(64) });
+export const pageQuery = z.object({
   cursor: z.string().max(400).optional(),
   limit: z.coerce.number().int().min(1).max(templates.PAGE_SIZE_MAX).default(templates.PAGE_SIZE_DEFAULT),
 });
 const browseQuery = pageQuery.extend({
   q: z.string().max(80).optional(),
   tag: z.string().max(24).optional(),
-  sort: z.enum(['new', 'top']).default('new'),
+  sort: z.enum(['new', 'top', 'trending']).default('new'),
+  /** A creator's handle: only that creator's templates, and only when their profile is public. */
+  author: z.string().max(60).optional(),
 });
 
-function sendPage<T>(reply: FastifyReply, page: templates.Page<T>, cacheControl: string): void {
+export function sendPage<T>(reply: FastifyReply, page: templates.Page<T>, cacheControl: string): void {
   reply.header('Cache-Control', cacheControl);
   void reply.send(page);
 }
 
-async function pageOrBadCursor<T>(
+export async function pageOrBadCursor<T>(
   reply: FastifyReply,
   run: () => Promise<templates.Page<T>>,
 ): Promise<templates.Page<T> | null> {
@@ -211,14 +185,22 @@ async function pageOrBadCursor<T>(
   }
 }
 
-const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=300';
+export const PUBLIC_CACHE = 'public, max-age=60, stale-while-revalidate=300';
 
 // ── Public ────────────────────────────────────────────────────────────────
 
 export async function browseTemplatesController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const parsed = browseQuery.safeParse(req.query);
   if (!parsed.success) return fail(reply, 400, 'Bad Request', 'Invalid query');
-  const page = await pageOrBadCursor(reply, () => templates.listPublicTemplates(parsed.data));
+  const { author, ...rest } = parsed.data;
+  let creatorId: string | undefined;
+  if (author) {
+    const creator = await resolvePublicCreator(author);
+    // An unknown handle and a private profile look the same: an empty list.
+    if (!creator) return sendPage(reply, { items: [], nextCursor: null }, PUBLIC_CACHE);
+    creatorId = creator.id;
+  }
+  const page = await pageOrBadCursor(reply, () => templates.listPublicTemplates({ ...rest, creatorId }));
   if (page) sendPage(reply, page, PUBLIC_CACHE);
 }
 

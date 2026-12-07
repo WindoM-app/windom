@@ -16,14 +16,27 @@ import { relations, sql } from 'drizzle-orm';
 
 // ── Users ──────────────────────────────────────────────────────────────────
 
-export const users = pgTable('users', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  email: text('email').unique(),
-  name: text('name').notNull().default(''),
-  passwordHash: text('password_hash'),
-  emailVerified: boolean('email_verified').notNull().default(false),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    email: text('email').unique(),
+    name: text('name').notNull().default(''),
+    passwordHash: text('password_hash'),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    /** Public creator handle: lowercase `[a-z0-9-]` 3-24, claimed by the user. Unique, so two claims cannot both win. */
+    handle: text('handle'),
+    /** Plain-text profile line, up to 160 characters. */
+    bio: text('bio').notNull().default(''),
+    /** Opt-in: only a public profile is served at /creators/:handle. */
+    profilePublic: boolean('profile_public').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('users_handle_idx').on(table.handle),
+    check('users_handle_chk', sql`${table.handle} is null or ${table.handle} ~ '^[a-z0-9]([a-z0-9-]{1,22})[a-z0-9]$'`),
+  ],
+);
 
 // ── Refresh Sessions ───────────────────────────────────────────────────────
 
@@ -158,6 +171,8 @@ export const AUDIT_ACTIONS = [
   'integration_disconnected_github',
   /** Not a security event: the publish counter for the daily limit, which a delete must not reset. */
   'template_published',
+  /** Not a security event: the cooldown clock for changing a creator handle. Only changes are logged, not the first claim. */
+  'handle_changed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -252,6 +267,8 @@ export const templateLikes = pgTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.templateId] }),
     index('template_likes_template_idx').on(table.templateId),
+    // Trending counts a template's likes of the last 7 days.
+    index('template_likes_template_created_idx').on(table.templateId, table.createdAt),
   ],
 );
 
@@ -270,6 +287,80 @@ export const templateReports = pgTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.templateId] }),
     index('template_reports_template_idx').on(table.templateId),
+  ],
+);
+
+// ── Collections ────────────────────────────────────────────────────────────
+
+// The column builders' own types are long; the inferred return is the point of these two helpers.
+/* eslint-disable @typescript-eslint/explicit-function-return-type */
+const createdAtColumn = (name = 'created_at') => timestamp(name, { withTimezone: true }).notNull().defaultNow();
+const updatedAtColumn = () => createdAtColumn('updated_at');
+/* eslint-enable @typescript-eslint/explicit-function-return-type */
+
+export const COLLECTION_VISIBILITIES = ['public', 'private'] as const;
+export type CollectionVisibility = (typeof COLLECTION_VISIBILITIES)[number];
+
+/** A named, ordered shelf of community templates. Same moderation states as a template. */
+export const collections = pgTable(
+  'collections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    visibility: text('visibility').$type<CollectionVisibility>().notNull().default('public'),
+    /** Rows in collection_items, kept in step under the collection's row lock. */
+    itemsCount: integer('items_count').notNull().default(0),
+    reportsCount: integer('reports_count').notNull().default(0),
+    status: text('status').$type<TemplateStatus>().notNull().default('visible'),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    check('collections_status_chk', sql`${table.status} in ('visible', 'hidden', 'removed')`),
+    check('collections_visibility_chk', sql`${table.visibility} in ('public', 'private')`),
+    index('collections_owner_idx').on(table.ownerId),
+    index('collections_public_created_idx').on(table.status, table.visibility, table.createdAt),
+  ],
+);
+
+export const collectionItems = pgTable(
+  'collection_items',
+  {
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => communityTemplates.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    addedAt: createdAtColumn('added_at'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.collectionId, table.templateId] }),
+    index('collection_items_template_idx').on(table.templateId),
+  ],
+);
+
+/** Same shape as template_reports: one per user, the 5th from distinct users hides the collection. */
+export const collectionReports = pgTable(
+  'collection_reports',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    reason: text('reason').notNull(),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.collectionId] }),
+    index('collection_reports_collection_idx').on(table.collectionId),
   ],
 );
 
