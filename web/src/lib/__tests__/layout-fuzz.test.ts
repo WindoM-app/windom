@@ -167,7 +167,7 @@ describe('migrate fuzz', () => {
 });
 
 describe('applyTemplate / captureTemplate', () => {
-  it('applying hostile template layouts gives a sound layout, resets small, and keeps pinned to known optionals', () => {
+  it('applying hostile template layouts gives a sound layout, leaves small alone, and keeps pinned to known optionals', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const r = rng(seed * 13);
       const patch = applyTemplate(
@@ -180,7 +180,7 @@ describe('applyTemplate / captureTemplate', () => {
         },
         { ...defaultLayout, small: [{ i: 'clock', x: 0, y: 0, w: 8, h: 4 }] },
       );
-      expect(patch.layout?.small).toEqual([]);
+      expect(patch.layout?.small).toEqual([{ i: 'clock', x: 0, y: 0, w: 8, h: 4 }]);
       expect(patch.layout?.pinned).toEqual(['todo']);
       assertSound(patch.layout!.items, BIG_COLS, STORED_ROWS, `seed ${seed}`);
     }

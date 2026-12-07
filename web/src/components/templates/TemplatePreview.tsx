@@ -43,18 +43,23 @@ const LINKS = ['#ea4335', '#1db954', '#8ab4f8', '#f59e0b', '#a78bfa', '#e5e7eb']
 function widget(id: WidgetId, model: PreviewModel): ReactNode {
   switch (id) {
     case 'clock': {
-      const { style, weight, showDate, color } = model.clock;
+      const { style, weight, showDate, color, room, time = '10:24', ampm, date = 'Monday, December 7' } = model.clock;
       const ink = color || '#fff';
       return (
         <span className="tpl-clock" data-lines={1 + Number(showDate) + Number(model.greeting)}>
           <span
             className="tpl-clock-time"
             data-style={style}
-            style={{ fontWeight: weight, ['--clock-ink' as string]: ink }}
+            style={{
+              fontWeight: weight,
+              ['--clock-ink' as string]: ink,
+              ['--clock-room' as string]: room ? `${room}cqw` : undefined,
+            }}
           >
-            10:24
+            {time}
+            {ampm && <span className="tpl-clock-ampm">{ampm}</span>}
           </span>
-          {showDate && <span className="tpl-clock-sub">Monday, December 7</span>}
+          {showDate && <span className="tpl-clock-sub">{date}</span>}
           {model.greeting && <span className="tpl-clock-greeting">Good morning</span>}
         </span>
       );
@@ -149,7 +154,7 @@ function widget(id: WidgetId, model: PreviewModel): ReactNode {
  */
 export function TemplatePreview({ model, label }: { model: PreviewModel; label: string }) {
   return (
-    <span className="tpl-preview" role="img" aria-label={label}>
+    <span className="tpl-preview" role="img" aria-label={label} data-narrow={model.narrow || undefined}>
       <span className="tpl-stage" aria-hidden="true">
         {model.tiles.map((t) => (
           <span

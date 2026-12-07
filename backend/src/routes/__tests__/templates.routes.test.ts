@@ -198,6 +198,13 @@ describe('publish validation', () => {
     expect((await post(body(), lateVerified)).statusCode).toBe(201);
   });
 
+  it('accepts a client that sends its narrow layout, and publishes the wide one only', async () => {
+    const id = await publish(author, {}, { small: [item('clock')] });
+    const res = await app.inject({ method: 'GET', url: `/templates/${id}/data` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).not.toHaveProperty('small');
+  });
+
   it('refuses a layout from a newer client', async () => {
     const res = await post(body({}, { v: 3 }));
     expect(res.statusCode).toBe(400);

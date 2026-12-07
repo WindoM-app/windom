@@ -42,5 +42,10 @@ export function migrateLayout(layout: LayoutSettings): LayoutSettings {
 /** A saved template in the current grid's coordinates (those saved before carry no version; a newer client's come back as they are, and the gallery does not offer them). */
 export function migrateTemplate(template: SavedTemplate): SavedTemplate {
   if (template.v === LAYOUT_VERSION || isNewerVersion(template.v)) return template;
-  return { ...template, v: LAYOUT_VERSION, items: scaleItems(Array.isArray(template.items) ? template.items : []) };
+  return {
+    ...template,
+    v: LAYOUT_VERSION,
+    items: scaleItems(Array.isArray(template.items) ? template.items : []),
+    ...(Array.isArray(template.small) ? { small: scaleItems(template.small) } : {}),
+  };
 }

@@ -18,6 +18,7 @@ import {
   stripSecrets,
 } from './secret-settings';
 import { markDirty } from './settings-sync';
+import { joinTemplates } from './template-storage';
 
 const log = createLogger('settings');
 
@@ -112,8 +113,10 @@ export async function loadLocalSettings(): Promise<Settings> {
   // Move any key still sitting in sync to this device (one-time, idempotent).
   const movedFromSync = await migrateSecretsFromSync(raw);
   if (movedFromSync) await markDirty(['background']); // so the backend copy is overwritten without the key
+  const saved = joinTemplates(raw);
+  const whole = saved.length ? { ...stored, templates: { saved } } : stored;
   const local = applySecrets(
-    mergeWithDefaults(stripSecrets(stored as Record<string, unknown>)),
+    mergeWithDefaults(stripSecrets(whole as Record<string, unknown>)),
     await effectiveSecrets(raw),
   );
   // Focus is device-local - load from chrome.storage.local, not sync

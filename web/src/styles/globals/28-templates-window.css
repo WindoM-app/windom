@@ -637,8 +637,18 @@
 }
 .tpl-clock-time {
   color: var(--clock-ink);
-  font-size: var(--time);
+  /* The size the page would give it, as far as its tile has room. */
+  font-size: min(var(--time), var(--clock-room, var(--time)));
   font-variant-numeric: tabular-nums;
+}
+.tpl-clock-ampm {
+  margin-inline-start: 0.2em;
+  font-size: 0.35em;
+}
+.tpl-preview[data-narrow] {
+  align-self: center;
+  width: min(100%, 340px);
+  aspect-ratio: 3 / 4;
 }
 .tpl-clock-time[data-style='outline'] {
   color: transparent;

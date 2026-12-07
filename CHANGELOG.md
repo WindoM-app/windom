@@ -9,6 +9,24 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.2] - 2026-12-07
+
+When two layouts disagree, you now see both and choose. No permission or database changes. The server accepts a new template field, so deploy the backend before or with the extension.
+
+### Added
+
+- **A window to choose between two layouts.** Signing in to an account that has a different layout, a change from another device meeting unsent changes here, or a second tab saving while you are arranging: a large window shows both side by side, lists what differs, and lets you keep either one, optionally saving the other as a template. Closing it decides nothing; neither layout is overwritten and the question comes back.
+
+### Changed
+
+- **Saved templates from this device and your account are combined** when you sign in or sync, instead of one list replacing the other. If that makes more than six, all are kept and saving a new one waits until you are back under six.
+
+### Fixed
+
+- **Saved templates keep the narrow-window arrangement** as well as the wide one. Templates without one leave yours as it is.
+- **Applying a template gives what its preview shows.** A clock colour or style from an earlier template no longer carries over, and Undo puts the previous values back.
+- **An editor left open in another tab no longer overwrites newer changes.**
+
 ## [1.14.1] - 2026-12-07
 
 Saved layouts and templates come back as you saved them, and templates get their own window. No permission or database changes.

@@ -82,8 +82,14 @@ export interface SavedTemplate {
   v?: number;
   id: string;
   name: string;
-  /** The wide layout only: narrow windows use their defaults (sync storage holds 8 KB per section). */
+  /** The wide layout. */
   items: GridItem[];
+  /**
+   * The narrow arrangement; empty when the user never made one (narrow windows use the defaults).
+   * Absent on templates saved before 1.14.2: applying one leaves the narrow layout as it is.
+   * In sync storage it lives in an item of its own (lib/template-storage.ts).
+   */
+  small?: GridItem[];
   /** Optional widgets the template puts on the grid. */
   pinned?: OptionalWidgetId[];
   /** Core widgets the template hides (Spotify controls, finance, the player); absent when none. */
@@ -355,7 +361,7 @@ const alignOf = (item: GridItem): { a?: Align; va?: Align; d?: 'row' } => ({
 });
 
 /** What an item says about itself besides its place: alignment, appearance and layer, cleaned. Carried through every sanitise and placement. */
-const traitsOf = (
+export const traitsOf = (
   item: GridItem,
 ): {
   a?: Align;

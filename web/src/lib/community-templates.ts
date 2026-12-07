@@ -82,8 +82,12 @@ export interface PublishInput {
   template: SavedTemplate;
 }
 
-export const publishTemplate = (input: PublishInput) =>
-  apiPost<{ id: string }>('/templates', { ...input, minApp: appVersion() || undefined });
+export const publishTemplate = (input: PublishInput) => {
+  // The gallery holds wide layouts only: whoever applies one keeps their own narrow arrangement.
+  const template = { ...input.template };
+  delete template.small;
+  return apiPost<{ id: string }>('/templates', { ...input, template, minApp: appVersion() || undefined });
+};
 
 /** The id in a pasted `https://windom.app/templates/<id>` link or a bare id; null when it is neither. */
 export function parseTemplateRef(input: string): string | null {

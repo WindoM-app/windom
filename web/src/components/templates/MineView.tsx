@@ -8,7 +8,7 @@ import { DetailPane, TemplateCard, WidgetLists, useDetail } from './parts';
 import { templatePreview } from './preview-model';
 import { useApplyTemplate, type Status } from './status';
 
-const TOO_LARGE = 'This layout is too large to save with your other templates. Delete one first.';
+const TOO_LARGE = 'This layout is too large to save. Remove some styled tiles and try again.';
 
 /** The names a new or renamed template must differ from. */
 const takenNames = (others: SavedTemplate[]) => [...others.map((t) => t.name), ...TEMPLATES.map((t) => t.name)];
@@ -147,7 +147,9 @@ export function MineView({ say }: { say: (s: Status) => void }) {
         </form>
         {full && (
           <p className="tpl-note">
-            You have {MAX_SAVED_TEMPLATES}, the most there is room for. Delete one to save another.
+            {saved.length > MAX_SAVED_TEMPLATES
+              ? `You have ${saved.length}: this device's and your account's together, all kept. To save new ones, delete down to fewer than ${MAX_SAVED_TEMPLATES}.`
+              : `You have ${MAX_SAVED_TEMPLATES}, the most you can save. Delete one to save another.`}
           </p>
         )}
         {entries.length === 0 ? (
