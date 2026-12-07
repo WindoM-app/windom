@@ -3,6 +3,7 @@ import { Cloud, Quote, Link2, Target, User, Music, LineChart, Disc3 } from 'luci
 import { useSettings } from '../../../contexts/SettingsContext';
 import { useWidgetVisibility } from '../../../hooks/useWidgetVisibility';
 import { WIDGETS, defaultLayout, type WidgetId } from '../../../lib/dashboard-grid';
+import { stampLayout } from '../../../lib/grid-engine/migrate';
 import { LAYOUT_EVENT } from '../../../lib/settings-events';
 import { HIDDEN_NOTE } from '../../../lib/widget-visibility';
 import { TemplatesGallery } from './TemplatesGallery';
@@ -74,7 +75,12 @@ export function LayoutSettings() {
         </p>
       ),
     });
-    if (ok) void update('layout', { items: defaultLayout.items, small: [], pinned: [], template: '' });
+    if (ok)
+      void update('layout', {
+        ...stampLayout({ items: defaultLayout.items, small: [] }, defaultLayout),
+        pinned: [],
+        template: '',
+      });
   };
 
   return (

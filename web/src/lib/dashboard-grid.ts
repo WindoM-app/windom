@@ -8,7 +8,7 @@
  */
 
 import { GRID, SCALE, fine } from './grid-engine/spec';
-import { LAYOUT_VERSION } from './grid-engine/migrate';
+import { stampLayout } from './grid-engine/migrate';
 import { normaliseAp, type ItemAppearance } from './grid-engine/appearance';
 import { isLayered, layerOf, overlaps } from './grid-engine/layers';
 import { mirrorModes, normaliseModes, type SizeModes } from './grid-engine/modes';
@@ -59,6 +59,12 @@ export interface LayoutSettings {
    * off (Spotify controls, finance, the player). Their places stay in `items`.
    */
   off?: WidgetId[];
+  /**
+   * Checksums of `items` and `small` as a v2 client last wrote them (migrate.ts). A client from before the
+   * finer grid edits a list without knowing `v` or this, so a list that no longer matches its sum holds
+   * old-grid places under a v2 marker and is converted on read.
+   */
+  chk?: { items?: string; small?: string };
 }
 
 /** The settings a saved template brings with it besides positions. */
@@ -715,13 +721,16 @@ export function layoutPatch(
   const drawn = toStored(layout, shape);
   const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
   const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];
-  // Both lists go out with the version, so a layout stored before the finer grid is never half-converted.
-  return {
-    v: LAYOUT_VERSION,
-    items: shape.small ? stored.items : items,
-    small: shape.small ? items : stored.small,
-    pinned,
-  };
+  // Both lists go out with the version and their checksums, so a layout stored before the finer grid is
+  // never half-converted, and an edit by an older client later is noticed.
+  return stampLayout(
+    {
+      items: shape.small ? stored.items : items,
+      small: shape.small ? items : stored.small,
+      pinned,
+    },
+    stored,
+  );
 }
 
 /**

@@ -4,7 +4,7 @@
  * below; the user's own are stored in settings `templates.saved`.
  */
 import type { Settings } from '../types/settings';
-import { LAYOUT_VERSION, migrateLayout, scaleItems } from './grid-engine/migrate';
+import { LAYOUT_VERSION, migrateLayout, scaleItems, stampLayout } from './grid-engine/migrate';
 import {
   BIG_COLS,
   COMPOSED_COARSE,
@@ -175,13 +175,17 @@ export function applyTemplate(
     ...patch,
     layout: {
       ...current,
-      v: LAYOUT_VERSION,
-      items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
+      ...stampLayout(
+        {
+          items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
+          // Narrow windows take the defaults, arranged afresh.
+          small: [],
+        },
+        current,
+      ),
       pinned,
       // Exactly what the template hides, not what the page had hidden before.
       off: [...(template.off ?? [])],
-      // Narrow windows take the defaults, arranged afresh.
-      small: [],
       template: template.id,
     },
   };
