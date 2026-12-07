@@ -9,6 +9,32 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-07
+
+A community template gallery, true liquid glass on every widget, a redesigned layout editor, and a round of privacy and bug fixes. No new extension permissions. One additive database migration (community templates).
+
+### Added
+
+- **Community templates**: browse, search and apply layouts shared by other WindoM users from Settings > Layout > Community, without an account. Signed in with a verified email you can publish your own layout, like and report templates. Reports from five different people hide a template until it is reviewed.
+- **Account area on windom.app**: your sessions, activity, data export and account deletion, and your published and liked templates.
+- **Layout editor**: one sliding selector for choices, collapsible Effects, Layer and Size sections, live corner preview while dragging, a real toolbar on each tile, and a bar grouped into Arrange, History and Exit. Undo now also restores hidden widgets.
+- **Quick links**: reorder, undo a delete, import and export, a clear error for a bad address, and `localhost:3000` style addresses.
+- **Templates**: they carry which widgets they hide, so Minimal and Night Owl really are minimal; Reset clears the template badge; saved templates keep their version when synced.
+
+### Changed
+
+- **Glass and Tint tiles are real liquid glass** for every widget, with a refracted rim, instead of a flat blur. The cursor-following light is gone.
+- **Settings are readable** over any wallpaper, Reset moved to a Danger zone with a confirmation, and template Apply and Delete can be undone.
+- **The pasted-link Spotify player** shows a loading state, never grows over other widgets, and uses Spotify's own height so no empty area shows.
+- **Site icons**: links show a letter instead of a Google icon unless you turn on "Load site icons (sends hostnames to Google)" in Settings > Links. The History sidebar follows the same rule.
+
+### Fixed
+
+- A forged pagination cursor, a control character in a template colour, a duplicate widget and twelve simultaneous publishes could get past the new API's checks; all are refused now.
+- Saving two templates in a row lost the first; "Load more" could list a template twice; a malformed pasted link threw an error.
+- Resizing the window across the narrow breakpoint while arranging no longer saves coordinates into the wrong layout.
+- Applying a template says when it replaced your locks and groups, and Undo brings them back.
+
 ## [1.12.1] - 2026-12-03
 
 Undoes three visual changes from 1.12.0.
