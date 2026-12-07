@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { deleteMine, listMine, type MyTemplate } from '../../../lib/community-templates';
-import { useConfirm } from '../ConfirmDialog';
-import { LayoutPreview } from './LayoutPreview';
-import type { Status } from './template-status';
+import { deleteMine, listMine, type MyTemplate } from '../../lib/community-templates';
+import { useSettings } from '../../contexts/SettingsContext';
+import { useConfirm } from '../settings/ConfirmDialog';
+import { rectsPreview } from './preview-model';
+import type { Status } from './status';
+import { TemplatePreview } from './TemplatePreview';
 
 const STATE_NOTE: Record<MyTemplate['status'], string> = {
   visible: '',
@@ -15,6 +17,7 @@ export function MyPublished({ onStatus }: { onStatus: (s: Status) => void }) {
   const [items, setItems] = useState<MyTemplate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { ask, dialog } = useConfirm();
+  const { settings } = useSettings();
 
   useEffect(() => {
     let live = true;
@@ -44,42 +47,47 @@ export function MyPublished({ onStatus }: { onStatus: (s: Status) => void }) {
   }
 
   return (
-    <div className="my-published">
+    <div className="tpl-published">
       {dialog}
-      <h4 className="community-subheading">Your published templates</h4>
+      <h3>Your published templates</h3>
       {error ? (
-        <p className="settings-hint" role="alert">
+        <p className="tpl-note" role="alert">
           {error}
         </p>
       ) : items === null ? (
-        <p className="settings-hint">Loading…</p>
+        <p className="tpl-note">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="settings-hint">You have not published anything yet.</p>
+        <p className="tpl-note">You have not published anything yet.</p>
       ) : (
-        <div className="templates-grid">
+        <ul className="tpl-grid">
           {items.map((t) => (
-            <div key={t.id} className="template-card">
-              <LayoutPreview layout={t.preview} />
-              <div className="template-info">
-                <span className="template-name" dir="auto">
+            <li key={t.id} className="tpl-card">
+              <TemplatePreview model={rectsPreview(t.preview, settings)} label={`Layout of ${t.name}`} />
+              <div className="tpl-card-text">
+                <span className="tpl-card-name" dir="auto">
                   {t.name}
                 </span>
-                <span className="community-meta">{t.likes} likes</span>
-                {STATE_NOTE[t.status] && <span className="community-newer">{STATE_NOTE[t.status]}</span>}
+                <span className="tpl-card-sub">
+                  {STATE_NOTE[t.status] ? (
+                    <span className="tpl-warn-text">{STATE_NOTE[t.status]}</span>
+                  ) : (
+                    `${t.likes} likes`
+                  )}
+                </span>
               </div>
-              <div className="template-actions">
+              <div className="tpl-card-actions">
                 <button
                   type="button"
-                  className="template-delete-btn template-delete-danger"
+                  className="tpl-btn tpl-btn-danger"
                   onClick={() => void remove(t)}
                   aria-label={`Delete ${t.name}`}
                 >
                   Delete
                 </button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

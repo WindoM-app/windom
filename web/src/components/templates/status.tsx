@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSettings, useSettingsSection } from '../../../contexts/SettingsContext';
-import type { LayoutSettings } from '../../../lib/dashboard-grid';
-import type { Settings } from '../../../types/settings';
-import { applyTemplate, type SettingsTemplate } from '../../../lib/templates';
+import { useSettings, useSettingsSection } from '../../contexts/SettingsContext';
+import type { LayoutSettings } from '../../lib/dashboard-grid';
+import type { Settings } from '../../types/settings';
+import { applyTemplate, type SettingsTemplate } from '../../lib/templates';
 
 const STATUS_MS = 6000;
 
@@ -27,14 +27,14 @@ export function useStatus() {
 
 export function StatusRegion({ status, say }: { status: Status | null; say: (s: Status) => void }) {
   return (
-    <div className="template-status-region" role="status" aria-live="polite">
+    <div className="tpl-status-region" role="status" aria-live="polite">
       {status && (
-        <div className={`template-status${status.error ? ' error' : ''}`}>
+        <div className={`tpl-status${status.error ? ' error' : ''}`}>
           <span>{status.text}</span>
           {status.undo && (
             <button
               type="button"
-              className="template-status-undo"
+              className="tpl-status-undo"
               onClick={() => {
                 status.undo?.();
                 say({ text: 'Undone' });

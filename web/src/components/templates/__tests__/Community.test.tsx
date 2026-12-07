@@ -1,14 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultSettings } from '../../../../types/settings';
-import { ApiError } from '../../../../lib/api';
-import type { CommunitySummary } from '../../../../lib/community-templates';
+import { defaultSettings } from '../../../types/settings';
+import { ApiError } from '../../../lib/api';
+import type { CommunitySummary } from '../../../lib/community-templates';
 
 const update = vi.fn();
 const updateMultiple = vi.fn();
 let user: { id: string; emailVerified: boolean } | null = null;
-vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user }) }));
-vi.mock('../../../../contexts/SettingsContext', () => ({
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user }) }));
+vi.mock('../../../contexts/SettingsContext', () => ({
   useSettings: () => ({ settings: defaultSettings, update, updateMultiple }),
   useSettingsSection: (s: keyof typeof defaultSettings) => defaultSettings[s],
 }));
@@ -20,9 +20,20 @@ const api = vi.hoisted(() => ({
   apiPut: vi.fn(),
   apiDelete: vi.fn(),
 }));
-vi.mock('../../../../lib/api', async (orig) => ({ ...(await orig<{ ApiError: typeof ApiError }>()), ...api }));
+vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<{ ApiError: typeof ApiError }>()), ...api }));
 
-const { CommunityTemplates } = await import('../CommunityTemplates');
+const { TemplatesDialog } = await import('../TemplatesDialog');
+
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
+const community = () => render(<TemplatesDialog onClose={() => undefined} initialView="community" />);
+const preview = (name: string) => fireEvent.click(screen.getByRole('button', { name: `Preview ${name}` }));
+const view = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 const summary = (over: Partial<CommunitySummary> = {}): CommunitySummary => ({
   id: 'tpl-aaaaaa',
@@ -63,10 +74,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('CommunityTemplates', () => {
+describe('Templates window, community', () => {
   it('links to the community on windom.app in a new tab, also while the list is loading', () => {
     api.apiGetPublic.mockReturnValue(new Promise(() => undefined));
-    render(<CommunityTemplates />);
+    community();
     const link = screen.getByRole('link', { name: 'Open the community on windom.app' });
     expect(link.getAttribute('href')).toBe('https://windom.app/community');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -75,7 +86,7 @@ describe('CommunityTemplates', () => {
 
   it("links a creator's name to their page when the API gives a handle", async () => {
     route([summary({ author: { name: 'Dana', handle: 'dana-k' } })]);
-    render(<CommunityTemplates />);
+    community();
     const link = await screen.findByRole('link', { name: 'Dana' });
     expect(link.getAttribute('href')).toBe('https://windom.app/u/dana-k');
     expect(link.getAttribute('target')).toBe('_blank');
@@ -88,14 +99,14 @@ describe('CommunityTemplates', () => {
     ['something that is not a handle', '../account'],
   ])('shows the name as plain text with %s', async (_, handle) => {
     route([summary({ author: { name: 'Dana', handle } })]);
-    render(<CommunityTemplates />);
+    community();
     expect(await screen.findByText('Dana')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Dana' })).toBeNull();
   });
 
   it('lists templates signed out, with no token call, and asks for sign-in on like', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
+    community();
     expect(await screen.findByText('Calm focus')).toBeTruthy();
     expect(api.apiGet).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Like Calm focus/ }));
@@ -105,12 +116,12 @@ describe('CommunityTemplates', () => {
 
   it('shows loading, empty and error states, and retries', async () => {
     route([]);
-    const { unmount } = render(<CommunityTemplates />);
+    const { unmount } = community();
     expect(screen.getByText('Loading templates…')).toBeTruthy();
     expect(await screen.findByText(/Nothing shared yet/)).toBeTruthy();
     unmount();
     api.apiGetPublic.mockRejectedValue(new Error('Network error'));
-    render(<CommunityTemplates />);
+    community();
     expect(await screen.findByText(/Could not load templates: Network error/)).toBeTruthy();
     route([summary()]);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -119,7 +130,7 @@ describe('CommunityTemplates', () => {
 
   it('loads more with the cursor', async () => {
     route([summary()], 'CUR');
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     route([summary({ id: 'tpl-bbbbbb', name: 'Second' })], null);
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
@@ -129,7 +140,7 @@ describe('CommunityTemplates', () => {
 
   it('searches after a pause', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     fireEvent.change(screen.getByLabelText('Search community templates'), { target: { value: 'dark' } });
     await waitFor(() => expect(api.apiGetPublic).toHaveBeenLastCalledWith(expect.stringContaining('q=dark')));
@@ -137,7 +148,7 @@ describe('CommunityTemplates', () => {
 
   it('applies through the undo, noting what it turns off', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     fireEvent.click(screen.getByRole('button', { name: 'Apply Calm focus' }));
     expect(await screen.findByText(/Applied Calm focus\. Turns off: .*Weather/)).toBeTruthy();
@@ -150,7 +161,7 @@ describe('CommunityTemplates', () => {
 
   it('disables a template from a newer WindoM', async () => {
     route([summary({ v: 99 })]);
-    render(<CommunityTemplates />);
+    community();
     const apply = (await screen.findByRole('button', { name: 'Apply Calm focus' })) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
     expect(apply.textContent).toBe('Update WindoM');
@@ -158,8 +169,9 @@ describe('CommunityTemplates', () => {
 
   it('saves to my templates with a visible status', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
+    preview('Calm focus');
     fireEvent.click(screen.getByRole('button', { name: 'Save Calm focus to my templates' }));
     expect(await screen.findByText(/Saved Calm focus to your templates \(1 of 6\)/)).toBeTruthy();
     expect(update.mock.calls[0]![0]).toBe('templates');
@@ -167,7 +179,7 @@ describe('CommunityTemplates', () => {
 
   it('opens a pasted link', async () => {
     route([]);
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText(/Nothing shared yet/);
     route([summary()]);
     fireEvent.change(screen.getByLabelText('Paste link or id'), {
@@ -182,7 +194,7 @@ describe('CommunityTemplates', () => {
     user = { id: 'u1', emailVerified: true };
     route([summary()]);
     api.apiPut.mockResolvedValue({ liked: true, likes: 4 });
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     fireEvent.click(screen.getByRole('button', { name: /Like Calm focus/ }));
     expect(await screen.findByRole('button', { name: /Unlike Calm focus, 4 likes/ })).toBeTruthy();
@@ -194,7 +206,7 @@ describe('CommunityTemplates', () => {
     let finish: (v: { liked: boolean; likes: number }) => void = () => undefined;
     api.apiPut.mockReturnValueOnce(new Promise((res) => (finish = res)));
     api.apiDelete.mockResolvedValue({ liked: false, likes: 3 });
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     const heart = screen.getByRole('button', { name: /Like Calm focus/ });
     fireEvent.click(heart);
@@ -209,7 +221,7 @@ describe('CommunityTemplates', () => {
 
   it('says credentials in a link are not allowed instead of calling it a bad link', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
     fireEvent.change(screen.getByLabelText('Paste link or id'), {
       target: { value: 'https://user:pass@windom.app/templates/abcdef12' },
@@ -223,16 +235,18 @@ describe('CommunityTemplates', () => {
     user = { id: 'u1', emailVerified: true };
     route([summary()]);
     api.apiPost.mockRejectedValueOnce(new ApiError('Verify', 403, 'EMAIL_NOT_VERIFIED'));
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('Calm focus');
-    fireEvent.click(screen.getByRole('button', { name: 'Publish current layout…' }));
+    view(/^Publish$/);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mine' } });
     expect(screen.getByText(/does not contain API keys/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish layout' }));
     expect(await screen.findByText(/Verify your email address to publish/)).toBeTruthy();
     api.apiPost.mockResolvedValueOnce({ id: 'new' });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish layout' }));
     expect(await screen.findByText('Published Mine')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'https://windom.app/templates/new' });
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     const body = api.apiPost.mock.calls[1]![1] as { name: string; template: { v: number } };
     expect(body.name).toBe('Mine');
     expect(body.template.v).toBe(2);
@@ -240,17 +254,52 @@ describe('CommunityTemplates', () => {
 
   it('asks for sign-in when signed out, and blocks an unverified account', async () => {
     route([summary()]);
-    render(<CommunityTemplates />);
-    await screen.findByText('Calm focus');
-    fireEvent.click(screen.getByRole('button', { name: 'Publish current layout…' }));
-    expect(screen.getByText(/Sign in to publish a template/)).toBeTruthy();
+    community();
+    view(/^Publish$/);
+    expect(screen.getByText(/Sign in to publish/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Publish layout' })).toBeNull();
     cleanup();
     user = { id: 'u1', emailVerified: false };
-    render(<CommunityTemplates />);
-    await screen.findByText('Calm focus');
-    fireEvent.click(screen.getByRole('button', { name: 'Publish current layout…' }));
-    expect((screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement).disabled).toBe(true);
+    community();
+    view(/^Publish$/);
+    expect((screen.getByRole('button', { name: 'Publish layout' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('alert').textContent).toMatch(/Verify your email/);
+  });
+
+  it('shows what will be published before it is posted', () => {
+    route([]);
+    community();
+    view(/^Publish$/);
+    expect(screen.getByRole('img', { name: 'Preview of your layout' })).toBeTruthy();
+    expect(screen.getByText('Shows')).toBeTruthy();
+  });
+
+  it('reports from the detail view, and Escape goes back to the grid without closing', async () => {
+    user = { id: 'u1', emailVerified: true };
+    route([summary()]);
+    api.apiPost.mockResolvedValue({});
+    community();
+    await screen.findByText('Calm focus');
+    preview('Calm focus');
+    fireEvent.click(screen.getByRole('button', { name: 'Report Calm focus' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Spam' }));
+    expect(await screen.findByText(/it has been reported/)).toBeTruthy();
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(fireEvent.keyDown(back, { key: 'Escape' })).toBe(false); // default prevented: the dialog stays
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Preview Calm focus' }));
+  });
+
+  it('searches a tag from its chip, and a second press clears it', async () => {
+    route([summary()]);
+    community();
+    await screen.findByText('Calm focus');
+    const chip = await within(screen.getByRole('group', { name: 'Tags' })).findByRole('button', { name: 'focus' });
+    fireEvent.click(chip);
+    await waitFor(() => expect(api.apiGetPublic).toHaveBeenLastCalledWith(expect.stringContaining('q=focus')));
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(chip);
+    expect((screen.getByLabelText('Search community templates') as HTMLInputElement).value).toBe('');
   });
 
   it('lists and deletes my published templates', async () => {
@@ -262,7 +311,8 @@ describe('CommunityTemplates', () => {
         : { items: [], nextCursor: null },
     );
     api.apiDelete.mockResolvedValue({ success: true });
-    render(<CommunityTemplates />);
+    community();
+    view(/^Publish$/);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Calm focus' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).slice(-1)[0]!);
     expect(await screen.findByText('Deleted Calm focus')).toBeTruthy();

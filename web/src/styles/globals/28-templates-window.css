@@ -1,0 +1,737 @@
+/* ============================================================
+   Templates window (components/templates)
+   Built on the library window shell (04): its pane, motion, side
+   list and scroll area. Here are the cards, the pictures of the
+   templates, the large view and publishing.
+   Nothing moves with the pointer; hover only lights an edge.
+   ============================================================ */
+.templates-window {
+  --settings-ink-soft: rgba(255, 255, 255, 0.84);
+  --card-w: 252px;
+}
+/* The views and the status line over their foot. */
+.tpl-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.templates-window .library-window-results {
+  /* The scrollbar's room is always kept, so nothing shifts when a list grows. */
+  scrollbar-gutter: stable;
+  /* Room for the focus ring of a control at the edge, which the scroll box would cut. */
+  padding: 6px;
+}
+.templates-window .library-window-results[hidden] {
+  display: none;
+}
+.library-window-nav .tpl-nav-count {
+  float: inline-end;
+  color: var(--ink-tertiary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Buttons ---- */
+.tpl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-inner);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tpl-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.tpl-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tpl-btn-primary {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+  font-weight: 600;
+}
+.tpl-btn-primary:hover:not(:disabled) {
+  background: #fff;
+}
+.tpl-btn-danger {
+  border-color: rgba(252, 165, 165, 0.45);
+  color: #fecaca;
+}
+.tpl-btn-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.35);
+}
+.tpl-like[aria-pressed='true'] {
+  border-color: rgba(251, 113, 133, 0.6);
+  color: #fda4af;
+}
+.tpl-like {
+  font-variant-numeric: tabular-nums;
+}
+.tpl-link-btn {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-tertiary);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.tpl-link-btn:hover {
+  color: #fff;
+}
+
+/* ---- The grid: cards of one fixed size ---- */
+.tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), var(--card-w)));
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tpl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.04);
+}
+.tpl-card:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.07);
+}
+.tpl-card-open {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-inner);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+.tpl-badge {
+  position: absolute;
+  top: var(--space-3);
+  inset-inline-end: var(--space-3);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: #fff;
+  color: #111;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  pointer-events: none;
+}
+/* A fixed height whatever the text, so every card is the same size. */
+.tpl-card-text,
+.tpl-rename {
+  height: 38px;
+}
+.tpl-card-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+.tpl-card-name,
+.tpl-card-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tpl-card-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.tpl-card-sub {
+  color: var(--ink-tertiary);
+  font-size: var(--text-xs);
+}
+.tpl-card-sub a,
+.tpl-meta a,
+.tpl-site-link,
+.tpl-success a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tpl-card-actions {
+  display: flex;
+  gap: 6px;
+  min-height: 30px;
+}
+.tpl-card-actions .tpl-btn-primary {
+  flex: 1;
+}
+.tpl-rename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tpl-rename .settings-input {
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+/* ---- Toolbar, search and tags ---- */
+.tpl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.tpl-toolbar > .settings-input {
+  flex: 1 1 200px;
+  width: auto;
+}
+.templates-window .settings-input {
+  padding-block: 7px;
+}
+.tpl-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 180px;
+  align-items: center;
+  min-width: 0;
+}
+.tpl-search svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.templates-window .tpl-search .settings-input {
+  padding-inline-start: 34px;
+}
+.tpl-toolbar .segmented {
+  flex: 0 0 150px;
+}
+.tpl-paste {
+  display: flex;
+  flex: 1 1 210px;
+  gap: 6px;
+  min-width: 0;
+}
+.tpl-paste .settings-input {
+  min-width: 0;
+}
+.tpl-chips {
+  display: flex;
+  gap: 6px;
+  height: 28px;
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tpl-chip {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.tpl-chip[aria-pressed='true'] {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.tpl-count,
+.tpl-note {
+  color: var(--ink-tertiary);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.tpl-note {
+  margin: var(--space-2) 0;
+  line-height: 1.5;
+}
+.tpl-warn-text {
+  color: #fde68a;
+}
+.tpl-site-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 24px;
+  margin: var(--space-4) auto 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+
+/* ---- Large view ---- */
+.tpl-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  outline: none;
+}
+.tpl-detail > * {
+  flex: none;
+}
+.tpl-back {
+  align-self: flex-start;
+}
+/* As wide as there is, but short enough that Apply stays on screen in a low window. */
+.tpl-detail > .tpl-preview {
+  align-self: center;
+  width: min(100%, max(320px, calc((min(720px, 100vh - 48px) - 310px) * 16 / 9)));
+}
+.tpl-detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.tpl-detail-bar h3 {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.tpl-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tpl-detail-actions .tpl-btn {
+  min-height: 36px;
+  min-width: 76px;
+}
+.tpl-meta,
+.tpl-desc {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.tpl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tpl-tags li {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink-secondary);
+  font-size: var(--text-xs);
+}
+.tpl-lists {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.tpl-lists dt {
+  color: var(--ink-tertiary);
+}
+.tpl-lists dd {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.tpl-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.tpl-report-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---- Publish ---- */
+.tpl-publish {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.tpl-publish .tpl-lists {
+  margin-top: var(--space-3);
+}
+.tpl-form,
+.tpl-signin,
+.tpl-success {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.tpl-form .tpl-note,
+.tpl-form .tpl-alert {
+  margin: 0;
+}
+.tpl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+.tpl-field textarea {
+  resize: none;
+}
+.tpl-submit {
+  min-height: 38px;
+}
+.tpl-alert {
+  padding: 8px 12px;
+  border: 1px solid var(--error-edge);
+  border-radius: var(--r-control);
+  background: rgba(239, 68, 68, 0.16);
+  font-size: var(--text-sm);
+}
+.tpl-signin p,
+.tpl-success p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+.tpl-signin {
+  align-items: flex-start;
+}
+.tpl-success h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.tpl-success a {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.tpl-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tpl-published {
+  margin-top: var(--space-5);
+}
+.tpl-published h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+}
+
+/* ---- Status, over the foot of the view so nothing moves when it comes ---- */
+.tpl-status-region {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.tpl-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  border-radius: var(--r-control);
+  background: linear-gradient(rgba(34, 197, 94, 0.22), rgba(34, 197, 94, 0.22)), rgb(24, 24, 30);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: var(--text-sm);
+  pointer-events: auto;
+}
+.tpl-status.error {
+  border-color: var(--error-edge);
+  background: linear-gradient(rgba(239, 68, 68, 0.25), rgba(239, 68, 68, 0.25)), rgb(24, 24, 30);
+}
+.tpl-status-undo {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--r-inner);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.tpl-status-undo:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* ============================================================
+   The picture of a template: the page in miniature. Each tile is a
+   size container and its drawing is in that tile's units (cqw, cqh),
+   a little larger than life so it still reads on a card.
+   ============================================================ */
+.tpl-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--r-inner);
+  /* The neutral ground, until the window lays the wallpaper over it. */
+  background-color: #3b4252;
+  background-image: linear-gradient(155deg, #55657f, #3b4252 55%, #6b5b73);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+  text-align: center;
+  line-height: 1.2;
+  user-select: none;
+}
+.tpl-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The page's own dimming of the wallpaper. */
+  background: rgba(0, 0, 0, 0.2);
+  container-type: inline-size;
+}
+.tpl-tile {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0.35cqw;
+  border-radius: 1.2cqw;
+  container-type: size;
+  box-shadow: var(--ap-shadow, 0 0 0 0 transparent);
+  font-size: 1.5cqw;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.tpl-tile[data-surface='g'],
+.tpl-tile[data-surface='t'] {
+  background-color: var(--tile-glass-tint);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    var(--ap-shadow, 0 0 0 0 transparent);
+}
+.tpl-tile[data-surface='t'] {
+  background-color: color-mix(in srgb, var(--ap-c) var(--tile-glass-tint-mix), var(--tile-glass-tint));
+}
+.tpl-tile[data-surface='o'] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--ap-c),
+    var(--ap-shadow, 0 0 0 0 transparent);
+}
+.tpl-tile[data-surface='s'] {
+  background-color: var(--ap-c);
+  color: var(--ap-fg);
+  text-shadow: none;
+}
+/* --ap-rr is a percent of the short side; 100 is a pill or a circle. */
+.tpl-tile[style*='--ap-rr'] {
+  border-radius: calc(var(--ap-rr) * 0.5cqmin);
+}
+.tpl-tile[data-fx~='g'] {
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 36%, transparent 58%);
+}
+.tpl-tile[data-fx~='i'] {
+  box-shadow: inset 0 0 14px 1px color-mix(in srgb, var(--ap-c) 60%, rgba(255, 255, 255, 0.4));
+}
+.tpl-tile[data-fx~='b'] {
+  backdrop-filter: blur(4px);
+}
+.tpl-tile svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+.tpl-row,
+.tpl-stack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: min(58cqh, 11cqw);
+}
+.tpl-row {
+  gap: 0.6em;
+}
+.tpl-stack {
+  flex-direction: column;
+  gap: 0.3em;
+  font-size: min(34cqh, 5.6cqw);
+}
+.tpl-soft {
+  opacity: 0.8;
+}
+.tpl-w-player {
+  border-radius: var(--r-pill);
+}
+.tpl-w-player .tpl-disc {
+  width: 80cqmin;
+  height: 80cqmin;
+}
+.tpl-link {
+  width: min(56cqh, 9cqw);
+  aspect-ratio: 1;
+  border-radius: 28%;
+}
+.tpl-spotify {
+  color: var(--brand-spotify);
+}
+.tpl-focus-q {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+.tpl-focus-line {
+  width: 60cqw;
+  height: max(1px, 3cqh);
+  margin-top: 0.8em;
+  background: currentColor;
+  opacity: 0.7;
+}
+.tpl-quote {
+  font-style: italic;
+  font-size: 1.1em;
+}
+.tpl-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  line-height: 1.05;
+  --time: min(60cqh, 29cqw);
+}
+.tpl-clock[data-lines='2'] {
+  --time: min(52cqh, 29cqw);
+}
+.tpl-clock[data-lines='3'] {
+  --time: min(44cqh, 29cqw);
+}
+.tpl-clock-time {
+  color: var(--clock-ink);
+  font-size: var(--time);
+  font-variant-numeric: tabular-nums;
+}
+.tpl-clock-time[data-style='outline'] {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: max(0.8px, 0.025em) var(--clock-ink);
+}
+.tpl-clock-time[data-style='glass'] {
+  color: color-mix(in srgb, var(--clock-ink) 55%, transparent);
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.tpl-clock-sub {
+  font-size: calc(var(--time) * 0.22);
+}
+.tpl-clock-greeting {
+  margin-top: 0.2em;
+  font-size: calc(var(--time) * 0.3);
+}
+.tpl-tile[data-surface='s'] .tpl-clock-time[data-style='default'] {
+  color: var(--ap-fg);
+}
+.tpl-card-widget {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 0.45em;
+  width: 100%;
+  padding: 0.5em 0.6em;
+  overflow: hidden;
+  font-size: min(10.5cqw, 11cqh);
+  text-align: start;
+  white-space: nowrap;
+}
+.tpl-widget-title,
+.tpl-widget-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.tpl-widget-title {
+  font-weight: 600;
+}
+.tpl-widget-row {
+  opacity: 0.88;
+}
+.tpl-check,
+.tpl-dot {
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  border: 1px solid currentColor;
+  border-radius: 0.15em;
+}
+.tpl-dot {
+  width: 0.4em;
+  height: 0.4em;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tpl-spark {
+  flex: 1;
+  min-height: 0;
+  width: 100% !important;
+}
+.tpl-spark path {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tpl-up {
+  color: #4ade80;
+}
+
+/* ---- Narrow window (the shell stacks its side list at 640px) ---- */
+@media (max-width: 760px) {
+  .tpl-publish {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .library-window-nav .tpl-nav-count {
+    float: none;
+    margin-inline-start: var(--space-2);
+  }
+  .tpl-main {
+    flex: 1;
+  }
+}
+@media (forced-colors: active) {
+  .tpl-tile {
+    border: 1px solid CanvasText;
+  }
+}
