@@ -493,7 +493,6 @@ describe('layoutPatch and resetPatch', () => {
     const drawn = layoutFor(stored(), SMALL);
     const patch = layoutPatch(drawn, SMALL);
     expect(patch).toMatchObject({ v: 2, items: stored().items, small: drawn, pinned: [] });
-    expect(patch.chk).toBeDefined();
   });
 
   it('resets only the shape in use', () => {

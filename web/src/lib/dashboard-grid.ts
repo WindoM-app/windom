@@ -59,12 +59,8 @@ export interface LayoutSettings {
    * off (Spotify controls, finance, the player). Their places stay in `items`.
    */
   off?: WidgetId[];
-  /**
-   * Checksums of `items` and `small` as a v2 client last wrote them (migrate.ts). A client from before the
-   * finer grid edits a list without knowing `v` or this, so a list that no longer matches its sum holds
-   * old-grid places under a v2 marker and is converted on read.
-   */
-  chk?: { items?: string; small?: string };
+  /** Written by 1.14.0 only and never read (see stampLayout); every save clears it. */
+  chk?: undefined;
 }
 
 /** The settings a saved template brings with it besides positions. */
@@ -721,8 +717,7 @@ export function layoutPatch(
   const drawn = toStored(layout, shape);
   const items = [...drawn, ...kept.items.filter((k) => !drawn.some((g) => g.i === k.i))];
   const pinned = [...new Set([...pinnedIn(layout), ...kept.pinned])];
-  // Both lists go out with the version and their checksums, so a layout stored before the finer grid is
-  // never half-converted, and an edit by an older client later is noticed.
+  // Both lists go out with the version, so a layout stored before the finer grid is never half-converted.
   return stampLayout(
     {
       items: shape.small ? stored.items : items,
