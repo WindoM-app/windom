@@ -9,8 +9,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-07
+
+Saved layouts and templates come back as you saved them, and templates get their own window. No permission or database changes.
+
+### Changed
+
+- **Templates have their own window.** Settings > Layout > Browse templates opens a large window like the music library's: Built-in, My templates, Community and Publish. Every template is a picture of the page it would make, opens large before you apply it, and applying can still be undone. Saved templates can now be renamed, and publishing shows what will be posted and gives you the link.
+
 ### Fixed
 
+- **A saved layout no longer changes after a refresh.** 1.14.0 doubled every widget's place and size when a saved layout or applied template was read back. Layouts saved before that refresh come back as you left them; one saved again while it looked wrong needs Reset layout or a template.
 - A change made just before a reload or closing the tab was lost.
 - Saving a layout in a narrow window could remove widgets from the wide one; saving in a short window nudged every tile.
 - Undo after applying a template left widgets hidden.
@@ -18,14 +27,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - With an account: a change made while the server copy was loading, or just before applying a template, could be overwritten.
 - A change that storage refused (write limit, size limit) was dropped silently; it is now retried and the page says so.
 - A template name cut through an emoji stopped every later account sync.
-
-## [1.14.1] - 2026-12-07
-
-Urgent fix: saved layouts and templates changed after a refresh in 1.14.0. No permission or database changes.
-
-### Fixed
-
-- **A saved layout no longer changes after a refresh.** 1.14.0 doubled every widget's place and size when a saved layout or applied template was read back. Layouts saved before that refresh come back as you left them; one saved again while it looked wrong needs Reset layout or a template.
 
 ## [1.14.0] - 2026-12-07
 

@@ -19,4 +19,6 @@ export const SPOTIFY_EVENT = {
 /** The dashboard grid's edit mode (#591). */
 export const LAYOUT_EVENT = {
   EDIT: 'edit-layout',
+  /** Opens the templates window. */
+  TEMPLATES: 'open-templates',
 } as const;

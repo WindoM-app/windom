@@ -13,6 +13,7 @@ import { DashboardGrid } from './components/layout/DashboardGrid';
 import { SaveFailedNotice } from './components/ui/SaveFailedNotice';
 import { RightSidebar } from './components/layout/RightSidebar';
 import { SpotifyLibrary } from './components/spotify/SpotifyLibrary';
+import { TemplatesWindow } from './components/templates/TemplatesWindow';
 import { GlassFilters } from './components/GlassFilters';
 import { AppLoader } from './components/AppLoader';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -63,6 +64,10 @@ function Dashboard(): React.ReactElement {
         <Suspense>
           <SettingsPanel />
         </Suspense>
+      </ErrorBoundary>
+      {/* After Settings, so it records the settings button as the place focus returns to. */}
+      <ErrorBoundary name="Templates" silent>
+        <TemplatesWindow />
       </ErrorBoundary>
       <ErrorBoundary name="Overlays" silent>
         <Suspense>

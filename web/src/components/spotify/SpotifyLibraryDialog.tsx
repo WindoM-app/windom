@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { remeasureGlass, useLiquidGlass } from '../../hooks/useLiquidGlass';
+import { useState } from 'react';
 import { useMyMusic, usePlayMine, usePlayPlaylist, usePlaylistInfo, type MyShelf } from '../../hooks/useSpotifyLibrary';
 import { SPOTIFY_FAILURES, type LibraryItem } from '../../lib/spotify-api';
 import { SETTINGS_EVENT } from '../../lib/settings-events';
 import { MUSIC_CATEGORIES } from '../../lib/spotify-catalog';
+import { LibraryWindow, useLibraryWindow } from '../ui/LibraryWindow';
 import { SpotifyLogo } from './SpotifyLogo';
 
 const PAGE = 24;
@@ -20,83 +20,14 @@ function mineHint(inWindom: boolean): string {
   return 'Pick something of yours and it plays on the Spotify device you are using (needs Premium).';
 }
 
-/**
- * How long to wait for the exit transition before closing anyway: the exit's
- * duration (a plain fade under reduced motion) plus a margin. transitionend
- * never fires when nothing transitions - jsdom, a hidden tab, a browser
- * without discrete transitions - so the timer is the guarantee, the event
- * only the shortcut.
- */
-function exitTimeout(dialog: HTMLDialogElement): number {
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ms = Number.parseFloat(getComputedStyle(dialog).getPropertyValue(reduced ? '--dur-fade' : '--dur-lg-out'));
-  const fallback = reduced ? 150 : 240;
-  return (Number.isFinite(ms) ? ms : fallback) + 100;
-}
-
 export function SpotifyLibraryDialog({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const win = useLibraryWindow(onClose);
+  const { requestClose } = win;
   const [categoryId, setCategoryId] = useState(MUSIC_CATEGORIES[0].id);
   const [view, setView] = useState<'browse' | 'mine'>('browse');
   const [shelf, setShelf] = useState<MyShelf>('liked');
   const [shown, setShown] = useState(PAGE);
-  const [closing, setClosing] = useState(false);
-  const closingRef = useRef(false);
-  const doneRef = useRef(false);
-  const exitRef = useRef<() => void>(undefined);
   const category = MUSIC_CATEGORIES.find((c) => c.id === categoryId) ?? MUSIC_CATEGORIES[0];
-
-  // Opened before the glass registers, so the pane is measured in the top
-  // layer rather than as a display: none dialog.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-  useLiquidGlass<HTMLDialogElement>('panel', dialogRef);
-  useEffect(() => () => exitRef.current?.(), []);
-
-  // The end of the exit: close() hands focus back to whatever opened the
-  // library, then the parent unmounts it.
-  const finish = useCallback(() => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    const dialog = dialogRef.current;
-    if (dialog?.open) dialog.close();
-    onClose();
-  }, [onClose]);
-
-  // Every way out - the × button, Escape, the backdrop, a playlist starting -
-  // comes through here, so each one plays the same exit.
-  const requestClose = useCallback(() => {
-    const dialog = dialogRef.current;
-    if (closingRef.current) return;
-    closingRef.current = true;
-    if (!dialog?.open) return finish();
-    setClosing(true);
-    const end = () => {
-      dialog.removeEventListener('transitionend', onEnd);
-      window.clearTimeout(timer);
-      exitRef.current = undefined;
-    };
-    const onEnd = (e: Event) => {
-      // Only the pane's own fade: children, ::backdrop and the glass rim's
-      // ::before fire transitionend here too.
-      if (
-        e.target !== dialog ||
-        (e as TransitionEvent).pseudoElement ||
-        (e as TransitionEvent).propertyName !== 'opacity'
-      )
-        return;
-      end();
-      finish();
-    };
-    const timer = window.setTimeout(() => {
-      end();
-      finish();
-    }, exitTimeout(dialog));
-    dialog.addEventListener('transitionend', onEnd);
-    exitRef.current = end;
-  }, [finish]);
 
   const { inWindom, starting, problem, play, showEmbed } = usePlayPlaylist(requestClose);
   const mine = useMyMusic(view === 'mine');
@@ -109,136 +40,114 @@ export function SpotifyLibraryDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="music-library glass-panel"
-      aria-labelledby="music-library-title"
-      data-closing={closing || undefined}
-      onCancel={(e) => {
-        // Escape: the same animated exit instead of the browser's instant one.
-        e.preventDefault();
-        requestClose();
-      }}
-      // Closed by the browser itself (a second Escape it will not let us
-      // cancel): nothing left to animate.
-      onClose={finish}
-      onTransitionEnd={(e) => {
-        // The open has settled: re-align the rim with where the pane ended up.
-        if (e.target === e.currentTarget && !closing && e.propertyName === 'translate') remeasureGlass();
-      }}
-      // A press on the backdrop lands on the dialog itself.
-      onClick={(e) => e.target === e.currentTarget && requestClose()}
+    <LibraryWindow
+      win={win}
+      className="music-library"
+      title="Music"
+      closeLabel="Close music"
+      icon={<SpotifyLogo size={24} />}
     >
-      <div className="music-library-body">
-        <header className="music-library-header">
-          <SpotifyLogo size={24} />
-          <h2 id="music-library-title">Music</h2>
-          <button type="button" className="music-library-close" onClick={requestClose} aria-label="Close music">
-            ×
-          </button>
-        </header>
-        <p className="music-library-hint">
-          {showingMine && mineHint(playMine.inWindom)}
-          {!showingMine && inWindom && 'Pick a playlist and it plays inside WindoM.'}
-          {!showingMine && !inWindom && (
-            <>
-              Pick a playlist, then press play in Spotify&apos;s player in the bottom corner.{' '}
-              <button type="button" className="auth-required-link" onClick={openPremiumSetup}>
-                Have Premium? Play inside WindoM
+      <p className="library-window-hint">
+        {showingMine && mineHint(playMine.inWindom)}
+        {!showingMine && inWindom && 'Pick a playlist and it plays inside WindoM.'}
+        {!showingMine && !inWindom && (
+          <>
+            Pick a playlist, then press play in Spotify&apos;s player in the bottom corner.{' '}
+            <button type="button" className="auth-required-link" onClick={openPremiumSetup}>
+              Have Premium? Play inside WindoM
+            </button>
+          </>
+        )}
+      </p>
+      <div className="library-window-columns">
+        <div className="library-window-side">
+          {mine.signedIn && (
+            <div className="music-library-switch" role="group" aria-label="Library">
+              <button type="button" aria-pressed={view === 'browse'} onClick={() => setView('browse')}>
+                Browse
               </button>
-            </>
+              <button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
+                Your music
+              </button>
+            </div>
           )}
-        </p>
-        <div className="music-library-columns">
-          <div className="music-library-side">
-            {mine.signedIn && (
-              <div className="music-library-switch" role="group" aria-label="Library">
-                <button type="button" aria-pressed={view === 'browse'} onClick={() => setView('browse')}>
-                  Browse
-                </button>
-                <button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
-                  Your music
-                </button>
-              </div>
-            )}
-            {showingMine ? (
-              <nav className="music-library-categories" aria-label="Your music">
-                {MY_SHELVES.map((s) => (
-                  <button key={s.id} type="button" aria-pressed={s.id === shelf} onClick={() => setShelf(s.id)}>
-                    {s.label}
-                  </button>
-                ))}
-              </nav>
-            ) : (
-              <nav className="music-library-categories" aria-label="Kinds of music">
-                {MUSIC_CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={c.id === category.id}
-                    onClick={() => {
-                      setCategoryId(c.id);
-                      setShown(PAGE);
-                    }}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </nav>
-            )}
-          </div>
           {showingMine ? (
-            <div className="music-library-results" key={`mine-${shelf}`}>
-              {mine.scopeMissing ? (
-                <div className="music-library-empty" role="status">
-                  <p>{SPOTIFY_FAILURES.SCOPE_MISSING.long}</p>
-                  <button type="button" className="music-library-more" onClick={openPremiumSetup}>
-                    Reconnect Spotify
-                  </button>
-                </div>
-              ) : shelf === 'liked' ? (
-                <LikedShelf
-                  liked={mine.liked}
-                  starting={playMine.starting}
-                  problem={playMine.problem}
-                  onPlay={(uri) => void playMine.play(uri)}
-                />
-              ) : (
-                <MyShelfGrid
-                  label={shelf === 'playlists' ? 'Your playlists' : 'Your saved albums'}
-                  empty={shelf === 'playlists' ? 'No playlists yet.' : 'No saved albums yet.'}
-                  state={mine.shelves[shelf]}
-                  starting={playMine.starting}
-                  problem={playMine.problem}
-                  onPlay={(uri) => void playMine.play(uri)}
-                  onMore={() => void mine.loadMore(shelf)}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="music-library-results" key={category.id}>
-              <ul className="music-library-grid" aria-label={`${category.label} playlists`}>
-                {category.playlists.slice(0, shown).map((id) => (
-                  <PlaylistCard
-                    key={id}
-                    id={id}
-                    starting={starting === id}
-                    problem={problem?.id === id ? problem.message : null}
-                    onPlay={() => void play(id)}
-                    onEmbed={() => void showEmbed(id)}
-                  />
-                ))}
-              </ul>
-              {shown < category.playlists.length && (
-                <button type="button" className="music-library-more" onClick={() => setShown((n) => n + PAGE)}>
-                  Show more ({category.playlists.length - shown} left)
+            <nav className="library-window-nav" aria-label="Your music">
+              {MY_SHELVES.map((s) => (
+                <button key={s.id} type="button" aria-pressed={s.id === shelf} onClick={() => setShelf(s.id)}>
+                  {s.label}
                 </button>
-              )}
-            </div>
+              ))}
+            </nav>
+          ) : (
+            <nav className="library-window-nav" aria-label="Kinds of music">
+              {MUSIC_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={c.id === category.id}
+                  onClick={() => {
+                    setCategoryId(c.id);
+                    setShown(PAGE);
+                  }}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </nav>
           )}
         </div>
+        {showingMine ? (
+          <div className="library-window-results" key={`mine-${shelf}`}>
+            {mine.scopeMissing ? (
+              <div className="library-window-empty" role="status">
+                <p>{SPOTIFY_FAILURES.SCOPE_MISSING.long}</p>
+                <button type="button" className="library-window-more" onClick={openPremiumSetup}>
+                  Reconnect Spotify
+                </button>
+              </div>
+            ) : shelf === 'liked' ? (
+              <LikedShelf
+                liked={mine.liked}
+                starting={playMine.starting}
+                problem={playMine.problem}
+                onPlay={(uri) => void playMine.play(uri)}
+              />
+            ) : (
+              <MyShelfGrid
+                label={shelf === 'playlists' ? 'Your playlists' : 'Your saved albums'}
+                empty={shelf === 'playlists' ? 'No playlists yet.' : 'No saved albums yet.'}
+                state={mine.shelves[shelf]}
+                starting={playMine.starting}
+                problem={playMine.problem}
+                onPlay={(uri) => void playMine.play(uri)}
+                onMore={() => void mine.loadMore(shelf)}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="library-window-results" key={category.id}>
+            <ul className="music-library-grid" aria-label={`${category.label} playlists`}>
+              {category.playlists.slice(0, shown).map((id) => (
+                <PlaylistCard
+                  key={id}
+                  id={id}
+                  starting={starting === id}
+                  problem={problem?.id === id ? problem.message : null}
+                  onPlay={() => void play(id)}
+                  onEmbed={() => void showEmbed(id)}
+                />
+              ))}
+            </ul>
+            {shown < category.playlists.length && (
+              <button type="button" className="library-window-more" onClick={() => setShown((n) => n + PAGE)}>
+                Show more ({category.playlists.length - shown} left)
+              </button>
+            )}
+          </div>
+        )}
       </div>
-    </dialog>
+    </LibraryWindow>
   );
 }
 
@@ -348,7 +257,7 @@ function MyShelfGrid({
         ))}
       </ul>
       {state.next !== null && (
-        <button type="button" className="music-library-more" onClick={onMore} aria-busy={state.loading}>
+        <button type="button" className="library-window-more" onClick={onMore} aria-busy={state.loading}>
           {state.loading ? 'Loading…' : `Show more (${state.total - state.items.length} left)`}
         </button>
       )}
@@ -358,7 +267,7 @@ function MyShelfGrid({
 
 function ShelfMessage({ text, busy }: { text: string; busy?: boolean }) {
   return (
-    <p className="music-library-empty" role="status" aria-busy={busy}>
+    <p className="library-window-empty" role="status" aria-busy={busy}>
       {text}
     </p>
   );
