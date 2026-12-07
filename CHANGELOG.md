@@ -9,7 +9,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-07
+
+Quick link icons are back, a synced-layout bug between old and new versions is fixed, and the backend gains creator profiles, collections and email change. Two additive database migrations. One new permission (`favicon`), which adds no new warning.
+
 ### Added
+- Backend: opt-in public creator profiles with handles, template collections, trending and popular tags.
 - Backend: change the account email, with the current password and a confirmation link to the new address (#708).
 - Community tab: a link to the community on windom.app, and creator names that link to their page when the creator's
   profile is public. Template responses carry that handle (`author.handle`, null otherwise).
@@ -20,6 +25,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A layout edited on 1.12.1 no longer shifts or shrinks widgets** on a synced profile that has the finer grid.
 - **Quick link and History icons are back** after 1.13.0 replaced them with letters. They now come from the icons your browser has already saved, so nothing is sent to Google. A site you have not visited yet keeps its letter. Uses the `favicon` permission, which adds no new warning.
 
 ## [1.13.0] - 2026-12-07
