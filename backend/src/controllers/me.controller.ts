@@ -2,6 +2,9 @@ import { z } from 'zod';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { COOKIE_NAME } from '../types/constants.js';
 import { verifyPassword } from '../lib/password.js';
+import { sanitiseText } from '../lib/text.js';
+import * as profileService from '../services/profiles.service.js';
+import { BIO_MAX } from '../services/profiles.service.js';
 import * as meService from '../services/me.service.js';
 import { listActiveSessions, revokeOtherSessions, revokeOwnedSession } from '../services/session.service.js';
 import { buildUserExport } from '../services/export.service.js';
@@ -11,12 +14,37 @@ import { extractSessionMeta } from '../lib/request.js';
 const updateMeSchema = z
   .object({
     name: z.string().min(1).max(100).optional(),
+    /** Validated against the handle rules by the service (NFKC, ASCII, reserved words); the length here only bounds the work. */
+    handle: z.string().max(100).optional(),
+    bio: z
+      .string()
+      .max(1000)
+      .transform((s) => sanitiseText(s, false))
+      .pipe(z.string().max(BIO_MAX))
+      .optional(),
+    profilePublic: z.boolean().optional(),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(8).optional(),
   })
-  .refine((d) => d.name !== undefined || (d.currentPassword !== undefined && d.newPassword !== undefined), {
-    error: 'Provide name, or both currentPassword and newPassword',
-  });
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.handle !== undefined ||
+      d.bio !== undefined ||
+      d.profilePublic !== undefined ||
+      (d.currentPassword !== undefined && d.newPassword !== undefined),
+    { error: 'Provide name, handle, bio, profilePublic, or both currentPassword and newPassword' },
+  );
+
+const PROFILE_ERRORS = {
+  invalid_handle: [400, 'Bad Request', 'INVALID_HANDLE', 'A handle is 3-24 lowercase letters, digits or hyphens'],
+  reserved_handle: [400, 'Bad Request', 'RESERVED_HANDLE', 'That handle is reserved'],
+  handle_taken: [409, 'Conflict', 'HANDLE_TAKEN', 'That handle is taken'],
+  handle_cooldown: [429, 'Too Many Requests', 'HANDLE_COOLDOWN', 'A handle can be changed once every 30 days'],
+  handle_required: [400, 'Bad Request', 'HANDLE_REQUIRED', 'Choose a handle before making your profile public'],
+  unverified: [403, 'Forbidden', 'EMAIL_NOT_VERIFIED', 'Verify your email address to do this'],
+  not_found: [404, 'Not Found', undefined, 'User not found'],
+} as const;
 
 export async function updateMeController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const parsed = updateMeSchema.safeParse(req.body);
@@ -25,7 +53,23 @@ export async function updateMeController(req: FastifyRequest, reply: FastifyRepl
     return;
   }
 
-  const { name, currentPassword, newPassword } = parsed.data;
+  const { name, handle, bio, profilePublic, currentPassword, newPassword } = parsed.data;
+
+  if (handle !== undefined || bio !== undefined || profilePublic !== undefined) {
+    const result = await profileService.updateProfile(req.user.sub, { handle, bio, profilePublic });
+    if (!result.ok) {
+      const [statusCode, error, code, message] = PROFILE_ERRORS[result.reason];
+      if (result.retryAfter)
+        reply.header('Retry-After', Math.max(1, Math.ceil((result.retryAfter.getTime() - Date.now()) / 1000)));
+      void reply.status(statusCode).send({ statusCode, error, message, ...(code ? { code } : {}) });
+      return;
+    }
+    if (name === undefined) {
+      const user = await meService.getUserById(req.user.sub);
+      void reply.send(user);
+      return;
+    }
+  }
 
   if (name !== undefined) {
     const updated = await meService.updateName(req.user.sub, name);

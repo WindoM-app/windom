@@ -115,7 +115,7 @@ describe('GET /me/export', () => {
       hasPassword: true,
     });
     expect(Object.keys(body['profile'] as object).sort()).toEqual(
-      ['id', 'email', 'name', 'emailVerified', 'createdAt', 'hasPassword'].sort(),
+      ['id', 'email', 'name', 'emailVerified', 'handle', 'bio', 'profilePublic', 'createdAt', 'hasPassword'].sort(),
     );
 
     const sessions = body['sessions'] as Record<string, unknown>[];

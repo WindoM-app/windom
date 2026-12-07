@@ -9,6 +9,9 @@ export const userProperties = {
   name: { type: 'string' },
   emailVerified: { type: 'boolean' },
   hasPassword: { type: 'boolean' },
+  handle: { type: ['string', 'null'] },
+  bio: { type: 'string' },
+  profilePublic: { type: 'boolean' },
   createdAt: { type: 'string', format: 'date-time' },
 };
 

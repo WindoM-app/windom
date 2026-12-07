@@ -202,7 +202,10 @@ export function meRoutes(app: FastifyInstance): void {
       config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
       schema: {
         tags: ['Me'],
-        summary: 'Update user name - accepts { name?: string }',
+        summary:
+          'Update the profile or password - accepts { name?, handle?, bio?, profilePublic? } or { currentPassword, newPassword }',
+        description:
+          'handle: 3-24 lowercase letters, digits, hyphens (NFKC-normalised, ASCII only, reserved words refused), unique (409 HANDLE_TAKEN), changeable once every 30 days (429 HANDLE_COOLDOWN). Claiming one and going public need a verified email. bio: plain text up to 160 characters.',
         security,
         response: {
           // A name change answers with the user, a password change with `ok`.
@@ -212,6 +215,9 @@ export function meRoutes(app: FastifyInstance): void {
           },
           400: errorResponse,
           401: errorResponse,
+          403: errorResponse,
+          409: errorResponse,
+          429: errorResponse,
         },
       },
     },

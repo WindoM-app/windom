@@ -12,6 +12,9 @@ import {
   communityTemplates,
   templateLikes,
   templateReports,
+  collections,
+  collectionItems,
+  collectionReports,
 } from '../db/schema.js';
 
 /**
@@ -39,7 +42,7 @@ function policy<T extends PgTable>(p: TablePolicy<T>): TablePolicy<T> {
 export const EXPORT_POLICY = {
   users: policy({
     table: users,
-    exported: ['id', 'email', 'name', 'emailVerified', 'createdAt'],
+    exported: ['id', 'email', 'name', 'emailVerified', 'handle', 'bio', 'profilePublic', 'createdAt'],
     withheld: {
       passwordHash: { kind: 'secret', reason: 'bcrypt password hash; exported only as hasPassword' },
     },
@@ -150,6 +153,27 @@ export const EXPORT_POLICY = {
       userId: { kind: 'internal', reason: 'always the requesting user' },
     },
   }),
+  collections: policy({
+    table: collections,
+    // The user's own shelves, public or private.
+    exported: ['id', 'name', 'description', 'visibility', 'itemsCount', 'status', 'createdAt', 'updatedAt'],
+    withheld: {
+      ownerId: { kind: 'internal', reason: 'always the requesting user' },
+      reportsCount: { kind: 'internal', reason: "moderation counter, not the owner's data" },
+    },
+  }),
+  collectionItems: policy({
+    table: collectionItems,
+    exported: ['collectionId', 'templateId', 'position', 'addedAt'],
+    withheld: {},
+  }),
+  collectionReports: policy({
+    table: collectionReports,
+    exported: ['collectionId', 'reason', 'createdAt'],
+    withheld: {
+      userId: { kind: 'internal', reason: 'always the requesting user' },
+    },
+  }),
 } as const;
 
 /**
@@ -205,6 +229,9 @@ interface UserExport {
   communityTemplates: Record<string, unknown>[];
   templateLikes: Record<string, unknown>[];
   templateReports: Record<string, unknown>[];
+  collections: Record<string, unknown>[];
+  collectionItems: Record<string, unknown>[];
+  collectionReports: Record<string, unknown>[];
   withheld: string[];
 }
 
@@ -223,6 +250,9 @@ export async function buildUserExport(userId: string): Promise<UserExport> {
     templateRows,
     likeRows,
     reportRows,
+    collectionRows,
+    collectionItemRows,
+    collectionReportRows,
   ] = await Promise.all([
     db.select(pickColumns(P.users)).from(users).where(eq(users.id, userId)).limit(1),
     // Read only to derive the hasPassword flag; the hash itself never leaves this function.
@@ -255,6 +285,22 @@ export async function buildUserExport(userId: string): Promise<UserExport> {
       .from(templateReports)
       .where(eq(templateReports.userId, userId))
       .orderBy(desc(templateReports.createdAt)),
+    db
+      .select(pickColumns(P.collections))
+      .from(collections)
+      .where(eq(collections.ownerId, userId))
+      .orderBy(desc(collections.createdAt)),
+    db
+      .select(pickColumns(P.collectionItems))
+      .from(collectionItems)
+      .innerJoin(collections, eq(collections.id, collectionItems.collectionId))
+      .where(eq(collections.ownerId, userId))
+      .orderBy(collectionItems.collectionId, collectionItems.position),
+    db
+      .select(pickColumns(P.collectionReports))
+      .from(collectionReports)
+      .where(eq(collectionReports.userId, userId))
+      .orderBy(desc(collectionReports.createdAt)),
   ]);
 
   // Same anonymous prefix GET /me/sessions shows as deviceId: a digest prefix, not the UA.
@@ -285,6 +331,9 @@ export async function buildUserExport(userId: string): Promise<UserExport> {
     communityTemplates: templateRows,
     templateLikes: likeRows,
     templateReports: reportRows,
+    collections: collectionRows,
+    collectionItems: collectionItemRows,
+    collectionReports: collectionReportRows,
     withheld,
   };
 }
