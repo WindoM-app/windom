@@ -54,7 +54,7 @@ interface WidgetsSettings {
   showQuotes: boolean;
   quoteSource: 'local' | 'api';
   quickLinks: QuickLink[];
-  /** Fetch site icons from Google (sends each link's hostname there). Off unless the user turns it on. */
+  /** Fetch site icons from Google instead of the browser's saved ones (sends each link's hostname there). Off unless the user turns it on. */
   siteIcons?: boolean;
 }
 

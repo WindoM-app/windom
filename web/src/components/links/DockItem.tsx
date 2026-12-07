@@ -1,27 +1,20 @@
-import { useState } from 'react';
 import { Ellipsis } from 'lucide-react';
-import { getFaviconUrl, isValidUrl } from '../../utils/url';
+import { useSiteIcon } from '../../hooks/useSiteIcon';
+import { isValidUrl } from '../../utils/url';
 import { avatarOf } from '../../lib/quick-links';
 import type { QuickLink } from '../../types/settings';
 
 /**
- * The icon alone. By default a letter on a colour taken from the site (nothing
- * leaves the device); with `siteIcons` the site's own icon, fetched from Google,
- * and the letter again if that fails. Also drawn under the pointer while dragging.
+ * The icon alone: the one Chrome already saved for the site (nothing leaves the
+ * device), or with `siteIcons` the one fetched from Google; a letter on a colour
+ * taken from the site when there is none. Also drawn under the pointer while dragging.
  */
 export function DockIcon({ link, siteIcons = false }: { link: QuickLink; siteIcons?: boolean }) {
-  const faviconUrl = getFaviconUrl(link.url, siteIcons);
-  const [failed, setFailed] = useState('');
-  if (faviconUrl && failed !== faviconUrl) {
+  const { src, onError } = useSiteIcon(link.url, siteIcons);
+  if (src) {
     return (
       <span className="dock-item-icon">
-        <img
-          src={faviconUrl}
-          alt=""
-          className="dock-item-favicon"
-          draggable={false}
-          onError={() => setFailed(faviconUrl)}
-        />
+        <img src={src} alt="" className="dock-item-favicon" draggable={false} onError={onError} />
       </span>
     );
   }
@@ -42,7 +35,7 @@ interface Props {
   menuOpen?: boolean;
   /** Position text for screen readers in edit mode, e.g. "position 2 of 8". */
   position?: string;
-  /** Fetch the site's own icon (Settings, Quick links); off by default. */
+  /** Get icons from Google (Settings, Quick links); off by default. */
   siteIcons?: boolean;
 }
 

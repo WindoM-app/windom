@@ -16,6 +16,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - Community: daily limits on likes, publishes and collections (tighter for accounts under a day old), at most 5 likes
   on a template from one network, and trending ignores new-account and self likes (#709).
 
+### Fixed
+
+- **Quick link and History icons are back** after 1.13.0 replaced them with letters. They now come from the icons your browser has already saved, so nothing is sent to Google. A site you have not visited yet keeps its letter. Uses the `favicon` permission, which adds no new warning.
+
 ## [1.13.0] - 2026-12-07
 
 A community template gallery, true liquid glass on every widget, a redesigned layout editor, and a round of privacy and bug fixes. No new extension permissions. One additive database migration (community templates).
