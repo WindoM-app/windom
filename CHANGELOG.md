@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A saved layout no longer changes after a refresh.** 1.14.0 doubled every widget's place and size when a saved layout or applied template was read back. Layouts saved before that refresh come back as you left them; one saved again while it looked wrong needs Reset layout or a template.
+
 ## [1.14.0] - 2026-12-07
 
 Quick link icons are back, a synced-layout bug between old and new versions is fixed, and the backend gains creator profiles, collections and email change. Two additive database migrations. One new permission (`favicon`), which adds no new warning.
