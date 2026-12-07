@@ -469,31 +469,18 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   min-height: 80px;
 }
 
-/* Spotify's embedded player. Their frame is shown as it comes, with the corner radius of their
-   embed code and nothing over it. The card Spotify draws is 152px tall; given more height it
-   leaves an opaque canvas below it, and it only lays out a track list from about 352px. Below
-   152px it draws a compact 80px card (measured: a 117px frame shows 80px of card and white under
-   it). So the frame is 80px in a tile under 152px, 152px up to 352px, centred with the tile surface
-   behind it, and fills the tile from 352px up. This is the one place that knows these numbers. */
+/* Spotify's embedded player. Their frame is shown as it comes, nothing over it. Which of Spotify's
+   layouts it gets (80px strip, 152px compact card, or the large layout filling the tile) is decided
+   in lib/spotify-embed.ts embedFrameFor and arrives here as --spotify-embed-h; the frame sits
+   centred with the tile surface behind it. */
 .spotify-embed {
-  --spotify-card-h: 152px;
-  --spotify-embed-h: var(--spotify-card-h);
+  --spotify-embed-h: 152px;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   width: 100%;
   height: 100%;
-}
-@container (max-height: 151.9px) {
-  .spotify-embed {
-    --spotify-embed-h: 80px;
-  }
-}
-@container (min-height: 352px) {
-  .spotify-embed {
-    --spotify-embed-h: 100%;
-  }
 }
 .spotify-embed iframe {
   display: block;

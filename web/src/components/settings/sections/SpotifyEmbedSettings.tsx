@@ -1,4 +1,6 @@
-import { useSpotifyEmbedItem } from '../../../hooks/useSpotifyEmbed';
+import { useSpotifyEmbedItem, useSpotifyEmbedTheme } from '../../../hooks/useSpotifyEmbed';
+import { EMBED_THEMES } from '../../../lib/spotify-embed';
+import { Segmented } from '../../ui/Segmented';
 import { SETTINGS_EVENT, SPOTIFY_EVENT } from '../../../lib/settings-events';
 
 /** Music that works for everyone: the built-in library, in Spotify's own player. */
@@ -10,6 +12,7 @@ function browse() {
 
 export function SpotifyEmbedSettings() {
   const { item, remove } = useSpotifyEmbedItem();
+  const { theme, choose } = useSpotifyEmbedTheme();
 
   return (
     <div className="settings-group">
@@ -21,6 +24,13 @@ export function SpotifyEmbedSettings() {
       <button type="button" className="integration-connect-btn" onClick={browse} style={{ width: '100%' }}>
         Browse music
       </button>
+      <Segmented
+        label="Player colour"
+        value={theme}
+        options={EMBED_THEMES}
+        onChange={choose}
+        className="spotify-embed-theme"
+      />
       {item && (
         <button type="button" className="auth-required-link spotify-embed-remove" onClick={() => void remove()}>
           Remove the corner player
