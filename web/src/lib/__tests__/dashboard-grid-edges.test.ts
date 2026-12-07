@@ -94,6 +94,7 @@ describe('the widget table', () => {
       small: [],
       template: '',
       pinned: [],
+      off: [],
     });
   });
 

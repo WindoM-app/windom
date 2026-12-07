@@ -24,7 +24,7 @@ describe('useLayoutDraft', () => {
     act(() => void vi.advanceTimersByTime(799));
     expect(onSave).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(at(2));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(at(2), expect.any(Set));
   });
 
   it('undoes step by step, and saves the undone layout', () => {
@@ -39,7 +39,7 @@ describe('useLayoutDraft', () => {
     expect(result.current.draft).toEqual(at(0));
     expect(result.current.canUndo).toBe(false);
     act(() => void vi.runAllTimers());
-    expect(onSave).toHaveBeenLastCalledWith(at(0));
+    expect(onSave).toHaveBeenLastCalledWith(at(0), expect.any(Set));
   });
 
   it('keeps the draft on a refusal and flips so the grid takes it back', () => {
@@ -64,10 +64,18 @@ describe('useLayoutDraft', () => {
     const { result, onSave, unmount } = setup();
     act(() => result.current.commit(at(1), ''));
     act(() => result.current.flush());
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(at(1));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(at(1), expect.any(Set));
     act(() => result.current.commit(at(2), ''));
     unmount();
-    expect(onSave).toHaveBeenLastCalledWith(at(2));
+    expect(onSave).toHaveBeenLastCalledWith(at(2), expect.any(Set));
     expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves a change still waiting when the page is closed or reloaded', () => {
+    const onSave = vi.fn();
+    const { result } = renderHook(() => useLayoutDraft(at(0), onSave));
+    act(() => result.current.commit(at(1), 'moved'));
+    act(() => void window.dispatchEvent(new Event('pagehide')));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(at(1), expect.any(Set));
   });
 });

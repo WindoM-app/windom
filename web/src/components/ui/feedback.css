@@ -11,6 +11,23 @@
    thing on a new-tab page.
    ============================================================ */
 
+/* ── A change storage refused (SaveFailedNotice): always mounted, drawn only while it says something ── */
+.save-failed:not(:empty) {
+  position: fixed;
+  inset-block-end: var(--space-3);
+  inset-inline: 0;
+  z-index: 10000;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-xs);
+  background: #fff;
+  color: #111;
+  font-size: var(--text-sm);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
 /* ── Widget error fallback (ErrorBoundary) ── */
 .widget-error {
   display: flex;

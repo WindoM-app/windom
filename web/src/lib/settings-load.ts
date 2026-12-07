@@ -4,7 +4,7 @@
  * defaults. Focus is device-local and comes from chrome.storage.local.
  */
 import { syncStorage, localStore } from './chrome-storage';
-import { type Settings, defaultSettings } from '../types/settings';
+import { type Settings, defaultSettings, defaultLegacySettings } from '../types/settings';
 import { migrateFlatToSectioned, isLegacySettings } from './migrateSettings';
 import { createLogger } from './logger';
 import {
@@ -66,6 +66,22 @@ async function effectiveSecrets(syncRaw: Record<string, unknown>): Promise<Secre
   return out;
 }
 
+/**
+ * On a new install, store the defaults for the sections that are not there. Never over one that is:
+ * a migrated profile, or one Chrome has already synced down, has no `isFirstInstall` flag either.
+ */
+export async function seedFirstInstall(): Promise<void> {
+  if (!(await syncStorage.get('isFirstInstall', true))) return;
+  let present: Record<string, unknown>;
+  try {
+    present = (await chrome.storage.sync.get(null)) as Record<string, unknown>;
+  } catch {
+    return; // unreadable is not empty
+  }
+  const missing = Object.entries(stripSecrets(defaultSettings)).filter(([k]) => !(k in present));
+  await syncStorage.setMultiple({ ...Object.fromEntries(missing), isFirstInstall: false });
+}
+
 export async function loadLocalSettings(): Promise<Settings> {
   let raw: Record<string, unknown>;
   try {
@@ -83,10 +99,11 @@ export async function loadLocalSettings(): Promise<Settings> {
     // Write the keys to local storage first; clear sync only once that worked.
     const legacySecrets = extractSecrets(local as unknown as Record<string, unknown>);
     const keysSafe = await saveSecrets(legacySecrets);
-    await chrome.storage.sync.clear();
-    await syncStorage.setMultiple(
+    const written = await syncStorage.setMultiple(
       (keysSafe ? stripSecrets(localWithoutFocus) : localWithoutFocus) as unknown as Record<string, unknown>,
     );
+    // Only the old flat keys go, and only once the new shape is stored: sync also holds the user's todos.
+    if (written) await chrome.storage.sync.remove(Object.keys(defaultLegacySettings));
     await localStore.set('windom_focus', migratedFocus);
     return local;
   }

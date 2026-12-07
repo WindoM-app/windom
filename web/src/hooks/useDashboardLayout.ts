@@ -48,7 +48,8 @@ function useGridLayout() {
   const layout = useMemo(() => layoutFor(stored, shape, hiddenIds), [stored, shape, hiddenIds]);
   /** The patch that stores `drawn`, carrying hidden widgets' places through. */
   const patchFor = useCallback(
-    (drawn: GridItem[]) => layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds), stored),
+    (drawn: GridItem[], seen?: ReadonlySet<string>) =>
+      layoutPatch(drawn, shape, keptFor(stored, shape, drawn, hiddenIds, seen), stored, hiddenIds),
     [stored, shape, hiddenIds],
   );
   return { shape, layout, width: size.width, height: size.height, stored, patchFor, visibility };
@@ -72,7 +73,7 @@ export function useDashboardLayout(): {
   editing: boolean;
   stopEditing: () => void;
   /** Stores the drawn layout; a reason when it would not fit sync storage and so was not stored. */
-  save: (drawn: GridItem[]) => string | void;
+  save: (drawn: GridItem[], seen?: ReadonlySet<string>) => string | void;
   /** Reset's part outside the drawn tiles: hidden core widgets come back, the template badge goes. */
   resetShared: () => () => void;
   /** The layout's stored places, for putting a widget back where it was. */
@@ -103,8 +104,8 @@ export function useDashboardLayout(): {
   const stopEditing = useCallback(() => setEditing(false), []);
   // A hand-made layout no longer matches the template it came from.
   const save = useCallback(
-    (drawn: GridItem[]) => {
-      const patch = { ...patchFor(drawn), template: '' };
+    (drawn: GridItem[], seen?: ReadonlySet<string>) => {
+      const patch = { ...patchFor(drawn, seen), template: '' };
       if (!layoutFits({ ...stored, ...patch })) return LAYOUT_TOO_BIG;
       void update('layout', patch);
     },

@@ -304,6 +304,17 @@ function mergeSections(
 }
 
 /**
+ * Half an emoji (a name cut at a length limit by an older client) cannot be stored in jsonb: it was
+ * a 500 on every upload from then on. Each lone surrogate becomes the replacement character.
+ */
+function wellFormed(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(/\p{Surrogate}/gu, '\uFFFD');
+  if (Array.isArray(value)) return value.map(wellFormed);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, wellFormed(v)]));
+}
+
+/**
  * Both responses carry `updatedAt`, the server-assigned revision (epoch ms) the
  * extension compares for conflict resolution (#251). It sits beside `data`,
  * not inside it, so extension versions that predate it see the shape they know.
@@ -330,7 +341,7 @@ export async function putSettingsController(req: FastifyRequest, reply: FastifyR
   const { _updatedAt: _, ...incomingSections } = parsed.data;
 
   const saved = await settingsService.updateSettings(req.user.sub, (existing) =>
-    mergeSections(existing, incomingSections),
+    mergeSections(existing, wellFormed(incomingSections) as Record<string, unknown>),
   );
   void reply.send({ data: saved.data, updatedAt: saved.updatedAt, previousUpdatedAt: saved.previousUpdatedAt });
 }
