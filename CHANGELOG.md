@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-07
+
+Urgent fix: saved layouts and templates changed after a refresh in 1.14.0. No permission or database changes.
+
 ### Fixed
 
 - **A saved layout no longer changes after a refresh.** 1.14.0 doubled every widget's place and size when a saved layout or applied template was read back. Layouts saved before that refresh come back as you left them; one saved again while it looked wrong needs Reset layout or a template.
