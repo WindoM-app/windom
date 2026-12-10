@@ -10,17 +10,19 @@ const BASE_URL = typeof __BACKEND_URL__ !== 'undefined' ? __BACKEND_URL__ : 'htt
 
 const ACCESS_TOKEN_KEY = 'windom_access_token';
 const LEGACY_REFRESH_TOKEN_KEY = 'windom_refresh_token';
+/** How far this device's clock runs ahead of the server's, in ms, measured when the token arrived. */
+const CLOCK_SKEW_KEY = 'windom_clock_skew_ms';
 
 // ── JWT expiry helper ───────────────────────────────────────────────────────
 
-/** Decode the JWT payload (no signature verification) to read the exp claim. */
-export function parseJwtExpMs(token: string): number | null {
+/** Decode the JWT payload (no signature verification) to read a time claim, in ms. */
+function parseJwtTimeMs(token: string, claim: 'exp' | 'iat'): number | null {
   try {
     const part = token.split('.')[1];
     if (!part) return null;
     const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
-    const payload = JSON.parse(json) as { exp?: number };
-    return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+    const value = (JSON.parse(json) as Record<string, unknown>)[claim];
+    return typeof value === 'number' ? value * 1000 : null;
   } catch {
     // Silent on purpose: a malformed token is an expected input here, not a
     // fault. null means "unknown expiry" and callers treat it as expired.
@@ -28,11 +30,18 @@ export function parseJwtExpMs(token: string): number | null {
   }
 }
 
-/** Returns true if the token is expired or will expire within the given buffer. */
-export function isTokenExpired(token: string, bufferMs = 30_000): boolean {
+export function parseJwtExpMs(token: string): number | null {
+  return parseJwtTimeMs(token, 'exp');
+}
+
+/**
+ * Returns true if the token is expired or will expire within the given buffer.
+ * `exp` is on the server's clock, so `skewMs` brings this device's clock onto it.
+ */
+export function isTokenExpired(token: string, bufferMs = 30_000, skewMs = 0): boolean {
   const expMs = parseJwtExpMs(token);
   if (!expMs) return true; // can't parse → treat as expired
-  return Date.now() > expMs - bufferMs;
+  return Date.now() - skewMs > expMs - bufferMs;
 }
 
 // ── Token storage (chrome.storage.local only - never sync) ─────────────────
@@ -45,7 +54,7 @@ export async function getAccessToken(): Promise<string | null> {
   const token = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
   if (!token) return null;
 
-  if (isTokenExpired(token)) {
+  if (isTokenExpired(token, undefined, await clockSkewMs())) {
     log.debug('Stored access token is expired - treating as null');
     return null;
   }
@@ -53,7 +62,13 @@ export async function getAccessToken(): Promise<string | null> {
   return token;
 }
 
+const clockSkewMs = () => chromeLocal.get<number>(CLOCK_SKEW_KEY, 0);
+
+/** Takes a token straight from the server: its `iat` against our clock is the skew. */
 export async function setAccessToken(token: string): Promise<void> {
+  const issuedMs = parseJwtTimeMs(token, 'iat');
+  // Before the token, so no reader sees a new token with the old skew.
+  await chromeLocal.set(CLOCK_SKEW_KEY, issuedMs === null ? 0 : Date.now() - issuedMs);
   await chromeLocal.set(ACCESS_TOKEN_KEY, token);
 }
 
@@ -145,7 +160,7 @@ async function releaseRefreshLock(owner: string): Promise<void> {
 
 async function freshStoredToken(): Promise<string | null> {
   const stored = await chromeLocal.get<string | null>(ACCESS_TOKEN_KEY, null);
-  return stored && !isTokenExpired(stored) ? stored : null;
+  return stored && !isTokenExpired(stored, undefined, await clockSkewMs()) ? stored : null;
 }
 
 /** Another tab is refreshing: its token, once stored, or null when it gave up or timed out. */
