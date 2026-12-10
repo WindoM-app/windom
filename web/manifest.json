@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WindoM",
-  "version": "1.14.2",
+  "version": "1.14.3",
   "description": "A new tab you arrange yourself: glass widgets, Spotify, weather, tasks and calendar over your own wallpaper.",
   "homepage_url": "https://windom.app",
   "permissions": [
