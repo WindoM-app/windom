@@ -5,6 +5,63 @@ What to paste into the Developer Dashboard. Update this file whenever
 [privacy policy](https://windom.app/privacy) (source in
 [WindoM-app/website](https://github.com/WindoM-app/website), English and Hebrew).
 
+## Store listing
+
+The short description is `description` in `manifest.json` (132 characters at
+most), so it changes with a release. The detailed description is pasted into the
+Developer Dashboard. Why these words: [positioning](../docs/marketing/positioning.md).
+
+### Detailed description
+
+```text
+A new tab worth opening. Arrange it yourself, put your music on it, and keep your day in view.
+
+MAKE IT YOURS
+• Drag, swap and resize glass widgets on a grid
+• Start from a built-in template, save your own, or apply one other people shared
+• Rotating Unsplash photography, or your own wallpaper
+• Turn off anything you do not want
+
+MUSIC ON THE TAB
+• Ready-made Spotify playlists and pasted links, no account needed (your Spotify plan decides how much plays)
+• Sign in to Spotify for your Liked Songs, playlists and albums
+• With Spotify Premium, music plays inside WindoM and keeps going after you close the tab
+
+YOUR DAY
+• Clock, greeting and weather
+• Tasks and a quick links dock
+• Stocks and crypto
+• Focus mode with a countdown
+• Search with Google, Bing, DuckDuckGo or Brave
+• With a free WindoM account: Google Calendar (read-only), Gmail, GitHub and settings sync
+
+YOURS TO TRUST
+• Free and open source (MIT)
+• No ads and no analytics
+• No account needed to start
+• Privacy policy, with what each feature sends: https://windom.app/privacy
+
+Spotify is a trademark of Spotify AB. WindoM is not affiliated with Spotify.
+```
+
+### Screenshots (5, at 1280x800)
+
+| #   | Shows                                | Caption                  |
+| --- | ------------------------------------ | ------------------------ |
+| 1   | Full dashboard with the Spotify card | A new tab worth opening  |
+| 2   | Layout editor                        | Put it where you want it |
+| 3   | Templates window, Community tab      | Start from a template    |
+| 4   | Music library                        | Your music on the tab    |
+| 5   | Sidebar with tasks and calendar      | Your day in one panel    |
+
+Use a demo profile: no real name, mail, calendar entries or watchlist.
+
+### Baseline before the change (2026-12-10)
+
+46 users, 5.0 from 5 ratings, version 1.14.2, category Tools. Impressions and
+install conversion are only visible in the Developer Dashboard: note them here
+before pasting the new text.
+
 ## Single purpose
 
 WindoM replaces the new tab page with a personal dashboard: clock, weather,
