@@ -18,17 +18,13 @@ operator's server and is not shipped to users.
 
 ## Chrome extension (`web/`)
 
-| Package           | Version | Licence |
-| ----------------- | ------- | ------- |
-| react             | 19.3.1  | MIT     |
-| react-dom         | 19.3.1  | MIT     |
-| lucide-react      | 1.66.0  | ISC     |
-| react-grid-layout | 2.4.0   | MIT     |
+| Package      | Version | Licence |
+| ------------ | ------- | ------- |
+| react        | 19.3.1  | MIT     |
+| react-dom    | 19.3.1  | MIT     |
+| lucide-react | 1.66.0  | ISC     |
 
-Transitive: scheduler 0.28.0 (MIT), csstype 3.2.3 (MIT); for react-grid-layout
-(loaded only in the dashboard's edit mode): react-draggable 4.7.2, react-resizable
-3.2.0, fast-equals 4.0.3, clsx 2.1.1, prop-types 15.8.1, react-is 16.13.1,
-loose-envify 1.4.0, js-tokens 4.0.0 and object-assign 4.1.1, all MIT. `lucide-react`'s icons
+Transitive: scheduler 0.28.0 (MIT), csstype 3.2.3 (MIT). `lucide-react`'s icons
 include portions derived from Feather (MIT); see its LICENSE file.
 
 ## Backend API (`backend/`)
