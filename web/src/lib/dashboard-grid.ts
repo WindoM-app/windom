@@ -1,6 +1,6 @@
 /**
  * The dashboard grid (#591): where each widget sits, as cells of a grid that
- * fills the window. Pure functions only; react-grid-layout draws it.
+ * fills the window. Pure functions only; the page's CSS Grid draws it.
  *
  * Positions are stored left-to-right. Whether a widget shows is still decided
  * by its own setting (weather.show, widgets.showFocus, ...); the layout only
@@ -589,13 +589,14 @@ export function keptFor(
 export function resizeWidget(
   layout: GridItem[],
   id: WidgetId,
-  size: { w: number; h: number },
+  /** `x`, `y` when the left or top side was dragged; the top-left cell stays otherwise. */
+  size: { x?: number; y?: number; w: number; h: number },
   cols: number,
   rows: number,
 ): GridItem[] | null {
   const item = layout.find((g) => g.i === id);
   if (!item || isLocked(item) || size.w < WIDGETS[id].minW || size.h < WIDGETS[id].minH) return null;
-  const place = { x: item.x, y: item.y, ...size };
+  const place = { x: size.x ?? item.x, y: size.y ?? item.y, w: size.w, h: size.h };
   const taken = isLayered(item) ? [] : layout.filter((g) => g.i !== id);
   if (!fits(place, taken, cols, rows)) return null;
   return layout.map((g) => (g.i === id ? { ...g, ...place } : g));

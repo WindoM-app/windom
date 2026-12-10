@@ -178,7 +178,7 @@ export function AppearanceEditor({ item, anchor, onChange, onLayer, onModes, onP
     return () => clearTimeout(t);
   }, []);
 
-  // The tile moves while it is dragged and resized (react-grid-layout rewrites its style every frame):
+  // The tile moves while it is dragged and resized (its grid cells change as it goes):
   // follow it once it settles, not per frame, and let the translate transition do the travel.
   useEffect(() => {
     const tile = anchor.closest('.grid-edit-tile');

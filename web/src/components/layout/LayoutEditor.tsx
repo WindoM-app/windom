@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ReactGridLayout, noCompactor, type Compactor, type Layout, type LayoutItem } from 'react-grid-layout';
-import { absoluteStrategy } from 'react-grid-layout/core';
-import { Info, LockOpen, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpDown, CornerDownLeft, Info, LockOpen, Undo2 } from 'lucide-react';
 import {
   GRID_GAP,
   GRID_PADDING,
@@ -29,6 +27,7 @@ import { useLayoutDraft } from '../../hooks/useLayoutDraft';
 import { AddWidgetTray } from './AddWidgetTray';
 import { TileControls } from './TileControls';
 import { tileProps } from '../../lib/grid-engine/tile';
+import { EDGES, movedRect, resizedRect, type Edge } from '../../lib/grid-engine/drag';
 import { radiusOf } from '../../lib/grid-engine/appearance';
 import { withDirection, withPosition, type Position } from '../../lib/grid-engine/align';
 import { positionName } from '../ui/PositionPicker';
@@ -49,23 +48,16 @@ import { LockToggle } from '../ui/LockToggle';
 import { ResetButton } from '../ui/ResetButton';
 import { AppearanceEditor } from './AppearanceEditor';
 import { remeasureGlass } from '../../hooks/useLiquidGlass';
-import { useEditTileGlass } from '../../hooks/useTileGlass';
-import { ErrorBoundary } from '../ui/ErrorBoundary';
-import { WIDGET_CONTENT } from './widget-content';
 
 const CENTRE: Position = { h: 'center', v: 'center' };
-
-// Widgets may pass over each other while dragged; on drop moveWidget lets a
-// floating (ov) tile stay over others and otherwise either swaps with the one
-// widget underneath or refuses, so nothing but a floating tile ends up stacked.
-const overlapWhileDragging: Compactor = { ...noCompactor, allowOverlap: true };
 
 interface Props {
   shape: GridShape;
   layout: GridItem[];
   width: number;
-  /** The window's height: edit mode draws the grid shorter by the toolbar's strip. */
   height: number;
+  /** The layout as it stands, drag included: the page draws its tiles from this. */
+  onDraft?: (draft: GridItem[]) => void;
   onSave: (drawn: GridItem[]) => string | void;
   /** Reset also brings back core widgets that were taken off and clears the template badge. */
   onResetShared?: () => () => void;
@@ -89,15 +81,52 @@ function nearMiddle(start: number, size: number, total: number): Nearness {
   return off <= NEAR ? 'near' : null;
 }
 
-/** Height kept free under the grid for the toolbar (globals.css --edit-strip). */
-const EDIT_STRIP = 56;
+/** A press that travels less than this is a click. */
+const DRAG_START = 4;
+/** Where Enter means what it says, not Done. */
+const ENTER_OWNERS = 'a, button, summary, input, textarea, select, [role="dialog"], [role="menu"], .tile-toolbar';
 /** How far a group's hull stands outside its members. */
 const HULL_PAD = 6;
 
+/** A press on a tile or one of its handles, until it is released. */
+interface Gesture {
+  id: WidgetId;
+  edge: Edge | null;
+  pointer: number;
+  startX: number;
+  startY: number;
+  dragging: boolean;
+}
+
+/** What dropping now would do. */
+interface Pending {
+  id: WidgetId;
+  /** The layout to draw meanwhile. */
+  shown: GridItem[];
+  /** The layout a drop commits; null when the place is refused. */
+  next: GridItem[] | null;
+  said: string;
+}
+
+const dataOf = (props: object) => Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith('data-')));
+
+/** The toolbar floats over the grid: it takes the edge where it hides less. */
+function quieterSide(layout: GridItem[], cols: number, rows: number): 'bottom' | 'top' {
+  const strip = Math.ceil(rows / 10);
+  const covered = (from: number) =>
+    layout.reduce((sum, g) => {
+      const across = Math.max(0, Math.min(g.x + g.w, cols * 0.75) - Math.max(g.x, cols * 0.25));
+      const down = Math.max(0, Math.min(g.y + g.h, from + strip) - Math.max(g.y, from));
+      return sum + across * down;
+    }, 0);
+  return covered(rows - strip) <= covered(0) ? 'bottom' : 'top';
+}
+
 /**
  * Edit mode for the dashboard grid (#591): drag a widget to move it, drop it
- * on another to swap them, drag its corner to resize, or use the keyboard
- * (arrows move, Shift+arrows resize). Undo, reset and Done in the toolbar.
+ * on another to swap them, drag any side or corner to resize, or use the keyboard
+ * (arrows move, Shift+arrows resize, Enter is done). Undo, reset and Done in the
+ * toolbar. It draws no widgets: its frames lie on a grid identical to the page's.
  */
 export function LayoutEditor(props: Props) {
   // The draft is in one grid's cells: a window that changes shape (narrow, short) starts a fresh editor, which stores the old one's pending edit on the way out.
@@ -112,13 +141,14 @@ function ArrangeEditor({
   onSave,
   onResetShared,
   onDone,
+  onDraft,
   hidden,
   hide,
   show,
   remembered,
 }: Props) {
   const { cols, rows } = shape;
-  const { draft, message, refused, commit, undo, flush, canUndo, flip } = useLayoutDraft(layout, onSave);
+  const { draft, message, refused, commit, undo, flush, canUndo } = useLayoutDraft(layout, onSave);
   const doneRef = useRef<HTMLButtonElement>(null);
   // Undo runs later than the step it undoes, so it must call the widget switches as they are by then, not as they were.
   const switches = useRef({ show, hide });
@@ -141,19 +171,17 @@ function ArrangeEditor({
     }, 4000);
   };
   useEffect(() => () => clearTimeout(shakeTimer.current), []);
-  const press = useRef<{ id: WidgetId; x: number; y: number } | null>(null);
 
-  useEditTileGlass(
-    draft.map((g) => {
-      const p = tileProps(g, draft, alignFor(g)) as unknown as {
-        'data-surface'?: string;
-        style: Record<string, unknown>;
-      };
-      return { id: g.i, surface: p['data-surface'], rr: String(p.style['--ap-rr'] ?? '') };
-    }),
-  );
-  useEffect(() => remeasureGlass(), [draft]);
+  const gesture = useRef<Gesture | null>(null);
+  const justDragged = useRef(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  // Where the dragged tile is against the middle lines.
+  const [drag, setDrag] = useState<{ x: Nearness; y: Nearness } | null>(null);
+  const shown = pending?.shown ?? draft;
+  useLayoutEffect(() => onDraft?.(shown), [shown, onDraft]);
+  useEffect(() => remeasureGlass(), [shown]);
   useEffect(() => doneRef.current?.focus(), []);
+  const [side, setSide] = useState(() => quieterSide(layout, cols, rows));
 
   const finish = useCallback(() => {
     flush();
@@ -169,8 +197,22 @@ function ArrangeEditor({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        const own = (event.target as Element | null)?.closest?.(ENTER_OWNERS);
+        if (!own && !event.repeat && !event.defaultPrevented) {
+          event.preventDefault();
+          finish();
+        }
+        return;
+      }
       if (event.key !== 'Escape') return;
-      // Escape clears a selection first; with none, it leaves edit mode.
+      // Escape drops a drag, then clears a selection; with neither, it leaves edit mode.
+      if (gesture.current) {
+        gesture.current = null;
+        setPending(null);
+        setDrag(null);
+        return;
+      }
       if (hasPicked) clearPicked();
       else finish();
     };
@@ -202,61 +244,114 @@ function ArrangeEditor({
     });
   };
 
-  const place = (item: LayoutItem | null) => item && { x: item.x, y: item.y, w: item.w, h: item.h };
+  const rowHeight = Math.max(1, (height - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows);
+  const colWidth = Math.max(1, (width - 2 * GRID_PADDING - (cols - 1) * GRID_GAP) / cols);
 
-  const onDragStop = (_: Layout, oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-    const to = place(newItem);
-    if (!oldItem || !to) return;
-    const id = oldItem.i as WidgetId;
-    setDrag(null);
-    if (to.x === oldItem.x && to.y === oldItem.y) return;
+  /** What dropping a tile at `to` would do. */
+  const moveTo = (id: WidgetId, to: GridItem): Pending => {
+    const from = draft.find((g) => g.i === id)!;
+    const asDragged = draft.map((g) => (g.i === id ? to : g));
     // One tile of a group dragged: the whole group moves by the same cells, as one undo step.
     if (membersOf(draft, id).length > 1) {
-      const moved = moveGroup(draft, id, { dx: to.x - oldItem.x, dy: to.y - oldItem.y }, cols, rows);
-      return commit(moved, moved ? `Group moved with ${WIDGETS[id].label}` : 'The group cannot go there');
+      const next = moveGroup(draft, id, { dx: to.x - from.x, dy: to.y - from.y }, cols, rows);
+      const said = next ? `Group moved with ${WIDGETS[id].label}` : 'The group cannot go there';
+      return { id, shown: next ?? asDragged, next, said };
     }
-    const locked = isLocked(draft.find((g) => g.i === id)!);
+    const place = { x: to.x, y: to.y, w: to.w, h: to.h };
     // Dropped near the middle: exactly on it, if any snapped place is allowed.
-    for (const option of snapToCentre(id, to, cols, rows, locked)) {
+    for (const option of snapToCentre(id, place, cols, rows, isLocked(from))) {
       const snapped = moveWidget(draft, id, option.place, cols, rows);
       if (!snapped) continue;
       const next = option.centred
         ? withPosition(snapped, id, { h: 'center', ...(option.middle ? { v: 'center' as const } : {}) })
         : snapped;
-      return commit(next, `${describePlace(next.find((g) => g.i === id)!)}. Centred`);
+      return { id, shown: next, next, said: `${describePlace(next.find((g) => g.i === id)!)}. Centred` };
     }
-    const next = moveWidget(draft, id, to, cols, rows);
-    commit(next, next ? describePlace(next.find((g) => g.i === id)!) : `${WIDGETS[id].label} cannot go there`);
+    const next = moveWidget(draft, id, place, cols, rows);
+    const said = next ? describePlace(next.find((g) => g.i === id)!) : `${WIDGETS[id].label} cannot go there`;
+    return { id, shown: next ?? asDragged, next, said };
   };
 
-  // Where the dragged tile is against the middle lines.
-  const [drag, setDrag] = useState<{ x: Nearness; y: Nearness } | null>(null);
-  const onDrag = (_: Layout, __: LayoutItem | null, item: LayoutItem | null) => {
-    if (!item) return;
-    const next = { x: nearMiddle(item.x, item.w, cols), y: nearMiddle(item.y, item.h, rows) };
-    setDrag((d) => (d?.x === next.x && d.y === next.y ? d : next));
+  /** What a resize to `to` would do; where it is refused, the last size that worked stays. */
+  const sizeTo = (id: WidgetId, edge: Edge, to: GridItem, last: Pending | null): Pending => {
+    const from = draft.find((g) => g.i === id)!;
+    if (to.x === from.x && to.y === from.y && to.w === from.w && to.h === from.h)
+      return { id, shown: draft, next: draft, said: '' };
+    const next =
+      membersOf(draft, id).length > 1
+        ? resizeGroup(draft, id, { w: to.w, h: to.h }, cols, rows, {
+            right: edge.includes('w'),
+            bottom: edge.includes('n'),
+          })
+        : resizeWidget(draft, id, to, cols, rows);
+    if (next) return { id, shown: next, next, said: describePlace(next.find((g) => g.i === id)!) };
+    return last ?? { id, shown: draft, next: null, said: `${WIDGETS[id].label} cannot be that size there` };
   };
 
-  const onResizeStop = (_: Layout, oldItem: LayoutItem | null, newItem: LayoutItem | null) => {
-    const to = place(newItem);
-    if (!oldItem || !to) return;
-    const id = oldItem.i as WidgetId;
-    const current = draft.find((g) => g.i === id)!;
-    const resize = membersOf(draft, id).length > 1 ? resizeGroup : resizeWidget;
-    // A resize from the corner keeps the top-left cell.
-    const next = to.x === current.x && to.y === current.y ? resize(draft, id, { w: to.w, h: to.h }, cols, rows) : null;
-    commit(
-      next,
-      next ? describePlace(next.find((g) => g.i === id)!) : `${WIDGETS[id].label} cannot be that size there`,
-    );
+  const onPointerDown = (id: WidgetId) => (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as Element;
+    justDragged.current = false;
+    if (event.button !== 0 || target.closest('.tile-toolbar')) return;
+    const edge = (target.closest<HTMLElement>('[data-edge]')?.dataset.edge as Edge | undefined) ?? null;
+    gesture.current = {
+      id,
+      edge,
+      pointer: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+    };
+    // Now, not once it moves: the first step of an outward resize already leaves the tile.
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const g = gesture.current;
+    if (!g || g.pointer !== event.pointerId) return;
+    const px = event.clientX - g.startX;
+    const py = event.clientY - g.startY;
+    const from = draft.find((d) => d.i === g.id)!;
+    if (!g.dragging) {
+      if (Math.hypot(px, py) < DRAG_START) return;
+      // A locked tile is not picked up or stretched.
+      if (isLocked(from)) {
+        gesture.current = null;
+        refuseLocked(g.id);
+        return;
+      }
+      g.dragging = true;
+    }
+    const dx = Math.round(px / (colWidth + GRID_GAP));
+    const dy = Math.round(py / (rowHeight + GRID_GAP));
+    if (g.edge) {
+      const edge = g.edge;
+      const min = { w: WIDGETS[g.id].minW, h: WIDGETS[g.id].minH };
+      const to = { ...from, ...resizedRect(from, edge, dx, dy, min, cols, rows) };
+      setPending((last) => sizeTo(g.id, edge, to, last));
+    } else {
+      const to = { ...from, ...movedRect(from, dx, dy, cols, rows) };
+      setPending(moveTo(g.id, to));
+      setDrag({ x: nearMiddle(to.x, to.w, cols), y: nearMiddle(to.y, to.h, rows) });
+    }
+  };
+
+  const endGesture = (drop: boolean) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g?.dragging) return;
+    justDragged.current = true;
+    setDrag(null);
+    setPending(null);
+    // Back where it started is no step to undo.
+    if (drop && pending && JSON.stringify(pending.next) !== JSON.stringify(draft)) commit(pending.next, pending.said);
   };
 
   const [focusId, setFocusId] = useState<WidgetId | null>(null);
-  // react-grid-layout draws a new tile one render after the layout gains it.
+  // Focus a tile that has just been added.
   useEffect(() => {
     if (!focusId) return;
     const timer = setTimeout(() => {
-      document.querySelector<HTMLElement>(`.grid-edit-tile.grid-tile-${focusId}`)?.focus();
+      document.querySelector<HTMLElement>(`.grid-edit-tile[data-widget="${focusId}"]`)?.focus();
       setFocusId(null);
     }, 0);
     return () => clearTimeout(timer);
@@ -403,18 +498,6 @@ function ArrangeEditor({
   const atDefault = JSON.stringify(draft) === JSON.stringify(resetTarget());
 
   const outline = styled && preview && preview !== 'rest' ? modeRect(styled, preview, cols, rows) : null;
-  const rowHeight = Math.max(1, (height - EDIT_STRIP - 2 * GRID_PADDING - (rows - 1) * GRID_GAP) / rows);
-  const colWidth = (width - 2 * GRID_PADDING - (cols - 1) * GRID_GAP) / cols;
-
-  const gridLayout = draft.map((g) => ({
-    ...g,
-    minW: WIDGETS[g.i].minW,
-    minH: WIDGETS[g.i].minH,
-    moved: flip,
-    // A locked tile is not picked up or stretched.
-    isDraggable: !isLocked(g),
-    isResizable: !isLocked(g),
-  }));
 
   return (
     <>
@@ -424,15 +507,21 @@ function ArrangeEditor({
           <div className="grid-guide grid-guide-h" data-state={drag.y ?? 'far'} aria-hidden="true" />
         </>
       )}
-      <div className="grid-edit-toolbar glass-panel" role="toolbar" aria-label="Arrange widgets">
+      <div
+        className="grid-edit-toolbar glass-panel"
+        role="toolbar"
+        aria-label="Arrange widgets"
+        data-side={side}
+        data-dragging={pending ? true : undefined}
+      >
         <details className="grid-edit-help">
           <summary aria-label="How to arrange widgets" title="How to arrange widgets">
             <Info size={16} aria-hidden="true" />
           </summary>
           <p className="grid-edit-help-text glass-panel">
-            Drag to move; near the middle a widget snaps to the centre. Drop on a widget to swap, drag a corner to
-            resize. Keys: arrows move, Shift+arrows resize, C centres, L locks, A opens appearance, Delete removes.
-            Click selects (Shift adds); grouped widgets move together.
+            Drag to move; near the middle a widget snaps to the centre. Drop on a widget to swap, drag any side or
+            corner to resize. Keys: arrows move, Shift+arrows resize, C centres, L locks, A opens appearance, Delete
+            removes, Enter is done. Click selects (Shift adds); grouped widgets move together.
           </p>
         </details>
         <span className="grid-edit-sep" aria-hidden="true" />
@@ -463,12 +552,23 @@ function ArrangeEditor({
         <span className="grid-edit-sep" aria-hidden="true" />
         <button
           type="button"
+          className="grid-edit-btn"
+          data-variant="ghost"
+          aria-label={`Move this toolbar to the ${side === 'bottom' ? 'top' : 'bottom'}`}
+          title={`Move this toolbar to the ${side === 'bottom' ? 'top' : 'bottom'}`}
+          onClick={() => setSide(side === 'bottom' ? 'top' : 'bottom')}
+        >
+          <ArrowUpDown size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           className="grid-edit-btn grid-edit-done"
           data-variant="primary"
           ref={doneRef}
           onClick={finish}
         >
           Done
+          <CornerDownLeft size={14} aria-hidden="true" />
         </button>
       </div>
       <p className="sr-only" role="status">
@@ -496,56 +596,44 @@ function ArrangeEditor({
           </button>
         </div>
       )}
-      <ReactGridLayout
-        width={width}
-        layout={gridLayout}
-        gridConfig={{
-          cols,
-          // The same rows in less height, so the toolbar below covers nothing.
-          rowHeight,
-          margin: [GRID_GAP, GRID_GAP],
-          containerPadding: [GRID_PADDING, GRID_PADDING],
-          maxRows: rows,
-        }}
-        dragConfig={{
-          enabled: true,
-          bounded: true,
-          cancel: '.grid-edit-lock, .grid-edit-group, .grid-edit-ungroup, .tile-toolbar',
-        }}
-        resizeConfig={{ enabled: true, handles: ['se'] }}
-        compactor={overlapWhileDragging}
-        positionStrategy={absoluteStrategy}
-        autoSize={false}
-        className="grid-edit-surface"
-        onDrag={onDrag}
-        onDragStop={onDragStop}
-        onResizeStop={onResizeStop}
-      >
-        {draft.map((g) => (
+      <div className="grid-edit-surface">
+        {shown.map((g) => (
           <div
             key={g.i}
-            {...tileProps(g, draft, alignFor(g), { className: 'grid-edit-tile' })}
+            // What the tile says about itself, for the frame's controls; only `.grid-tile` is painted by it.
+            {...dataOf(tileProps(g, shown, alignFor(g)))}
+            className="grid-edit-tile"
+            data-widget={g.i}
+            style={
+              {
+                gridColumn: `${g.x + 1} / span ${g.w}`,
+                gridRow: `${g.y + 1} / span ${g.h}`,
+                '--ap-rr': radiusOf(g.ap),
+                '--z': (tileProps(g, shown, alignFor(g)).style as Record<string, unknown>)['--z'],
+                zIndex: 'var(--z, auto)',
+              } as React.CSSProperties
+            }
             tabIndex={0}
             data-selected={picked.has(g.i) || undefined}
             data-locked={isLocked(g) || undefined}
             data-shake={shake === g.i || undefined}
             data-group={g.g}
-            onPointerDown={(event) => {
-              press.current = isLocked(g) ? { id: g.i, x: event.clientX, y: event.clientY } : null;
-            }}
-            onPointerMove={(event) => {
-              const p = press.current;
-              if (!p || p.id !== g.i || Math.hypot(event.clientX - p.x, event.clientY - p.y) < 6) return;
-              press.current = null;
-              refuseLocked(g.i, `${lockedNotice(WIDGETS[g.i].label)}: unlock it first`);
-            }}
-            onPointerUp={() => (press.current = null)}
-            onPointerCancel={() => (press.current = null)}
+            data-dragging={pending?.id === g.i || undefined}
+            data-invalid={(pending?.id === g.i && !pending.next) || undefined}
+            onPointerDown={onPointerDown(g.i)}
+            onPointerMove={onPointerMove}
+            onPointerUp={() => endGesture(true)}
+            onPointerCancel={() => endGesture(false)}
             aria-label={`${describePlace(g)}${isLocked(g) ? ', locked' : ''}${g.g ? ', grouped' : ''}. Arrows move, Shift and arrows resize, C centres, L locks, A appearance${canRemove(g.i) ? ', Delete removes' : ''}.`}
-            onClick={(event) => select(g.i, event.shiftKey)}
+            onClick={(event) => {
+              if (justDragged.current) justDragged.current = false;
+              else select(g.i, event.shiftKey);
+            }}
             onKeyDown={onTileKey(g.i)}
           >
             <span className="grid-edit-frame" aria-hidden="true" />
+            {!isLocked(g) &&
+              EDGES.map((edge) => <span key={edge} className="grid-edit-handle" data-edge={edge} aria-hidden="true" />)}
             <TileControls
               item={g}
               onPosition={(p) => setPosition(g.i, p)}
@@ -553,14 +641,9 @@ function ArrangeEditor({
               onAppearance={(anchor) => setStyling({ id: g.i, anchor })}
               onRemove={() => remove(g.i)}
             />
-            <div className="grid-edit-content" inert>
-              <ErrorBoundary name={WIDGETS[g.i].label} silent>
-                {WIDGET_CONTENT[g.i]()}
-              </ErrorBoundary>
-            </div>
           </div>
         ))}
-      </ReactGridLayout>
+      </div>
       {groupHulls(draft).map((h) => (
         <div
           key={h.group}

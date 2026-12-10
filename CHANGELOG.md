@@ -9,6 +9,25 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.3] - 2026-12-10
+
+Signing in works on a device whose clock is wrong, and arranging widgets happens on the page itself. No permission or database changes.
+
+### Added
+
+- Press and hold a widget to start arranging.
+- Resize from any side or corner.
+- Enter finishes arranging.
+
+### Changed
+
+- **Arranging no longer redraws the page.** Widgets keep their size and content when edit mode opens and closes, and follow a drag as it happens. The toolbar floats over the grid and can be moved to the other edge.
+- A new, shorter description in the Chrome Web Store.
+
+### Fixed
+
+- **Signing in failed with "Missing Bearer token"** on a computer whose clock was more than about 15 minutes ahead.
+
 ## [1.14.2] - 2026-12-07
 
 When two layouts disagree, you now see both and choose. No permission or database changes. The server accepts a new template field, so deploy the backend before or with the extension.
@@ -51,12 +70,14 @@ Saved layouts and templates come back as you saved them, and templates get their
 Quick link icons are back, a synced-layout bug between old and new versions is fixed, and the backend gains creator profiles, collections and email change. Two additive database migrations. One new permission (`favicon`), which adds no new warning.
 
 ### Added
+
 - Backend: opt-in public creator profiles with handles, template collections, trending and popular tags.
 - Backend: change the account email, with the current password and a confirmation link to the new address (#708).
 - Community tab: a link to the community on windom.app, and creator names that link to their page when the creator's
   profile is public. Template responses carry that handle (`author.handle`, null otherwise).
 
 ### Security
+
 - Community: daily limits on likes, publishes and collections (tighter for accounts under a day old), at most 5 likes
   on a template from one network, and trending ignores new-account and self likes (#709).
 

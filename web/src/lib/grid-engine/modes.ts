@@ -13,7 +13,7 @@ export type SizeMode = 'rest' | 'hover' | 'open';
 export type SizeModes = NonNullable<GridItem['m']>;
 export type Anchor = NonNullable<SizeModes['an']>;
 
-interface Rect {
+export interface Rect {
   x: number;
   y: number;
   w: number;

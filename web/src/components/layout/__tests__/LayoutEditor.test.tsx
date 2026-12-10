@@ -438,3 +438,80 @@ describe('LayoutEditor', () => {
     });
   });
 });
+
+describe('LayoutEditor with a pointer and with Enter', () => {
+  // The cells of this 1280 x 800 window, as the editor measures them.
+  const cellX = (1280 - 32 - (shape.cols - 1) * 4) / shape.cols + 4;
+  const cellY = (800 - 32 - (shape.rows - 1) * 4) / shape.rows + 4;
+
+  const drag = (from: Element, tile: Element, dx: number, dy: number) => {
+    const at = { pointerId: 1, button: 0 };
+    fireEvent.pointerDown(from, { ...at, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(tile, { ...at, clientX: 500 + dx * cellX, clientY: 500 + dy * cellY });
+    fireEvent.pointerUp(tile, at);
+  };
+  const handle = (tile: Element, edge: string) => tile.querySelector(`[data-edge="${edge}"]`)!;
+  const saved = (onSave: ReturnType<typeof vi.fn>, id: WidgetId) => {
+    act(() => vi.advanceTimersByTime(1000));
+    return (onSave.mock.lastCall?.[0] as GridItem[]).find((g) => g.i === id);
+  };
+
+  it('moves a tile by dragging it, and one Undo puts it back', () => {
+    const { onSave } = setup();
+    const quote = tile0('Quote');
+    drag(quote, quote, 4, 0);
+    expect(saved(onSave, 'quote')).toMatchObject({ x: quotePlace.x + 4, y: quotePlace.y });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(saved(onSave, 'quote')).toMatchObject({ x: quotePlace.x });
+  });
+
+  it.each([
+    ['w', -2, 0, { x: quotePlace.x - 2, w: quotePlace.w + 2 }],
+    ['e', 2, 0, { x: quotePlace.x, w: quotePlace.w + 2 }],
+    ['n', 0, 1, { y: quotePlace.y + 1, h: quotePlace.h - 1 }],
+    ['nw', 2, 1, { x: quotePlace.x + 2, w: quotePlace.w - 2, y: quotePlace.y + 1, h: quotePlace.h - 1 }],
+  ])('resizes from the %s side', (edge, dx, dy, expected) => {
+    const { onSave } = setup();
+    const quote = tile0('Quote');
+    drag(handle(quote, edge), quote, dx, dy);
+    expect(saved(onSave, 'quote')).toMatchObject(expected);
+  });
+
+  it('tells the page where the tile is while it is still being dragged', () => {
+    const onDraft = vi.fn();
+    render(
+      <LayoutEditor
+        shape={shape}
+        layout={layout}
+        width={1280}
+        height={800}
+        onSave={vi.fn()}
+        onDone={vi.fn()}
+        onDraft={onDraft}
+        hidden={new Map()}
+        hide={vi.fn()}
+        show={vi.fn(() => true)}
+        remembered={vi.fn(() => undefined)}
+      />,
+    );
+    const quote = tile0('Quote');
+    fireEvent.pointerDown(quote, { pointerId: 1, button: 0, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(quote, { pointerId: 1, clientX: 500 + 4 * cellX, clientY: 500 });
+    const shown = onDraft.mock.lastCall?.[0] as GridItem[];
+    expect(shown.find((g) => g.i === 'quote')).toMatchObject({ x: quotePlace.x + 4 });
+  });
+
+  it('is done with Enter, from a tile as well', () => {
+    const { onDone, onSave } = setup();
+    fireEvent.keyDown(tile0('Quote'), { key: 'ArrowRight' });
+    fireEvent.keyDown(tile0('Quote'), { key: 'Enter' });
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Enter to the button that has focus', () => {
+    const { onDone } = setup();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Undo' }), { key: 'Enter' });
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});

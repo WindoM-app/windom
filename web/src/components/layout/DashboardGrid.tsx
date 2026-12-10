@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { useDashboardLayout } from '../../hooks/useDashboardLayout';
-import { GRID_GAP, WIDGETS, alignFor } from '../../lib/dashboard-grid';
+import { useHoldToEdit } from '../../hooks/useHoldToEdit';
+import { GRID_GAP, WIDGET_IDS, WIDGETS, alignFor, type GridItem } from '../../lib/dashboard-grid';
 import { tileProps } from '../../lib/grid-engine/tile';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { WIDGET_CONTENT } from './widget-content';
@@ -8,12 +9,18 @@ import { EditCoachMark } from './EditCoachMark';
 import { UnfitChip } from './UnfitChip';
 import { GlassTile } from './GlassTile';
 
-// The drag-and-drop library is loaded only when someone arranges widgets.
+// The editor is loaded only when someone arranges widgets.
 const LayoutEditor = lazy(() => import('./LayoutEditor').then((m) => ({ default: m.LayoutEditor })));
+
+/** Tiles keep one order in the DOM: moving an element would reload what is in it (an iframe). */
+const inFixedOrder = (items: GridItem[]) =>
+  [...items].sort((a, b) => WIDGET_IDS.indexOf(a.i) - WIDGET_IDS.indexOf(b.i));
 
 /**
  * The page's widgets, each in its cells of a grid that fills the window (#591).
  * Drawn with CSS Grid: showing the layout needs no library and no measuring.
+ * Edit mode is the same grid and the same tiles, never remounted or resized: the
+ * editor only says where they are and lays its own frames over them.
  * Overlays, the settings button, the sidebar and the photo credit stay outside it.
  */
 export function DashboardGrid() {
@@ -32,53 +39,61 @@ export function DashboardGrid() {
     unfit,
     resetShared,
   } = useDashboardLayout();
-  if (editing) {
-    return (
-      <main id="main-content" className="dashboard-grid dashboard-grid-editing" tabIndex={-1}>
-        <h1 className="sr-only">WindoM new tab: arranging widgets</h1>
-        <Suspense>
-          <LayoutEditor
-            shape={shape}
-            layout={layout}
-            width={width}
-            height={height}
-            onSave={save}
-            onResetShared={resetShared}
-            onDone={stopEditing}
-            hidden={hidden}
-            hide={hide}
-            show={show}
-            remembered={remembered}
-          />
-        </Suspense>
-        <EditCoachMark />
-      </main>
-    );
-  }
+  const [draft, setDraft] = useState<GridItem[] | null>(null);
+  const done = useCallback(() => {
+    setDraft(null);
+    stopEditing();
+  }, [stopEditing]);
+  const hold = useHoldToEdit(!editing);
+  const drawn = editing && draft ? draft : layout;
   return (
     <main
       id="main-content"
-      className="dashboard-grid"
+      className={editing ? 'dashboard-grid dashboard-grid-editing' : 'dashboard-grid'}
       tabIndex={-1}
       style={
         { '--grid-cols': shape.cols, '--grid-rows': shape.rows, '--grid-gap': `${GRID_GAP}px` } as React.CSSProperties
       }
+      {...hold}
     >
-      <h1 className="sr-only">WindoM new tab</h1>
-      {layout.map((item) => (
+      <h1 className="sr-only">{editing ? 'WindoM new tab: arranging widgets' : 'WindoM new tab'}</h1>
+      {inFixedOrder(drawn).map((item) => (
         <GlassTile
           key={item.i}
-          {...tileProps(item, layout, alignFor(item), {
+          {...tileProps(item, drawn, alignFor(item), {
             style: { gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` },
             grid: shape,
           })}
+          inert={editing}
         >
           <ErrorBoundary name={WIDGETS[item.i].label} silent>
             {WIDGET_CONTENT[item.i]()}
           </ErrorBoundary>
         </GlassTile>
       ))}
-      <UnfitChip ids={unfit} />
+      {editing ? (
+        <>
+          <Suspense>
+            <LayoutEditor
+              shape={shape}
+              layout={layout}
+              width={width}
+              height={height}
+              onSave={save}
+              onResetShared={resetShared}
+              onDone={done}
+              onDraft={setDraft}
+              hidden={hidden}
+              hide={hide}
+              show={show}
+              remembered={remembered}
+            />
+          </Suspense>
+          <EditCoachMark />
+        </>
+      ) : (
+        <UnfitChip ids={unfit} />
+      )}
     </main>
   );
 }

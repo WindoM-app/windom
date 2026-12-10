@@ -22,7 +22,7 @@ const LISTED: { id: WidgetId; Icon: React.ElementType }[] = [
 
 const ARRANGE_TIPS = [
   'Move: drag a widget, or select it and use the arrow keys. Shift and the arrow keys resize it.',
-  'Size: drag a corner, or open the sizes popover to set how it looks at rest, on hover and when open.',
+  'Size: drag a side or corner, or open the sizes popover to set how it looks at rest, on hover and when open.',
   'Position: drop a widget near the middle of the page and it snaps to the centre.',
   'Lock: a locked widget cannot be moved, resized or removed. Unlock it first.',
   'Group: select several widgets and group them so they move and lock together.',

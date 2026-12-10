@@ -42,13 +42,11 @@ describe('useLayoutDraft', () => {
     expect(onSave).toHaveBeenLastCalledWith(at(0), expect.any(Set));
   });
 
-  it('keeps the draft on a refusal and flips so the grid takes it back', () => {
+  it('keeps the draft on a refusal and says why', () => {
     const { result } = setup();
-    const before = result.current.flip;
     act(() => result.current.commit(null, 'cannot go there'));
     expect(result.current.draft).toEqual(at(0));
     expect(result.current.message).toBe('cannot go there');
-    expect(result.current.flip).toBe(!before);
     expect(result.current.canUndo).toBe(false);
   });
 

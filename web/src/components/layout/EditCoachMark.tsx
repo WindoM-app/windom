@@ -18,7 +18,7 @@ export function EditCoachMark(): React.ReactElement | null {
   if (!show) return null;
   return (
     <div className="coach-mark" role="note">
-      <p>Drag to move, drag the corner to resize, click two tiles with Shift to group.</p>
+      <p>Drag to move, drag a side or corner to resize, click two tiles with Shift to group.</p>
       <button
         type="button"
         onClick={() => {

@@ -84,20 +84,31 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-tile-focus > * {
   max-width: 100%;
 }
-/* Edit mode (#591): react-grid-layout places the tiles with left/top. */
+/* Edit mode (#591): the page's own grid and tiles, unchanged, with a second grid of the same
+   template laid over them that holds the frames, handles and controls. */
 .dashboard-grid-editing {
-  --edit-strip: 56px;
-  display: block;
-  padding: 0;
   pointer-events: auto;
   background: rgba(0, 0, 0, 0.25);
   z-index: var(--z-panel);
 }
+.dashboard-grid-editing > .grid-tile > * {
+  user-select: none;
+}
 .grid-edit-surface {
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 64), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 36), minmax(0, 1fr));
+  gap: var(--grid-gap, 4px);
+  padding: 16px;
 }
 .grid-edit-tile {
-  position: absolute;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  --tile-r: calc(min(100cqi, 100cqb) * var(--ap-rr) / 200);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -121,16 +132,78 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   outline: var(--focus-ring);
   outline-offset: 3px;
 }
-.grid-edit-tile.react-draggable-dragging {
+.grid-edit-tile[data-dragging] {
   cursor: grabbing;
-  z-index: var(--z-raised);
 }
-.grid-edit-tile.react-draggable-dragging > .grid-edit-frame {
+.grid-edit-tile[data-dragging] > .grid-edit-frame {
   background: rgba(255, 255, 255, 0.12);
 }
-.grid-edit-content {
-  display: contents;
+.grid-edit-tile[data-invalid] > .grid-edit-frame {
+  border: 2px solid rgba(255, 150, 90, 0.95);
 }
+/* Resize from any side or corner: strips along the edges, squares over their ends. */
+.grid-edit-handle {
+  position: absolute;
+  z-index: var(--z-raised);
+  touch-action: none;
+}
+.grid-edit-handle:is([data-edge='n'], [data-edge='s']) {
+  left: 16px;
+  right: 16px;
+  height: 10px;
+  cursor: ns-resize;
+}
+.grid-edit-handle:is([data-edge='e'], [data-edge='w']) {
+  top: 16px;
+  bottom: 16px;
+  width: 10px;
+  cursor: ew-resize;
+}
+.grid-edit-handle:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw']) {
+  width: 16px;
+  height: 16px;
+}
+.grid-edit-handle[data-edge^='n'] {
+  top: -3px;
+}
+.grid-edit-handle[data-edge^='s'] {
+  bottom: -3px;
+}
+.grid-edit-handle[data-edge$='w'] {
+  left: -3px;
+}
+.grid-edit-handle[data-edge$='e'] {
+  right: -3px;
+}
+.grid-edit-handle:is([data-edge='ne'], [data-edge='sw']) {
+  cursor: nesw-resize;
+}
+.grid-edit-handle:is([data-edge='nw'], [data-edge='se']) {
+  cursor: nwse-resize;
+}
+/* Marks on the corners, shown for the tile in hand. */
+.grid-edit-handle:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw'])::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+}
+.grid-edit-tile:is(:hover, :focus-within, [data-selected='true'], [data-dragging]) > .grid-edit-handle::after {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .grid-edit-handle:is([data-edge='ne'], [data-edge='nw'], [data-edge='se'], [data-edge='sw']) {
+    width: 28px;
+    height: 28px;
+  }
+  .grid-edit-handle::after {
+    opacity: 1;
+  }
+}
+
 .grid-edit-label {
   position: absolute;
   top: 4px;
@@ -142,32 +215,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   font-size: var(--text-sm);
   pointer-events: none;
 }
-.dashboard-grid-editing .react-grid-placeholder {
-  position: absolute;
-  border-radius: var(--r-inner);
-  background: rgba(255, 255, 255, 0.18);
-  transition: none;
-}
-.grid-edit-tile .react-resizable-handle {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-raised);
-  width: 22px;
-  height: 22px;
-  cursor: se-resize;
-}
-.grid-edit-tile .react-resizable-handle::after {
-  content: '';
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  width: 9px;
-  height: 9px;
-  border-right: 2px solid rgba(255, 255, 255, 0.85);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
-}
-
 /* The middle of the grid, shown while a widget is dragged; bright once the
    widget sits exactly on it. */
 .grid-guide {
@@ -188,8 +235,7 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 .grid-guide-h {
   left: 0;
   right: 0;
-  /* The middle of the grid, which in edit mode ends above the toolbar's strip. */
-  top: calc((100% - var(--edit-strip)) / 2 - 0.5px);
+  top: calc(50% - 0.5px);
   height: 1px;
 }
 .grid-guide[data-state='near'] {
@@ -200,8 +246,8 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
 }
 
-/* Compact, in a strip of its own under the grid: edit mode
-   draws the grid that much shorter (LayoutEditor), so it covers no widget. */
+/* Compact and floating, so the grid keeps its full size. It sits on the quieter edge, can be
+   moved to the other, and gets out of the way while something is dragged. */
 .grid-edit-toolbar {
   position: fixed;
   left: 50%;
@@ -214,6 +260,18 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
   max-width: calc(100vw - 32px);
   padding: 6px;
   border-radius: var(--edit-r-container);
+}
+.grid-edit-toolbar[data-side='top'] {
+  top: 10px;
+  bottom: auto;
+}
+.grid-edit-toolbar[data-side='top'] :is(.grid-edit-help-text, .grid-edit-tray, .grid-edit-confirm) {
+  top: calc(100% + 10px);
+  bottom: auto;
+}
+.grid-edit-toolbar[data-dragging] {
+  opacity: 0.15;
+  pointer-events: none;
 }
 .grid-edit-help {
   position: relative;
@@ -261,9 +319,6 @@ body:not(.focus-entering, .focus-entering-overlay, .focus-active, .focus-exiting
 }
 .grid-edit-tile[data-locked='true'] {
   cursor: not-allowed;
-}
-.grid-edit-tile[data-locked='true'] .react-resizable-handle {
-  display: none;
 }
 .grid-edit-badges {
   position: absolute;
