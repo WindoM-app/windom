@@ -106,6 +106,25 @@ describe('SpotifyEmbed', () => {
     expect(store.has(KEY)).toBe(false);
   });
 
+  it('defaults to the cover colour, validates the stored choice and follows changes live', async () => {
+    store.set(KEY, `spotify:playlist:${ID}`);
+    store.set('windom_spotify_embed_theme', 'neon');
+    render(
+      <>
+        <SpotifyEmbed />
+        <SpotifyEmbedSettings />
+      </>,
+    );
+    await flush();
+    expect(frames()[0].src).toBe(`https://open.spotify.com/embed/playlist/${ID}`);
+    expect((screen.getByRole('radio', { name: 'Match the cover' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    await flush();
+    expect(store.get('windom_spotify_embed_theme')).toBe('dark');
+    expect(frames()[0].src).toBe(`https://open.spotify.com/embed/playlist/${ID}?theme=0`);
+  });
+
   it('opens the music library from settings', async () => {
     const asked = vi.fn();
     document.addEventListener('open-spotify-library', asked);
