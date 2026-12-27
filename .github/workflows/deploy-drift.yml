@@ -74,3 +74,36 @@ jobs:
           RELEASES_JSON_PATH: /tmp/releases.json
           DRIFT_THRESHOLD_DAYS: ${{ env.DRIFT_THRESHOLD_DAYS }}
           DRIFT_THRESHOLD_COMMITS: ${{ env.DRIFT_THRESHOLD_COMMITS }}
+
+  # A red day leaves a record, not just the scheduled-failure email. One issue is
+  # opened on the first red run and commented on each one after; the first green
+  # run closes it. Scheduled runs only: a manual dispatch has somebody watching.
+  report:
+    name: Keep one tracking issue for the drift check
+    needs: check-drift
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.check-drift.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: 'Backend deploy drift check is failing'
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          set -euo pipefail
+          n=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+                --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ "$RESULT" = success ]; then
+            [ -z "$n" ] || gh issue close "$n" --comment "Green again: $RUN_URL"
+          elif [ -n "$n" ]; then
+            gh issue comment "$n" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" \
+              --body "The scheduled backend deploy drift check failed: $RUN_URL
+
+          The job summary names the deployed release and what has landed on main since. This issue is updated by each scheduled run and closed by the first green one."
+          fi
