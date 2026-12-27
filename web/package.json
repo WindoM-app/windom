@@ -50,6 +50,7 @@
   },
   "overrides": {
     "minimatch": "^11.0.4",
-    "qs": "^6.16.1"
+    "qs": "^6.16.1",
+    "node-html-parser": "^9.0.23"
   }
 }
