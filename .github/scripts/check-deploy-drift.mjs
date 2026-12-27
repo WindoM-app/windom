@@ -83,13 +83,24 @@ export function ageInDays(createdAt, now = new Date()) {
  * Compares the two drift signals against their thresholds. Drift must EXCEED a
  * threshold to fail - landing exactly on it is still within bounds - so the next
  * scheduled run has room before a borderline value starts flapping the job.
+ *
+ * Age only counts as drift while something is waiting to ship. A release that is
+ * old with zero commits on main since it went out means main IS production: there
+ * is nothing to deploy, and failing the job daily until someone cuts a pointless
+ * tag is noise that trains people to ignore the real alert. So:
+ *   - more than `thresholdCommits` unreleased commits fails on its own;
+ *   - age past `thresholdDays` fails only with at least one unreleased commit;
+ *   - when the commit count is unavailable (a git read failed) age alone still
+ *     fails, so a broken git read cannot hide a stale deploy.
  */
 export function evaluateDrift({ ageDays, commitsAhead, thresholdDays, thresholdCommits }) {
   const reasons = [];
-  if (typeof ageDays === 'number' && ageDays > thresholdDays) {
+  const commitsKnown = typeof commitsAhead === 'number';
+  const somethingToShip = !commitsKnown || commitsAhead > 0;
+  if (typeof ageDays === 'number' && ageDays > thresholdDays && somethingToShip) {
     reasons.push(`the deployed release is ${ageDays} day(s) old (threshold ${thresholdDays})`);
   }
-  if (typeof commitsAhead === 'number' && commitsAhead > thresholdCommits) {
+  if (commitsKnown && commitsAhead > thresholdCommits) {
     reasons.push(
       `origin/main has ${commitsAhead} commit(s) since the deploy date (threshold ${thresholdCommits})`,
     );
