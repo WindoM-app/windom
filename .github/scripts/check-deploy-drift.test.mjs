@@ -105,10 +105,23 @@ test('does not exceed when drift lands exactly on the threshold', () => {
   assert.deepEqual(result, { exceeded: false, reasons: [] });
 });
 
-test('exceeds on age alone, one day over the threshold', () => {
-  const result = evaluateDrift({ ageDays: 15, commitsAhead: 0, thresholdDays: 14, thresholdCommits: 20 });
+test('exceeds on age once at least one commit is unreleased, one day over the threshold', () => {
+  const result = evaluateDrift({ ageDays: 15, commitsAhead: 1, thresholdDays: 14, thresholdCommits: 20 });
   assert.equal(result.exceeded, true);
   assert.equal(result.reasons.length, 1);
+  assert.match(result.reasons[0], /15 day\(s\) old/);
+});
+
+test('does not exceed on age when main has nothing newer than the deploy', () => {
+  const result = evaluateDrift({ ageDays: 178, commitsAhead: 0, thresholdDays: 14, thresholdCommits: 20 });
+  assert.deepEqual(result, { exceeded: false, reasons: [] });
+});
+
+test('falls back to age alone when the commit count is unavailable', () => {
+  const result = evaluateDrift({
+    ageDays: 15, commitsAhead: undefined, thresholdDays: 14, thresholdCommits: 20,
+  });
+  assert.equal(result.exceeded, true);
   assert.match(result.reasons[0], /15 day\(s\) old/);
 });
 
