@@ -325,7 +325,7 @@ export async function buildUserExport(userId: string): Promise<UserExport> {
     format: 'windom-export/1',
     profile: profile ? { ...profile, hasPassword: (passwordRows[0]?.hasPassword ?? null) !== null } : null,
     settings: settings ? { data: filterSettings(settings['data']), updatedAt: settings['updatedAt'] } : null,
-    sessions: sessionRows.map((s) => ({ ...s, deviceId: deviceIds.get(s['id'] as string) ?? '' })),
+    sessions: sessionRows.map((s) => ({ ...s, deviceId: deviceIds.get(s['id']) ?? '' })),
     integrations: accountRows,
     emailTokens: tokenRows,
     securityLog: auditRows,
