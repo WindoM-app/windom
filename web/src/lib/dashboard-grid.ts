@@ -332,11 +332,19 @@ function fits(place: Place, taken: Place[], cols: number, rows: number): boolean
   return inBounds(place, cols, rows) && !taken.some((t) => !isLayered(t) && overlaps(place, t));
 }
 
-/** The first free spot of this size, reading the grid row by row; null when none. */
+/**
+ * The first free spot of this size, reading the grid row by row; null when none.
+ * A tile in the way blocks every x up to its right edge, so the scan resumes there.
+ */
 export function findSpot(w: number, h: number, taken: Place[], cols: number, rows: number): Place | null {
+  const solid = taken.filter((t) => !isLayered(t));
   for (let y = 0; y + h <= rows; y++) {
-    for (let x = 0; x + w <= cols; x++) {
-      if (fits({ x, y, w, h }, taken, cols, rows)) return { x, y, w, h };
+    let x = 0;
+    while (x + w <= cols) {
+      const spot = { x, y, w, h };
+      const hit = solid.find((t) => overlaps(spot, t));
+      if (!hit) return spot;
+      x = hit.x + hit.w;
     }
   }
   return null;
