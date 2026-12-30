@@ -10,6 +10,8 @@ import { MAX_PUBLISHES_PER_DAY, REPORT_HIDE_THRESHOLD } from '../../services/tem
 
 /** Edge cases and hostile input around the community templates API (bug hunt). */
 const app = await buildTestApp();
+/** Older than a day, so the new-account limits (#709) stay out of these tests. */
+const ESTABLISHED = new Date(Date.now() - 30 * 86_400_000);
 
 interface Account {
   id: string;
@@ -19,7 +21,7 @@ interface Account {
 async function account(name = 'Tester'): Promise<Account> {
   const id = randomUUID();
   const email = `${id}@example.com`;
-  await db.insert(users).values({ id, email, name, emailVerified: true });
+  await db.insert(users).values({ id, email, name, emailVerified: true, createdAt: ESTABLISHED });
   const token = await signAccessToken({ sub: id, email, name, emailVerified: true });
   return { id, auth: { authorization: `Bearer ${token}` } };
 }

@@ -129,7 +129,7 @@ describe('LinksSettings', () => {
   it('site icons are off by default and the toggle names the cost', () => {
     render(<LinksSettings />);
     const box = screen.getByRole('checkbox', {
-      name: /Load site icons \(sends hostnames to Google\)/,
+      name: /Get icons from Google \(sends hostnames to Google\)/,
     }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     expect(document.querySelector('img')).toBeNull();

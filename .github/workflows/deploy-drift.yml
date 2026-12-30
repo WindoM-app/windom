@@ -23,13 +23,10 @@ permissions:
 
 env:
   # ── Tune here ────────────────────────────────────────────────────────────────
-  # The deployed image carries no embedded git SHA (see backend/Dockerfile and
-  # backend/fly.toml - neither sets an image label or build arg for one), so no
-  # flyctl command reliably reports which commit is live. `flyctl releases --json`
-  # DOES reliably report when the current release was created, so age-in-days of the
-  # latest complete release is the primary signal below, with commits landed on
-  # origin/main since that date as a secondary, approximate one. See
-  # .github/scripts/check-deploy-drift.mjs for the full reasoning.
+  # Days since the live release, counted only while a backend change is waiting to
+  # ship, and how many such changes may wait. Which commit is live comes from the
+  # running machines' image tag (release-<sha>, pushed by release.yml); see
+  # .github/scripts/check-deploy-drift.mjs.
   DRIFT_THRESHOLD_DAYS: '14'
   DRIFT_THRESHOLD_COMMITS: '20'
 
@@ -42,9 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
-          # Full history, not the default shallow clone - counting commits since the
-          # deployed release's date needs the real commit log on origin/main.
+          # No `ref`: a schedule runs on main anyway, and a manual run on a branch
+          # tests that branch's checker, still against origin/main.
+          # Full history, not the default shallow clone - listing the commits since
+          # the deployed one needs the real log.
           fetch-depth: 0
 
       - uses: actions/setup-node@v7
@@ -58,19 +56,55 @@ jobs:
       # this check and the real deploy always resolve flyctl identically.
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
 
-      - name: Fetch Fly release history
-        run: flyctl releases -a windom-api --json > /tmp/releases.json
+      - name: Read the live release and machines from Fly
+        run: |
+          flyctl releases -a windom-api --json > /tmp/releases.json
+          flyctl machine list -a windom-api --json > /tmp/machines.json
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
       - name: Ensure origin/main is addressable
         # actions/checkout leaves HEAD detached at main without necessarily naming
-        # the origin/main ref the drift checker counts commits against.
+        # the origin/main ref the drift checker compares against.
         run: git fetch origin main
 
       - name: Evaluate drift
         run: node .github/scripts/check-deploy-drift.mjs
         env:
           RELEASES_JSON_PATH: /tmp/releases.json
+          MACHINES_JSON_PATH: /tmp/machines.json
           DRIFT_THRESHOLD_DAYS: ${{ env.DRIFT_THRESHOLD_DAYS }}
           DRIFT_THRESHOLD_COMMITS: ${{ env.DRIFT_THRESHOLD_COMMITS }}
+
+  # A red day leaves a record, not just the scheduled-failure email. One issue is
+  # opened on the first red run and commented on each one after; the first green
+  # run closes it. Scheduled runs only: a manual dispatch has somebody watching.
+  report:
+    name: Keep one tracking issue for the drift check
+    needs: check-drift
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.check-drift.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: 'Backend deploy drift check is failing'
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          set -euo pipefail
+          n=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+                --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ "$RESULT" = success ]; then
+            [ -z "$n" ] || gh issue close "$n" --comment "Green again: $RUN_URL"
+          elif [ -n "$n" ]; then
+            gh issue comment "$n" --body "Still failing: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" \
+              --body "The scheduled backend deploy drift check failed: $RUN_URL
+
+          The job summary names the deployed release and what has landed on main since. This issue is updated by each scheduled run and closed by the first green one."
+          fi

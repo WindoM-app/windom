@@ -9,7 +9,7 @@
 @import './globals/01-tokens.css'; /* design tokens and the z-index stack */
 @import './globals/02-base.css'; /* reset, background zoom, loader, scroll fades, scrollbar, select, text shadows, overlay, top bar */
 @import './globals/03-grid.css'; /* the dashboard grid and edit mode (#591) */
-@import './globals/04-music-library.css'; /* the music library dialog */
+@import './globals/04-music-library.css'; /* the big window shell and the music library */
 @import './globals/05-clock-greeting.css'; /* clock, glass text, greeting, editable name, control sizing */
 @import './globals/06-weather.css'; /* the weather widget */
 @import './globals/07-dock.css'; /* the quick-links dock */
@@ -32,4 +32,4 @@
 @import './globals/24-fit.css'; /* compact forms: content fits its tile (#658) */
 @import './globals/25-layout-hints.css'; /* the unfit-widgets chip and the edit coach-mark (#662) */
 @import './globals/26-editor-controls.css'; /* the layout editor's controls: tracks, chips, disclosures, the bar, the tile pill (#670) */
-@import './globals/27-community.css'; /* the Community tab: browse, like, publish (#679) */
+@import './globals/28-templates-window.css'; /* the templates window: cards, previews, detail, publish */

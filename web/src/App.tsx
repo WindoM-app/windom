@@ -10,8 +10,11 @@ import { BackgroundOverlay } from './components/background/BackgroundOverlay';
 import { PhotographerCredit } from './components/background/PhotographerCredit';
 import { TopBar } from './components/layout/TopBar';
 import { DashboardGrid } from './components/layout/DashboardGrid';
+import { SaveFailedNotice } from './components/ui/SaveFailedNotice';
 import { RightSidebar } from './components/layout/RightSidebar';
 import { SpotifyLibrary } from './components/spotify/SpotifyLibrary';
+import { TemplatesWindow } from './components/templates/TemplatesWindow';
+import { ConflictHost } from './components/conflict/ConflictHost';
 import { GlassFilters } from './components/GlassFilters';
 import { AppLoader } from './components/AppLoader';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -63,6 +66,13 @@ function Dashboard(): React.ReactElement {
           <SettingsPanel />
         </Suspense>
       </ErrorBoundary>
+      {/* After Settings, so it records the settings button as the place focus returns to. */}
+      <ErrorBoundary name="Templates" silent>
+        <TemplatesWindow />
+      </ErrorBoundary>
+      <ErrorBoundary name="Layout choice" silent>
+        <ConflictHost />
+      </ErrorBoundary>
       <ErrorBoundary name="Overlays" silent>
         <Suspense>
           <FocusOverlay />
@@ -73,6 +83,8 @@ function Dashboard(): React.ReactElement {
       <ErrorBoundary name="Photo credit" silent>
         <PhotographerCredit />
       </ErrorBoundary>
+
+      <SaveFailedNotice />
 
       {showOnboarding && <OnboardingModal onComplete={completeOnboarding} />}
       {showSpotifyNotice && <SpotifyNotice onDismiss={dismissSpotifyNotice} />}

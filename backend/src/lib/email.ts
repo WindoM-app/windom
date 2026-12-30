@@ -260,3 +260,69 @@ export async function sendGoogleOnlyResetEmail(to: string, name: string): Promis
     }),
   );
 }
+
+// ── Email change ───────────────────────────────────────────────────────────
+
+export async function sendEmailChangeConfirmEmail(to: string, token: string): Promise<void> {
+  // No name here: this address has not been proved to belong to the account holder, who chose the name.
+  await send(
+    to,
+    'Confirm your new WindoM email',
+    buildEmail({
+      preheader: 'Confirm this address for your WindoM account.',
+      heading: 'Confirm your new email',
+      bodyLines: [
+        'A WindoM account asked to use this address for signing in. Click the button below to confirm.',
+        'This link expires in <strong style="color:#e0e4f0;font-weight:600;">1 hour</strong>.',
+      ],
+      ctaLabel: 'Confirm Email Address',
+      ctaUrl: `${config.APP_URL}/auth/confirm-email-change?token=${token}`,
+      footerNote: "Didn't ask for this? Do not click the button; nothing changes without it.",
+    }),
+  );
+}
+
+export async function sendEmailAlreadyRegisteredEmail(to: string): Promise<void> {
+  await send(
+    to,
+    'WindoM - this address already has an account',
+    buildEmail({
+      preheader: 'Someone tried to move another WindoM account to this address.',
+      heading: 'This address already has an account',
+      bodyLines: [
+        'Another WindoM account asked to use this address. Nothing was changed: you already have an account here.',
+      ],
+      ctaLabel: 'Open windom.app',
+      ctaUrl: 'https://windom.app',
+      footerNote: 'You can safely ignore this email.',
+    }),
+  );
+}
+
+async function sendChangeNotice(to: string, name: string, subject: string, lines: string[]): Promise<void> {
+  await send(
+    to,
+    subject,
+    buildEmail({
+      preheader: subject,
+      heading: subject,
+      bodyLines: [`Hi${name ? ' ' + escapeHtml(name) : ''},`, ...lines],
+      ctaLabel: 'Open windom.app',
+      ctaUrl: 'https://windom.app',
+    }),
+  );
+}
+
+export async function sendEmailChangeRequestedNotice(to: string, name: string, newEmail: string): Promise<void> {
+  await sendChangeNotice(to, name, 'Email change requested', [
+    `Someone signed in to your WindoM account asked to change its email to ${escapeHtml(newEmail)}.`,
+    'If this was not you, change your password now: that cancels the request.',
+  ]);
+}
+
+export async function sendEmailChangedNotice(to: string, name: string, newEmail: string): Promise<void> {
+  await sendChangeNotice(to, name, 'Your WindoM email was changed', [
+    `Your WindoM account now signs in with ${escapeHtml(newEmail)}, and this address no longer does.`,
+    'If this was not you, contact WindoM support through windom.app right away.',
+  ]);
+}

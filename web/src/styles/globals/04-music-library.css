@@ -1,7 +1,9 @@
 /* ============================================================
-   Music library
+   Library window: the big modal shell (components/ui/LibraryWindow)
+   the music library and the templates window share, then the music
+   library's own content.
    ============================================================ */
-.music-library {
+.library-window {
   position: fixed;
   inset: 0;
   margin: auto;
@@ -14,14 +16,14 @@
 
   /* Arrives over --dur-lg, leaves over --dur-lg-out; both collapse to one
      short fade under reduced motion (below). */
-  --music-in: var(--dur-lg);
-  --music-out: var(--dur-lg-out);
+  --window-in: var(--dur-lg);
+  --window-out: var(--dur-lg-out);
 
   /* The closed state is the end of the exit. The base rule owns the leaving
      transition; [open] owns the arriving one. */
   opacity: 0;
   transition-property: opacity, translate, scale, display, overlay;
-  transition-duration: var(--music-out);
+  transition-duration: var(--window-out);
   transition-timing-function: var(--ease-in);
   transition-behavior: allow-discrete;
 }
@@ -29,13 +31,13 @@
    titles read over any wallpaper - the near-solid look this pane always had.
    Two classes, because glass.css loads later and its .glass-panel ground
    would otherwise win the tie. */
-.music-library.glass-panel {
+.library-window.glass-panel {
   background-color: rgba(16, 16, 20, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
-.music-library[open] {
+.library-window[open] {
   opacity: 1;
-  transition-duration: var(--music-in);
+  transition-duration: var(--window-in);
   transition-timing-function: var(--ease-out);
   @starting-style {
     opacity: 0;
@@ -43,19 +45,19 @@
 }
 /* Leaving: still open (and in the top layer) while it fades, then the
    component calls close(). No presses land on a pane on its way out. */
-.music-library[open][data-closing] {
+.library-window[open][data-closing] {
   opacity: 0;
   pointer-events: none;
-  transition-duration: var(--music-out);
+  transition-duration: var(--window-out);
   transition-timing-function: var(--ease-in);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .music-library,
-  .music-library[open][data-closing] {
+  .library-window,
+  .library-window[open][data-closing] {
     translate: 0 20px;
     scale: 0.97;
   }
-  .music-library[open] {
+  .library-window[open] {
     translate: 0 0;
     scale: 1;
     @starting-style {
@@ -65,52 +67,52 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .music-library {
-    --music-in: var(--dur-fade);
-    --music-out: var(--dur-fade);
+  .library-window {
+    --window-in: var(--dur-fade);
+    --window-out: var(--dur-fade);
   }
 }
 /* The scrim fades as a whole, blur included, on the pane's own timing. */
-.music-library::backdrop {
+.library-window::backdrop {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(var(--scrim-blur));
   opacity: 0;
   transition-property: opacity, display, overlay;
-  transition-duration: var(--music-out);
+  transition-duration: var(--window-out);
   transition-timing-function: var(--ease-in);
   transition-behavior: allow-discrete;
 }
-.music-library[open]::backdrop {
+.library-window[open]::backdrop {
   opacity: 1;
-  transition-duration: var(--music-in);
+  transition-duration: var(--window-in);
   transition-timing-function: var(--ease-out);
   @starting-style {
     opacity: 0;
   }
 }
-.music-library[open][data-closing]::backdrop {
+.library-window[open][data-closing]::backdrop {
   opacity: 0;
-  transition-duration: var(--music-out);
+  transition-duration: var(--window-out);
   transition-timing-function: var(--ease-in);
 }
-.music-library-body {
+.library-window-body {
   display: flex;
   flex-direction: column;
   height: 100%;
   padding: var(--space-4) var(--space-5);
   text-align: start;
 }
-.music-library-header {
+.library-window-header {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
-.music-library-header h2 {
+.library-window-header h2 {
   flex: 1;
   margin: 0;
   font-size: var(--text-lg);
 }
-.music-library-close {
+.library-window-close {
   width: 32px;
   height: 32px;
   border: 0;
@@ -121,18 +123,18 @@
   line-height: 1;
   cursor: pointer;
 }
-.music-library-hint {
+.library-window-hint {
   margin: var(--space-2) 0 var(--space-4);
   color: var(--ink-tertiary);
   font-size: var(--text-sm);
 }
-.music-library-columns {
+.library-window-columns {
   display: flex;
   flex: 1;
   min-height: 0;
   gap: var(--space-4);
 }
-.music-library-side {
+.library-window-side {
   display: flex;
   flex-direction: column;
   flex: none;
@@ -169,7 +171,7 @@
   color: var(--ink-primary);
   font-weight: 600;
 }
-.music-library-categories {
+.library-window-nav {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -177,7 +179,7 @@
   gap: 2px;
   overflow-y: auto;
 }
-.music-library-categories button {
+.library-window-nav button {
   padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--r-inner);
@@ -188,15 +190,15 @@
   text-align: start;
   cursor: pointer;
 }
-.music-library-categories button:hover {
+.library-window-nav button:hover {
   background: rgba(255, 255, 255, 0.07);
 }
-.music-library-categories button[aria-pressed='true'] {
+.library-window-nav button[aria-pressed='true'] {
   background: rgba(255, 255, 255, 0.14);
   color: var(--ink-primary);
   font-weight: 600;
 }
-.music-library-results {
+.library-window-results {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
@@ -259,7 +261,7 @@
   color: white;
   font-size: 3rem;
 }
-.music-library-empty {
+.library-window-empty {
   margin: var(--space-6) auto;
   max-width: 34ch;
   color: var(--ink-secondary);
@@ -275,7 +277,7 @@
   color: var(--error-ink);
   font-size: var(--text-xs);
 }
-.music-library-more {
+.library-window-more {
   display: block;
   margin: var(--space-4) auto;
   padding: var(--space-2) var(--space-4);
@@ -288,13 +290,13 @@
   cursor: pointer;
 }
 @media (max-width: 640px) {
-  .music-library-columns {
+  .library-window-columns {
     flex-direction: column;
   }
-  .music-library-side {
+  .library-window-side {
     width: auto;
   }
-  .music-library-categories {
+  .library-window-nav {
     flex-direction: row;
     width: auto;
     overflow-x: auto;

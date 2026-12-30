@@ -11,6 +11,8 @@ import { MAX_PUBLISHES_PER_DAY, REPORT_HIDE_THRESHOLD } from '../../services/tem
 import { run as moderate } from '../../scripts/moderate-templates.js';
 
 const app = await buildTestApp();
+/** Older than a day, so the new-account limits (#709) stay out of these tests. */
+const ESTABLISHED = new Date(Date.now() - 30 * 86_400_000);
 
 interface Account {
   id: string;
@@ -21,7 +23,7 @@ async function account(opts: { verified?: boolean; name?: string; email?: string
   const id = randomUUID();
   const email = opts.email ?? `${id}@example.com`;
   const name = opts.name ?? 'Tester';
-  await db.insert(users).values({ id, email, name, emailVerified: opts.verified ?? true });
+  await db.insert(users).values({ id, email, name, emailVerified: opts.verified ?? true, createdAt: ESTABLISHED });
   const token = await signAccessToken({ sub: id, email, name, emailVerified: opts.verified ?? true });
   return { id, auth: { authorization: `Bearer ${token}` } };
 }
@@ -194,6 +196,13 @@ describe('publish validation', () => {
       authorization: `Bearer ${await signAccessToken({ sub: lateVerified.id, email: 'x@example.com', name: 'x', emailVerified: false })}`,
     };
     expect((await post(body(), lateVerified)).statusCode).toBe(201);
+  });
+
+  it('accepts a client that sends its narrow layout, and publishes the wide one only', async () => {
+    const id = await publish(author, {}, { small: [item('clock')] });
+    const res = await app.inject({ method: 'GET', url: `/templates/${id}/data` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).not.toHaveProperty('small');
   });
 
   it('refuses a layout from a newer client', async () => {

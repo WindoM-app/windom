@@ -2,7 +2,11 @@ import { z } from 'zod';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { COOKIE_NAME } from '../types/constants.js';
 import { verifyPassword } from '../lib/password.js';
+import { sanitiseText } from '../lib/text.js';
+import * as profileService from '../services/profiles.service.js';
+import { BIO_MAX } from '../services/profiles.service.js';
 import * as meService from '../services/me.service.js';
+import { requestEmailChange, type EmailChangeRequest } from '../services/auth-email.service.js';
 import { listActiveSessions, revokeOtherSessions, revokeOwnedSession } from '../services/session.service.js';
 import { buildUserExport } from '../services/export.service.js';
 import { listUserActivity, recordAudit } from '../services/audit.service.js';
@@ -11,12 +15,37 @@ import { extractSessionMeta } from '../lib/request.js';
 const updateMeSchema = z
   .object({
     name: z.string().min(1).max(100).optional(),
+    /** Validated against the handle rules by the service (NFKC, ASCII, reserved words); the length here only bounds the work. */
+    handle: z.string().max(100).optional(),
+    bio: z
+      .string()
+      .max(1000)
+      .transform((s) => sanitiseText(s, false))
+      .pipe(z.string().max(BIO_MAX))
+      .optional(),
+    profilePublic: z.boolean().optional(),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(8).optional(),
   })
-  .refine((d) => d.name !== undefined || (d.currentPassword !== undefined && d.newPassword !== undefined), {
-    error: 'Provide name, or both currentPassword and newPassword',
-  });
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.handle !== undefined ||
+      d.bio !== undefined ||
+      d.profilePublic !== undefined ||
+      (d.currentPassword !== undefined && d.newPassword !== undefined),
+    { error: 'Provide name, handle, bio, profilePublic, or both currentPassword and newPassword' },
+  );
+
+const PROFILE_ERRORS = {
+  invalid_handle: [400, 'Bad Request', 'INVALID_HANDLE', 'A handle is 3-24 lowercase letters, digits or hyphens'],
+  reserved_handle: [400, 'Bad Request', 'RESERVED_HANDLE', 'That handle is reserved'],
+  handle_taken: [409, 'Conflict', 'HANDLE_TAKEN', 'That handle is taken'],
+  handle_cooldown: [429, 'Too Many Requests', 'HANDLE_COOLDOWN', 'A handle can be changed once every 30 days'],
+  handle_required: [400, 'Bad Request', 'HANDLE_REQUIRED', 'Choose a handle before making your profile public'],
+  unverified: [403, 'Forbidden', 'EMAIL_NOT_VERIFIED', 'Verify your email address to do this'],
+  not_found: [404, 'Not Found', undefined, 'User not found'],
+} as const;
 
 export async function updateMeController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const parsed = updateMeSchema.safeParse(req.body);
@@ -25,7 +54,23 @@ export async function updateMeController(req: FastifyRequest, reply: FastifyRepl
     return;
   }
 
-  const { name, currentPassword, newPassword } = parsed.data;
+  const { name, handle, bio, profilePublic, currentPassword, newPassword } = parsed.data;
+
+  if (handle !== undefined || bio !== undefined || profilePublic !== undefined) {
+    const result = await profileService.updateProfile(req.user.sub, { handle, bio, profilePublic });
+    if (!result.ok) {
+      const [statusCode, error, code, message] = PROFILE_ERRORS[result.reason];
+      if (result.retryAfter)
+        reply.header('Retry-After', Math.max(1, Math.ceil((result.retryAfter.getTime() - Date.now()) / 1000)));
+      void reply.status(statusCode).send({ statusCode, error, message, ...(code ? { code } : {}) });
+      return;
+    }
+    if (name === undefined) {
+      const user = await meService.getUserById(req.user.sub);
+      void reply.send(user);
+      return;
+    }
+  }
 
   if (name !== undefined) {
     const updated = await meService.updateName(req.user.sub, name);
@@ -182,4 +227,37 @@ export async function revokeOtherSessionsController(req: FastifyRequest, reply: 
     meta: extractSessionMeta(req),
   });
   void reply.send({ revoked });
+}
+
+const emailChangeSchema = z.object({
+  newEmail: z.email().max(254),
+  currentPassword: z.string().min(1).max(1000),
+});
+
+const EMAIL_CHANGE_ERRORS: Record<Exclude<EmailChangeRequest, 'ok'>, [number, string, string, string]> = {
+  no_password: [
+    400,
+    'Bad Request',
+    'NO_PASSWORD_SET',
+    'This account uses Google sign-in; its address comes from Google',
+  ],
+  wrong_password: [403, 'Forbidden', 'WRONG_PASSWORD', 'Current password is incorrect'],
+  same_email: [400, 'Bad Request', 'SAME_EMAIL', 'That is already the address of this account'],
+  limit: [429, 'Too Many Requests', 'EMAIL_CHANGE_LIMIT', 'Too many address changes today. Try again tomorrow.'],
+};
+
+/** POST /me/email - ask to move the account to another address (#708). */
+export async function changeEmailController(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const parsed = emailChangeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    void reply.status(400).send({ statusCode: 400, error: 'Bad Request', message: parsed.error.issues[0]?.message });
+    return;
+  }
+  const result = await requestEmailChange(req.user.sub, parsed.data.newEmail, parsed.data.currentPassword);
+  if (result !== 'ok') {
+    const [statusCode, error, code, message] = EMAIL_CHANGE_ERRORS[result];
+    void reply.status(statusCode).send({ statusCode, error, code, message });
+    return;
+  }
+  void reply.send({ ok: true });
 }

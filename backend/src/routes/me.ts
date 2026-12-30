@@ -9,6 +9,7 @@ import {
   exportMeController,
   revokeOtherSessionsController,
   listActivityController,
+  changeEmailController,
 } from '../controllers/me.controller.js';
 import { userProperties } from '../plugins/swagger.js';
 
@@ -202,7 +203,10 @@ export function meRoutes(app: FastifyInstance): void {
       config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
       schema: {
         tags: ['Me'],
-        summary: 'Update user name - accepts { name?: string }',
+        summary:
+          'Update the profile or password - accepts { name?, handle?, bio?, profilePublic? } or { currentPassword, newPassword }',
+        description:
+          'handle: 3-24 lowercase letters, digits, hyphens (NFKC-normalised, ASCII only, reserved words refused), unique (409 HANDLE_TAKEN), changeable once every 30 days (429 HANDLE_COOLDOWN). Claiming one and going public need a verified email. bio: plain text up to 160 characters.',
         security,
         response: {
           // A name change answers with the user, a password change with `ok`.
@@ -212,10 +216,37 @@ export function meRoutes(app: FastifyInstance): void {
           },
           400: errorResponse,
           401: errorResponse,
+          403: errorResponse,
+          409: errorResponse,
+          429: errorResponse,
         },
       },
     },
     updateMeController,
+  );
+
+  app.post(
+    '/me/email',
+    {
+      preHandler: authenticate,
+      // Each attempt checks a password and may send mail; there is also a per-account daily limit.
+      config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
+      schema: {
+        tags: ['Me'],
+        summary: 'Ask to change the sign-in address - { newEmail, currentPassword }',
+        description:
+          'Mails a confirmation link (1 hour) to the new address and a notice to the old one; nothing changes until the link is confirmed, which ends every session. Answers ok for an address that already has an account too (its owner is mailed, without a link). Errors: NO_PASSWORD_SET, SAME_EMAIL, WRONG_PASSWORD, EMAIL_CHANGE_LIMIT (5 a day).',
+        security,
+        response: {
+          200: { type: 'object', properties: { ok: { type: 'boolean' } } },
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          429: errorResponse,
+        },
+      },
+    },
+    changeEmailController,
   );
 
   app.delete(

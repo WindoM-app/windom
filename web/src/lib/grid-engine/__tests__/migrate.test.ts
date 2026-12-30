@@ -163,7 +163,7 @@ describe('migrateLayout', () => {
 
   it('turns the first default layout into the current one', () => {
     expect(migrateLayout(v1Default).items).toEqual(defaultLayout.items);
-    expect(migrateLayout(v1Default)).toEqual(defaultLayout);
+    expect({ ...migrateLayout(v1Default), off: [] }).toEqual(defaultLayout);
   });
 
   it('draws a migrated layout exactly as the current default is drawn', () => {

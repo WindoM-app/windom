@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await clearAccessToken();
     await purgeLegacyRefreshToken();
+    window.dispatchEvent(new CustomEvent('windom-auth-logout'));
     setUser(null);
     setAccessToken(null);
     setSessionLimitReached(false);

@@ -3,10 +3,9 @@ import { Cloud, Quote, Link2, Target, User, Music, LineChart, Disc3 } from 'luci
 import { useSettings } from '../../../contexts/SettingsContext';
 import { useWidgetVisibility } from '../../../hooks/useWidgetVisibility';
 import { WIDGETS, defaultLayout, type WidgetId } from '../../../lib/dashboard-grid';
-import { LAYOUT_EVENT } from '../../../lib/settings-events';
+import { stampLayout } from '../../../lib/grid-engine/migrate';
+import { LAYOUT_EVENT, SETTINGS_EVENT } from '../../../lib/settings-events';
 import { HIDDEN_NOTE } from '../../../lib/widget-visibility';
-import { TemplatesGallery } from './TemplatesGallery';
-import { CommunityTemplates } from './CommunityTemplates';
 import { SwitchRow } from '../SwitchRow';
 import { useConfirm } from '../ConfirmDialog';
 
@@ -23,20 +22,19 @@ const LISTED: { id: WidgetId; Icon: React.ElementType }[] = [
 
 const ARRANGE_TIPS = [
   'Move: drag a widget, or select it and use the arrow keys. Shift and the arrow keys resize it.',
-  'Size: drag a corner, or open the sizes popover to set how it looks at rest, on hover and when open.',
+  'Size: drag a side or corner, or open the sizes popover to set how it looks at rest, on hover and when open.',
   'Position: drop a widget near the middle of the page and it snaps to the centre.',
   'Lock: a locked widget cannot be moved, resized or removed. Unlock it first.',
   'Group: select several widgets and group them so they move and lock together.',
   'Radius: round or square the corners of the selected widgets.',
 ];
 
-type SectionKey = 'arrange' | 'widgets' | 'templates' | 'community';
+type SectionKey = 'arrange' | 'widgets' | 'templates';
 
 const NAV: { key: SectionKey; label: string }[] = [
   { key: 'arrange', label: 'Arrange' },
   { key: 'widgets', label: 'Widgets' },
   { key: 'templates', label: 'Templates' },
-  { key: 'community', label: 'Community' },
 ];
 
 const smooth = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -52,13 +50,12 @@ export function LayoutSettings() {
   const { ask, dialog } = useConfirm();
   const arrangeRef = useRef<HTMLElement>(null);
   const widgetsRef = useRef<HTMLElement>(null);
-  const templatesRef = useRef<HTMLDivElement>(null);
-  const communityRef = useRef<HTMLDivElement>(null);
+  const templatesRef = useRef<HTMLElement>(null);
   const [jumped, setJumped] = useState<SectionKey>('arrange');
 
   const jump = (key: SectionKey) => {
     setJumped(key);
-    const target = { arrange: arrangeRef, widgets: widgetsRef, templates: templatesRef, community: communityRef }[key];
+    const target = { arrange: arrangeRef, widgets: widgetsRef, templates: templatesRef }[key];
     target.current?.scrollIntoView({ behavior: smooth(), block: 'start' });
   };
 
@@ -74,7 +71,12 @@ export function LayoutSettings() {
         </p>
       ),
     });
-    if (ok) void update('layout', { items: defaultLayout.items, small: [], pinned: [], template: '' });
+    if (ok)
+      void update('layout', {
+        ...stampLayout({ items: defaultLayout.items, small: [] }, defaultLayout),
+        pinned: [],
+        template: '',
+      });
   };
 
   return (
@@ -147,13 +149,24 @@ export function LayoutSettings() {
         </div>
       </section>
 
-      <div ref={templatesRef}>
-        <TemplatesGallery />
-      </div>
-
-      <div ref={communityRef}>
-        <CommunityTemplates />
-      </div>
+      <section ref={templatesRef} className="settings-group layout-section">
+        <h3 className="settings-section-heading">Templates</h3>
+        <button
+          type="button"
+          className="settings-save-btn template-arrange-btn"
+          aria-haspopup="dialog"
+          onClick={() => {
+            // The window takes the whole page: settings steps aside first.
+            document.dispatchEvent(new CustomEvent(SETTINGS_EVENT.CLOSE));
+            document.dispatchEvent(new CustomEvent(LAYOUT_EVENT.TEMPLATES));
+          }}
+        >
+          Browse templates
+        </button>
+        <p className="settings-hint">
+          Built-in layouts, your saved ones, the community&apos;s, and publishing your own.
+        </p>
+      </section>
     </div>
   );
 }

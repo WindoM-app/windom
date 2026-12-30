@@ -32,6 +32,8 @@ function ConfirmDialog({ title, body, confirmLabel, danger, onSettle }: DialogPr
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
+      // Also inside a modal <dialog>: without this the same Escape would close that dialog.
+      event.preventDefault();
       onSettle(false);
     } else if (event.key === 'Tab') {
       const buttons = [...(root.current?.querySelectorAll<HTMLElement>('button') ?? [])];

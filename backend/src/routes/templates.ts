@@ -25,7 +25,13 @@ const summaryProperties = {
   v: { type: 'integer' },
   minApp: { type: ['string', 'null'] },
   likes: { type: 'integer' },
-  author: { type: 'object', properties: { name: { type: 'string' } } },
+  author: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      handle: { type: ['string', 'null'], description: "The creator's handle, only while their profile is public" },
+    },
+  },
   preview: {
     type: 'array',
     items: {
@@ -41,6 +47,15 @@ const summaryProperties = {
   },
   createdAt: { type: 'string', format: 'date-time' },
   updatedAt: { type: 'string', format: 'date-time' },
+};
+
+export const reportResponse = {
+  200: { type: 'object', properties: { reported: { type: 'boolean' }, alreadyReported: { type: 'boolean' } } },
+  201: { type: 'object', properties: { reported: { type: 'boolean' }, alreadyReported: { type: 'boolean' } } },
+  400: errorResponse,
+  401: errorResponse,
+  403: errorResponse,
+  404: errorResponse,
 };
 
 const pageOf = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -85,13 +100,18 @@ export function templatesRoutes(app: FastifyInstance): void {
         tags: ['Templates'],
         summary: 'Browse and search community templates (public)',
         description:
-          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes. The author is a display name only; no email address is ever returned.',
+          'Visible templates only, keyset-paginated. `q` matches name, description and tags by word prefix. `sort=top` orders by likes, `sort=trending` by likes of the last 7 days, not counting the author or accounts under a day old when they liked (ties by newest). `author=<handle>` lists the templates of one public creator. The author is a display name, plus their handle while their profile is public; no email address is ever returned.',
         querystring: {
           type: 'object',
           properties: {
             q: { type: 'string', maxLength: 80 },
             tag: { type: 'string', maxLength: 24 },
-            sort: { type: 'string', enum: ['new', 'top'], default: 'new' },
+            sort: { type: 'string', enum: ['new', 'top', 'trending'], default: 'new' },
+            author: {
+              type: 'string',
+              maxLength: 60,
+              description: "A creator's handle; only their templates, and only when their profile is public",
+            },
             ...pageQuerystring,
           },
         },
@@ -147,13 +167,13 @@ export function templatesRoutes(app: FastifyInstance): void {
     '/templates',
     {
       preHandler: authenticate,
-      // Per IP, generously; the real cap is 5 a day per account (templates.service.ts).
+      // Per IP, generously; the real cap is per account per day (templates.service.ts).
       config: { rateLimit: { max: 20, timeWindow: '1 day' } },
       schema: {
         tags: ['Templates'],
         summary: 'Publish a template (verified email)',
         description:
-          'Published at once and visible to everyone. Validated strictly: widget ids are checked and unknown ones dropped, at most 40 tiles inside the 64x36 grid, `v` newer than 2 refused, at most 8 KB. At most 5 publishes per account per 24 hours and 20 published at a time.',
+          'Published at once and visible to everyone. Validated strictly: widget ids are checked and unknown ones dropped, at most 40 tiles inside the 64x36 grid, `v` newer than 2 refused, at most 8 KB. At most 5 publishes per account per 24 hours (2 while the account is under a day old) and 20 published at a time.',
         security,
         body: templateBody,
         response: {
@@ -267,14 +287,7 @@ export function templatesRoutes(app: FastifyInstance): void {
           'Optional JSON body { reason: "spam" | "offensive" | "broken" | "other" }. The fifth report from distinct users hides the template until an admin reviews it. A repeat report answers 200 with alreadyReported.',
         security,
         params: idParam,
-        response: {
-          200: { type: 'object', properties: { reported: { type: 'boolean' }, alreadyReported: { type: 'boolean' } } },
-          201: { type: 'object', properties: { reported: { type: 'boolean' }, alreadyReported: { type: 'boolean' } } },
-          400: errorResponse,
-          401: errorResponse,
-          403: errorResponse,
-          404: errorResponse,
-        },
+        response: reportResponse,
       },
     },
     reportTemplateController,

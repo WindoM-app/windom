@@ -85,6 +85,20 @@
       "when": 1796675340667,
       "tag": "0011_template_search_split",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796761740667,
+      "tag": "0012_creator_profiles_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796848140667,
+      "tag": "0013_account_email_change_and_like_limits",
+      "breakpoints": true
     }
   ]
 }

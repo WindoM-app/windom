@@ -1,7 +1,7 @@
 /**
  * Admin moderation of community templates (no UI by design).
  *
- *   npm run templates:moderate -- hide|remove|restore <template-id>        (local, DATABASE_URL in .env)
+ *   npm run templates:moderate -- hide|remove|restore <template-id> [collection]   (local, DATABASE_URL in .env)
  *   fly ssh console -a windom-api -C "node dist/scripts/moderate-templates.js hide <id>"   (production)
  *
  * hide     status -> hidden (what 5 reports do); the author sees it in GET /me/templates, nobody else does
@@ -9,22 +9,28 @@
  * restore  status -> visible and the report counter back to 0
  */
 import { pool } from '../db/client.js';
+import { moderateCollection } from '../services/collections.service.js';
 import { moderateTemplate, type ModerationAction } from '../services/templates.service.js';
 
 const ACTIONS: readonly ModerationAction[] = ['hide', 'remove', 'restore'];
 
 export async function run(argv: string[]): Promise<number> {
-  const [action, id] = argv;
-  if (!ACTIONS.includes(action as ModerationAction) || !id) {
-    process.stderr.write('Usage: moderate-templates hide|remove|restore <template-id>\n');
+  const [action, id, kind] = argv;
+  if (!ACTIONS.includes(action as ModerationAction) || !id || (kind !== undefined && kind !== 'collection')) {
+    process.stderr.write('Usage: moderate-templates hide|remove|restore <id> [collection]\n');
     return 2;
   }
-  const status = await moderateTemplate(id, action as ModerationAction);
+  // The same three actions apply to a collection when the third word says so.
+  const noun = kind === 'collection' ? 'Collection' : 'Template';
+  const status =
+    kind === 'collection'
+      ? await moderateCollection(id, action as ModerationAction)
+      : await moderateTemplate(id, action as ModerationAction);
   if (status === null) {
-    process.stderr.write(`No template with id ${id}\n`);
+    process.stderr.write(`No ${noun.toLowerCase()} with id ${id}\n`);
     return 1;
   }
-  process.stdout.write(`Template ${id} is now ${status}\n`);
+  process.stdout.write(`${noun} ${id} is now ${status}\n`);
   return 0;
 }
 

@@ -380,7 +380,7 @@ export function LinksSettings() {
       <div className="settings-group">
         <span className="settings-label">Icons</span>
         <label className="visibility-row" style={{ cursor: 'pointer' }}>
-          <span className="visibility-row-label">Load site icons (sends hostnames to Google)</span>
+          <span className="visibility-row-label">Get icons from Google (sends hostnames to Google)</span>
           <span className="toggle-switch">
             <input
               type="checkbox"
@@ -393,8 +393,9 @@ export function LinksSettings() {
           </span>
         </label>
         <span className="settings-hint">
-          Off: each link shows its first letter on a colour, and nothing leaves this device. On: the dock asks Google
-          for each site&apos;s icon, which tells Google which sites you link to.
+          Off: each link shows the icon your browser has saved for it, or its first letter until you have visited it;
+          nothing leaves this device. On: the dock asks Google for each site&apos;s icon, which tells Google which sites
+          you link to.
         </span>
       </div>
 

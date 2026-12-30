@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { syncStorage } from '../lib/chrome-storage';
 import type { SetSettings } from '../lib/settings-store';
+import { isTemplateKey, joinTemplates } from '../lib/template-storage';
 
 export const KEY_TIMESTAMPS_STORAGE_KEY = 'windom_key_timestamps';
 
@@ -37,9 +38,21 @@ export function useSettingsCrossTab(setSettings: SetSettings): SettingsCrossTab 
     const unsub = syncStorage.onChange((changes) => {
       const remoteTimestamps = changes[KEY_TIMESTAMPS_STORAGE_KEY]?.newValue as Record<string, number> | undefined;
 
+      // Saved templates span several items, of which only the changed ones are reported: read them all again.
+      if (Object.keys(changes).some(isTemplateKey)) {
+        const remoteTs = remoteTimestamps?.templates ?? 0;
+        if (remoteTs >= (keyTimestampsRef.current.templates ?? 0)) {
+          keyTimestampsRef.current.templates = remoteTs;
+          void syncStorage.getAll().then(
+            (raw) => setSettings((prev) => ({ ...prev, templates: { saved: joinTemplates(raw) } })),
+            () => undefined,
+          );
+        }
+      }
+
       const toApply: Record<string, unknown> = {};
       for (const [key, change] of Object.entries(changes)) {
-        if (key === KEY_TIMESTAMPS_STORAGE_KEY) continue;
+        if (key === KEY_TIMESTAMPS_STORAGE_KEY || isTemplateKey(key)) continue;
         const localTs = keyTimestampsRef.current[key] ?? 0;
         const remoteTs = remoteTimestamps?.[key] ?? 0;
         if (remoteTs >= localTs) {

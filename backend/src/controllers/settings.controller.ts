@@ -140,9 +140,8 @@ const clockSchema = z.object({
 });
 
 /**
- * A layout the user saved as their own template: where widgets go on wide windows,
- * which show, and how the clock looks. No narrow layout: the extension keeps the whole
- * `layout` section under chrome.storage.sync's 8 KB per item.
+ * A layout the user saved as their own template: where widgets go, which show, and how the clock
+ * looks. The community gallery uses this too, without the narrow layout.
  */
 export const savedTemplateSchema = z.object({
   /** The grid its places are in; without it the next pull would read a v2 template as v1 and double it. */
@@ -263,12 +262,20 @@ export const settingsSectionSchema = z.object({
     .partial()
     .optional(),
 
-  /** The user's own templates: a section of their own, to keep each under chrome.storage.sync's 8 KB per item. */
+  /** The user's own templates. */
   templates: z
     .object({
       saved: z
-        .array(savedTemplateSchema.extend({ pinned: pinnedSchema.optional(), off: pinnedSchema.optional() }))
-        .max(8),
+        .array(
+          savedTemplateSchema.extend({
+            /** The narrow arrangement (1.14.2); empty when the user never made one. */
+            small: gridLayoutSchema.optional(),
+            pinned: pinnedSchema.optional(),
+            off: pinnedSchema.optional(),
+          }),
+        )
+        // The extension saves up to 6, but merging two devices keeps them all.
+        .max(32),
     })
     .partial()
     .optional(),
@@ -304,6 +311,17 @@ function mergeSections(
 }
 
 /**
+ * Half an emoji (a name cut at a length limit by an older client) cannot be stored in jsonb: it was
+ * a 500 on every upload from then on. Each lone surrogate becomes the replacement character.
+ */
+function wellFormed(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(/\p{Surrogate}/gu, '\uFFFD');
+  if (Array.isArray(value)) return value.map(wellFormed);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, wellFormed(v)]));
+}
+
+/**
  * Both responses carry `updatedAt`, the server-assigned revision (epoch ms) the
  * extension compares for conflict resolution (#251). It sits beside `data`,
  * not inside it, so extension versions that predate it see the shape they know.
@@ -330,7 +348,7 @@ export async function putSettingsController(req: FastifyRequest, reply: FastifyR
   const { _updatedAt: _, ...incomingSections } = parsed.data;
 
   const saved = await settingsService.updateSettings(req.user.sub, (existing) =>
-    mergeSections(existing, incomingSections),
+    mergeSections(existing, wellFormed(incomingSections) as Record<string, unknown>),
   );
   void reply.send({ data: saved.data, updatedAt: saved.updatedAt, previousUpdatedAt: saved.previousUpdatedAt });
 }

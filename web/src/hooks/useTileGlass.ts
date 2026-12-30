@@ -47,27 +47,3 @@ export function useTileGlass(tile: RefObject<HTMLElement | null>, surface: strin
     return mountPane(paneHostOf(host));
   }, [tile, active, radiusKey]);
 }
-
-/** One editor tile that may be glass: its widget id, effective surface and corner. */
-export type EditTileGlass = { id: string; surface?: string; rr?: string };
-
-/**
- * The editor's tiles are drawn by react-grid-layout, which owns their elements,
- * so they are found by class rather than by ref. Same rule as `useTileGlass`:
- * a pane only while Glass or Tint.
- */
-export function useEditTileGlass(tiles: readonly EditTileGlass[]) {
-  const signature = tiles
-    .filter((t) => isGlassSurface(t.surface))
-    .map((t) => `${t.id}:${t.rr ?? ''}`)
-    .join('|');
-  useLayoutEffect(() => {
-    if (!signature) return;
-    const undo: Array<() => void> = [];
-    for (const entry of signature.split('|')) {
-      const host = document.querySelector<HTMLElement>(`.grid-edit-tile.grid-tile-${entry.split(':')[0]}`);
-      if (host) undo.push(mountPane(host));
-    }
-    return () => undo.forEach((fn) => fn());
-  }, [signature]);
-}

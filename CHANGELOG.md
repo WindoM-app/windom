@@ -9,6 +9,83 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.3] - 2026-12-10
+
+Signing in works on a device whose clock is wrong, and arranging widgets happens on the page itself. No permission or database changes.
+
+### Added
+
+- Press and hold a widget to start arranging.
+- Resize from any side or corner.
+- Enter finishes arranging.
+
+### Changed
+
+- **Arranging no longer redraws the page.** Widgets keep their size and content when edit mode opens and closes, and follow a drag as it happens. The toolbar floats over the grid and can be moved to the other edge.
+- A new, shorter description in the Chrome Web Store.
+
+### Fixed
+
+- **Signing in failed with "Missing Bearer token"** on a computer whose clock was more than about 15 minutes ahead.
+
+## [1.14.2] - 2026-12-07
+
+When two layouts disagree, you now see both and choose. No permission or database changes. The server accepts a new template field, so deploy the backend before or with the extension.
+
+### Added
+
+- **A window to choose between two layouts.** Signing in to an account that has a different layout, a change from another device meeting unsent changes here, or a second tab saving while you are arranging: a large window shows both side by side, lists what differs, and lets you keep either one, optionally saving the other as a template. Closing it decides nothing; neither layout is overwritten and the question comes back.
+
+### Changed
+
+- **Saved templates from this device and your account are combined** when you sign in or sync, instead of one list replacing the other. If that makes more than six, all are kept and saving a new one waits until you are back under six.
+
+### Fixed
+
+- **Saved templates keep the narrow-window arrangement** as well as the wide one. Templates without one leave yours as it is.
+- **Applying a template gives what its preview shows.** A clock colour or style from an earlier template no longer carries over, and Undo puts the previous values back.
+- **An editor left open in another tab no longer overwrites newer changes.**
+
+## [1.14.1] - 2026-12-07
+
+Saved layouts and templates come back as you saved them, and templates get their own window. No permission or database changes.
+
+### Changed
+
+- **Templates have their own window.** Settings > Layout > Browse templates opens a large window like the music library's: Built-in, My templates, Community and Publish. Every template is a picture of the page it would make, opens large before you apply it, and applying can still be undone. Saved templates can now be renamed, and publishing shows what will be posted and gives you the link.
+
+### Fixed
+
+- **A saved layout no longer changes after a refresh.** 1.14.0 doubled every widget's place and size when a saved layout or applied template was read back. Layouts saved before that refresh come back as you left them; one saved again while it looked wrong needs Reset layout or a template.
+- A change made just before a reload or closing the tab was lost.
+- Saving a layout in a narrow window could remove widgets from the wide one; saving in a short window nudged every tile.
+- Undo after applying a template left widgets hidden.
+- Profiles from the first version were reset to defaults, and their tasks deleted, on upgrade.
+- With an account: a change made while the server copy was loading, or just before applying a template, could be overwritten.
+- A change that storage refused (write limit, size limit) was dropped silently; it is now retried and the page says so.
+- A template name cut through an emoji stopped every later account sync.
+
+## [1.14.0] - 2026-12-07
+
+Quick link icons are back, a synced-layout bug between old and new versions is fixed, and the backend gains creator profiles, collections and email change. Two additive database migrations. One new permission (`favicon`), which adds no new warning.
+
+### Added
+
+- Backend: opt-in public creator profiles with handles, template collections, trending and popular tags.
+- Backend: change the account email, with the current password and a confirmation link to the new address (#708).
+- Community tab: a link to the community on windom.app, and creator names that link to their page when the creator's
+  profile is public. Template responses carry that handle (`author.handle`, null otherwise).
+
+### Security
+
+- Community: daily limits on likes, publishes and collections (tighter for accounts under a day old), at most 5 likes
+  on a template from one network, and trending ignores new-account and self likes (#709).
+
+### Fixed
+
+- **A layout edited on 1.12.1 no longer shifts or shrinks widgets** on a synced profile that has the finer grid.
+- **Quick link and History icons are back** after 1.13.0 replaced them with letters. They now come from the icons your browser has already saved, so nothing is sent to Google. A site you have not visited yet keeps its letter. Uses the `favicon` permission, which adds no new warning.
+
 ## [1.13.0] - 2026-12-07
 
 A community template gallery, true liquid glass on every widget, a redesigned layout editor, and a round of privacy and bug fixes. No new extension permissions. One additive database migration (community templates).

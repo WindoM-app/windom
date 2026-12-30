@@ -115,7 +115,7 @@ describe('GET /me/export', () => {
       hasPassword: true,
     });
     expect(Object.keys(body['profile'] as object).sort()).toEqual(
-      ['id', 'email', 'name', 'emailVerified', 'createdAt', 'hasPassword'].sort(),
+      ['id', 'email', 'name', 'emailVerified', 'handle', 'bio', 'profilePublic', 'createdAt', 'hasPassword'].sort(),
     );
 
     const sessions = body['sessions'] as Record<string, unknown>[];
@@ -133,7 +133,9 @@ describe('GET /me/export', () => {
 
     const tokens = body['emailTokens'] as Record<string, unknown>[];
     expect(tokens).toHaveLength(1);
-    expect(Object.keys(tokens[0] ?? {}).sort()).toEqual(['type', 'createdAt', 'expiresAt', 'usedAt'].sort());
+    expect(Object.keys(tokens[0] ?? {}).sort()).toEqual(
+      ['type', 'newEmail', 'createdAt', 'expiresAt', 'usedAt'].sort(),
+    );
 
     const settings = body['settings'] as { data: Record<string, Record<string, unknown>> };
     expect(settings.data['background']).toEqual({ source: 'unsplash', unsplashCollectionId: '42' });

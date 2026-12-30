@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultSettings } from '../../../../types/settings';
-import { ApiError } from '../../../../lib/api';
-import type { CommunitySummary } from '../../../../lib/community-templates';
+import { defaultSettings } from '../../../types/settings';
+import { ApiError } from '../../../lib/api';
+import type { CommunitySummary } from '../../../lib/community-templates';
 
 const update = vi.fn();
 const updateMultiple = vi.fn();
 const user: { id: string; emailVerified: boolean } | null = null;
-vi.mock('../../../../contexts/AuthContext', () => ({ useAuth: () => ({ user }) }));
-vi.mock('../../../../contexts/SettingsContext', () => ({
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ user }) }));
+vi.mock('../../../contexts/SettingsContext', () => ({
   useSettings: () => ({ settings: defaultSettings, update, updateMultiple }),
   useSettingsSection: (s: keyof typeof defaultSettings) => defaultSettings[s],
 }));
@@ -20,9 +20,20 @@ const api = vi.hoisted(() => ({
   apiPut: vi.fn(),
   apiDelete: vi.fn(),
 }));
-vi.mock('../../../../lib/api', async (orig) => ({ ...(await orig<{ ApiError: typeof ApiError }>()), ...api }));
+vi.mock('../../../lib/api', async (orig) => ({ ...(await orig<{ ApiError: typeof ApiError }>()), ...api }));
 
-const { CommunityTemplates } = await import('../CommunityTemplates');
+const { TemplatesDialog } = await import('../TemplatesDialog');
+
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
+const community = () => render(<TemplatesDialog onClose={() => undefined} initialView="community" />);
+const preview = (name: string) => fireEvent.click(screen.getByRole('button', { name: `Preview ${name}` }));
+const view = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 const summary = (id: string, name: string): CommunitySummary => ({
   id,
@@ -52,7 +63,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('CommunityTemplates edge cases', () => {
+describe('Templates window, community edge cases', () => {
   it('saving two different cards in quick succession keeps both (no lost update)', async () => {
     const resolvers: Record<string, (v: unknown) => void> = {};
     api.apiGetPublic.mockImplementation((path: string) => {
@@ -62,9 +73,12 @@ describe('CommunityTemplates edge cases', () => {
       }
       return Promise.resolve({ items: [summary('aaaaaa', 'First'), summary('bbbbbb', 'Second')], nextCursor: null });
     });
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('First');
+    preview('First');
     fireEvent.click(screen.getByRole('button', { name: 'Save First to my templates' }));
+    view(/^Back$/);
+    preview('Second');
     fireEvent.click(screen.getByRole('button', { name: 'Save Second to my templates' }));
     await act(async () => {
       resolvers['aaaaaa']?.(dataFor('aaaaaa'));
@@ -82,7 +96,7 @@ describe('CommunityTemplates edge cases', () => {
     api.apiGetPublic.mockImplementation(async (path: string) =>
       path.startsWith('/templates?') ? { items: [], nextCursor: null } : summary('abcdef12', 'Linked'),
     );
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText(/Nothing shared yet/);
     const box = screen.getByLabelText('Paste link or id');
     const open = screen.getByRole('button', { name: 'Open' });
@@ -97,8 +111,8 @@ describe('CommunityTemplates edge cases', () => {
     }
     fireEvent.change(box, { target: { value: '  https://windom.app/templates/abcdef12?x=1#h  ' } });
     fireEvent.click(open);
-    expect(await screen.findByText('Linked')).toBeTruthy();
-    expect(api.apiGetPublic).toHaveBeenLastCalledWith('/templates/abcdef12');
+    expect(await screen.findByRole('heading', { name: 'Linked' })).toBeTruthy();
+    expect(api.apiGetPublic).toHaveBeenCalledWith('/templates/abcdef12');
   });
 
   it('says why a pasted link failed: a rate limit is not "no template found"', async () => {
@@ -106,7 +120,7 @@ describe('CommunityTemplates edge cases', () => {
       if (path.startsWith('/templates?')) return { items: [], nextCursor: null };
       throw new ApiError('Too many requests', 429);
     });
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText(/Nothing shared yet/);
     fireEvent.change(screen.getByLabelText('Paste link or id'), { target: { value: 'abcdef12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
@@ -116,7 +130,7 @@ describe('CommunityTemplates edge cases', () => {
 
   it('a template that moves between pages is listed once', async () => {
     api.apiGetPublic.mockResolvedValueOnce({ items: [summary('aaaaaa', 'First')], nextCursor: 'C' });
-    render(<CommunityTemplates />);
+    community();
     await screen.findByText('First');
     api.apiGetPublic.mockResolvedValueOnce({
       items: [summary('aaaaaa', 'First'), summary('bbbbbb', 'Second')],
@@ -133,7 +147,7 @@ describe('CommunityTemplates edge cases', () => {
       const q = new URLSearchParams(path.split('?')[1]).get('q') ?? '';
       return new Promise((res) => (pending[q] = res));
     });
-    render(<CommunityTemplates />);
+    community();
     await waitFor(() => expect(pending['']).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Search community templates'), { target: { value: 'dark' } });
     await waitFor(() => expect(pending['dark']).toBeTruthy());

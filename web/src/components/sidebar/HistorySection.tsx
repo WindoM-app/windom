@@ -1,16 +1,14 @@
-import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useSettings } from '../../contexts/SettingsContext';
 import { useHistory, relativeTime } from '../../hooks/useHistory';
-import { getFaviconUrl } from '../../utils/url';
+import { useSiteIcon } from '../../hooks/useSiteIcon';
 import { avatarOf } from '../../lib/quick-links';
 
-/** A letter on the site's colour; the site's own icon (from Google) only when Settings > Quick links allows it. */
+/** The icon Chrome saved for the page (from Google only when Settings > Quick links allows it), or a letter. */
 function HistoryIcon({ url, title, siteIcons }: { url: string; title: string; siteIcons: boolean }) {
-  const icon = getFaviconUrl(url, siteIcons);
-  const [failed, setFailed] = useState('');
-  if (icon && failed !== icon) {
-    return <img src={icon} alt="" className="history-favicon" onError={() => setFailed(icon)} />;
+  const { src, onError } = useSiteIcon(url, siteIcons);
+  if (src) {
+    return <img src={src} alt="" className="history-favicon" onError={onError} />;
   }
   const { letter, hue } = avatarOf({ name: title, url });
   return (

@@ -1,0 +1,105 @@
+/* The choice between two layouts: the templates window's shell and pictures, two of them side by side. */
+.conflict-window .conflict-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.conflict-body > * {
+  flex: none;
+}
+.conflict-view {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.conflict-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.conflict-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--r-control);
+  background: rgba(255, 255, 255, 0.04);
+}
+.conflict-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--space-3);
+}
+.conflict-side-head h3,
+.conflict-diff h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.conflict-side-head .tpl-note {
+  margin: 0;
+}
+.conflict-keep {
+  min-height: 36px;
+}
+.conflict-save {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.conflict-save input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: #fff;
+}
+.conflict-diff .tpl-lists {
+  display: block;
+  margin-top: var(--space-2);
+}
+.conflict-diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 14em) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 3px 0;
+}
+.conflict-diff-row dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .conflict-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conflict-diff-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* The way back to a choice that was put off. */
+.conflict-note {
+  position: fixed;
+  inset-block-end: var(--space-3);
+  inset-inline: 0;
+  z-index: 10000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--r-pill);
+  background: rgba(16, 16, 20, 0.92);
+  color: #fff;
+  font-size: var(--text-sm);
+}

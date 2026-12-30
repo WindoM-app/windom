@@ -17,6 +17,9 @@ export const EVENT_HTTP_SERVER_ERROR = 'http.server.error';
 /** A community template was reported; and the report that hid it (5 distinct reporters) until an admin reviews it. */
 export const EVENT_TEMPLATE_REPORTED = 'templates.reported';
 export const EVENT_TEMPLATE_AUTO_HIDDEN = 'templates.auto_hidden';
+/** The same for a collection. */
+export const EVENT_COLLECTION_REPORTED = 'collections.reported';
+export const EVENT_COLLECTION_AUTO_HIDDEN = 'collections.auto_hidden';
 
 /** The pino field that becomes the OTel `event.name`. Dotted on purpose: it is the attribute key. */
 export const EVENT_NAME_KEY = 'event.name';
@@ -81,5 +84,10 @@ export function recordPoolExhausted(route: string | undefined): void {
 
 /** Counts one new report on a community template; `hidden` when it was the one that hid it. */
 export function recordTemplateReport(hidden: boolean): void {
-  getCounters().templateReports.add(1, { 'templates.hidden': hidden });
+  getCounters().templateReports.add(1, { 'templates.hidden': hidden, 'templates.kind': 'template' });
+}
+
+/** Counts one new report on a collection, on the same counter with `templates.kind=collection`. */
+export function recordCollectionReport(hidden: boolean): void {
+  getCounters().templateReports.add(1, { 'templates.hidden': hidden, 'templates.kind': 'collection' });
 }

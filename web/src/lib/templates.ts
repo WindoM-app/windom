@@ -3,11 +3,13 @@
  * the grid, which widgets show, and how the clock looks. Built-in ones are
  * below; the user's own are stored in settings `templates.saved`.
  */
-import type { Settings } from '../types/settings';
-import { LAYOUT_VERSION, migrateLayout, scaleItems } from './grid-engine/migrate';
+import { defaultSettings, type Settings } from '../types/settings';
+import { EXTRA_PREFIX, NARROW_PREFIX, SYNC_BUDGET_BYTES, bytesOf, sideEntries } from './template-storage';
+import { LAYOUT_VERSION, migrateLayout, scaleItems, stampLayout } from './grid-engine/migrate';
 import {
   BIG_COLS,
   COMPOSED_COARSE,
+  SMALL_COLS,
   STORED_ROWS,
   sanitizeLayout,
   type GridItem,
@@ -36,10 +38,7 @@ export interface SettingsTemplate {
 /** Core widgets with no setting of their own: a template that leaves them out hides them. */
 const HIDE_EXTRAS: WidgetId[] = ['spotify', 'finance', 'player'];
 
-/**
- * At most this many saved templates: the whole layout section must stay under sync
- * storage's 8 KB per item, with room for more widgets (templates.test.ts measures it).
- */
+/** At most this many templates can be saved here. A merge with the account may hold more; none is dropped. */
 export const MAX_SAVED_TEMPLATES = 6;
 
 /** Written in the coarse grid's cells (32 x 18), which reads better; expanded below. */
@@ -150,13 +149,15 @@ const COARSE_TEMPLATES: SettingsTemplate[] = [
 
 export const TEMPLATES: SettingsTemplate[] = COARSE_TEMPLATES.map((t) => ({ ...t, layout: scaleItems(t.layout) }));
 
-/** Most of chrome.storage.sync's 8192 bytes per item a section may take, with room for the key. */
-const SYNC_BUDGET_BYTES = 7600;
-const bytesOf = (key: string, value: unknown) => new TextEncoder().encode(key + JSON.stringify(value)).length;
-
-/** Whether this list of saved templates still fits one sync item. Appearance makes a template's size depend on what it holds, so the count alone is not a guard. */
+/** Whether every one of these templates can be stored: each part of one has to fit a sync item. */
 export function templatesFit(saved: readonly SavedTemplate[]): boolean {
-  return bytesOf('templates', { saved }) <= SYNC_BUDGET_BYTES;
+  return saved.every((t) => {
+    const { wide, narrow } = sideEntries(t);
+    return (
+      bytesOf(EXTRA_PREFIX + t.id, { ...wide, ord: 99 }) <= SYNC_BUDGET_BYTES &&
+      (narrow === undefined || bytesOf(NARROW_PREFIX + t.id, narrow) <= SYNC_BUDGET_BYTES)
+    );
+  });
 }
 
 /** Whether the live `layout` section still fits one sync item: 12 styled, locked, grouped tiles in both lists can pass 8 KB. */
@@ -164,37 +165,75 @@ export function layoutFits(layout: LayoutSettings): boolean {
   return bytesOf('layout', layout) <= SYNC_BUDGET_BYTES;
 }
 
-/** The settings patch that applies a template, built-in or saved. */
-export function applyTemplate(
-  template: Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned' | 'off'>,
-  current: LayoutSettings,
-): Partial<Settings> {
-  const patch = Object.fromEntries(Object.entries(template.settings).filter(([, v]) => v)) as Partial<Settings>;
-  const pinned = (template.pinned ?? []).filter(isOptional);
+/**
+ * Every setting a template decides, with the default for what it leaves out, so the page after
+ * applying is the picture of the template and nothing of the previous one is left (a purple clock).
+ * The greeting is the exception: a template that does not mention it leaves it as it is.
+ */
+export function templateValues(settings: TemplateSettings) {
+  const { style, weight, size, showDate, color } = { ...defaultSettings.clock, ...settings.clock };
   return {
-    ...patch,
+    clock: { style, weight, size, showDate, color },
+    weather: { show: settings.weather?.show ?? true },
+    widgets: {
+      showLinks: settings.widgets?.showLinks ?? true,
+      showFocus: settings.widgets?.showFocus ?? true,
+      showQuotes: settings.widgets?.showQuotes ?? true,
+    },
+    ...(settings.general?.showGreeting === undefined
+      ? {}
+      : { general: { showGreeting: settings.general.showGreeting } }),
+  };
+}
+
+type Applied = Pick<SettingsTemplate, 'id' | 'settings' | 'layout' | 'pinned' | 'off'> & Pick<SavedTemplate, 'small'>;
+
+/** The settings patch that applies a template, built-in or saved. */
+export function applyTemplate(template: Applied, current: LayoutSettings): Partial<Settings> {
+  const pinned = (template.pinned ?? []).filter(isOptional);
+  // A template that says nothing about narrow windows leaves that arrangement alone.
+  const small =
+    template.small === undefined
+      ? (migrateLayout(current).small ?? [])
+      : template.small.length
+        ? sanitizeLayout(template.small, SMALL_COLS, STORED_ROWS, true, pinned)
+        : [];
+  return {
+    // Partial sections: the write merges each over what is stored.
+    ...(templateValues(template.settings) as unknown as Partial<Settings>),
     layout: {
       ...current,
-      v: LAYOUT_VERSION,
-      items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned),
+      ...stampLayout({ items: sanitizeLayout(template.layout, BIG_COLS, STORED_ROWS, false, pinned), small }, current),
       pinned,
       // Exactly what the template hides, not what the page had hidden before.
       off: [...(template.off ?? [])],
-      // Narrow windows take the defaults, arranged afresh.
-      small: [],
       template: template.id,
     },
   };
 }
 
+/** At most `max` UTF-16 units without cutting a character in half: the server's database refuses half an emoji. */
+function clip(text: string, max: number): string {
+  let out = '';
+  for (const ch of text) {
+    if (out.length + ch.length > max) break;
+    out += ch;
+  }
+  return out;
+}
+
 /** What a saved template keeps of the current settings. */
 export function captureTemplate(settings: Settings, name: string, id: string): SavedTemplate {
   const { style, weight, size, showDate, color } = settings.clock;
+  const layout = migrateLayout(settings.layout);
   return {
     id,
-    name: name.trim().slice(0, 40),
+    name: clip(name.trim(), 40),
     v: LAYOUT_VERSION,
-    items: sanitizeLayout(migrateLayout(settings.layout).items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
+    items: sanitizeLayout(layout.items, BIG_COLS, STORED_ROWS, false, settings.layout.pinned),
+    small: layout.small?.length
+      ? sanitizeLayout(layout.small, SMALL_COLS, STORED_ROWS, true, settings.layout.pinned)
+      : [],
     pinned: [...(settings.layout.pinned ?? [])],
     ...(settings.layout.off?.length ? { off: [...settings.layout.off] } : {}),
     settings: {
@@ -225,7 +264,7 @@ export function uniqueName(wanted: string, taken: readonly string[]): string {
   const lower = new Set(taken.map((t) => t.toLowerCase()));
   if (!lower.has(wanted.toLowerCase())) return wanted;
   for (let n = 2; ; n++) {
-    const candidate = `${wanted.slice(0, 40 - String(n).length - 1)} ${n}`;
+    const candidate = `${clip(wanted, 40 - String(n).length - 1)} ${n}`;
     if (!lower.has(candidate.toLowerCase())) return candidate;
   }
 }

@@ -15,8 +15,6 @@ vi.mock('../../../../contexts/SettingsContext', () => ({
 vi.mock('../../../../hooks/useWidgetVisibility', () => ({
   useWidgetVisibility: () => ({ hidden, hide, show }),
 }));
-vi.mock('../TemplatesGallery', () => ({ TemplatesGallery: () => null }));
-vi.mock('../CommunityTemplates', () => ({ CommunityTemplates: () => null }));
 
 const { LayoutSettings } = await import('../LayoutSettings');
 
@@ -59,5 +57,18 @@ describe('LayoutSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Arrange widgets' }));
     expect(edit).toHaveBeenCalled();
     document.removeEventListener('edit-layout', edit);
+  });
+
+  it('opens the templates window from one button, closing settings first', () => {
+    const seen: string[] = [];
+    const close = () => seen.push('close');
+    const open = () => seen.push('open');
+    document.addEventListener('close-settings', close);
+    document.addEventListener('open-templates', open);
+    render(<LayoutSettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Browse templates' }));
+    expect(seen).toEqual(['close', 'open']);
+    document.removeEventListener('close-settings', close);
+    document.removeEventListener('open-templates', open);
   });
 });

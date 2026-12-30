@@ -129,6 +129,8 @@ export function resizeGroup(
   size: { w: number; h: number },
   cols: number,
   rows: number,
+  /** The group's side that stays put: its right when the left was dragged, its bottom for the top. */
+  keep: { right?: boolean; bottom?: boolean } = {},
 ): GridItem[] | null {
   const item = layout.find((g) => g.i === id);
   const members = membersOf(layout, id);
@@ -137,10 +139,12 @@ export function resizeGroup(
   const fy = size.h / item.h;
   const x0 = Math.min(...members.map((m) => m.x));
   const y0 = Math.min(...members.map((m) => m.y));
+  const x1 = Math.max(...members.map((m) => m.x + m.w));
+  const y1 = Math.max(...members.map((m) => m.y + m.h));
   const moved = new Map<WidgetId, Rect>();
   for (const m of members) {
-    const x = whole(x0 + (m.x - x0) * fx);
-    const y = whole(y0 + (m.y - y0) * fy);
+    const x = whole(keep.right ? x1 - (x1 - m.x) * fx : x0 + (m.x - x0) * fx);
+    const y = whole(keep.bottom ? y1 - (y1 - m.y) * fy : y0 + (m.y - y0) * fy);
     const w = whole(m.w * fx);
     const h = whole(m.h * fy);
     if (x === null || y === null || w === null || h === null) return null;

@@ -39,10 +39,34 @@ describe('built-in templates', () => {
     },
   );
 
-  it('applying one names it, resets the narrow layout and keeps saved templates', () => {
+  it('applying Minimal after Night Owl leaves nothing purple', () => {
+    const night = applyTemplate(
+      TEMPLATES.find((t) => t.id === 'night')!,
+      defaultSettings.layout,
+    );
+    expect(night.clock!.color).toBe('#a78bfa');
+    expect(applyTemplate(TEMPLATES[0]!, night.layout!).clock!.color).toBe('#ffffff');
+  });
+
+  it('saves and restores the narrow arrangement beside the wide one', () => {
+    const narrow = sanitizeLayout([{ i: 'clock', x: 0, y: 20, w: 24, h: 8 }], 32, STORED_ROWS, true);
+    const mine = captureTemplate(
+      { ...defaultSettings, layout: { ...defaultSettings.layout, small: narrow } },
+      'Mine',
+      'mine-1',
+    );
+    expect(mine.small).toEqual(narrow);
+    const elsewhere = { ...defaultSettings.layout, small: [{ i: 'quote' as const, x: 0, y: 0, w: 28, h: 8 }] };
+    expect(applyTemplate({ ...mine, layout: mine.items }, elsewhere).layout!.small).toEqual(narrow);
+    // Never arranged when it was saved: narrow windows go back to their defaults.
+    const plain = captureTemplate(defaultSettings, 'Plain', 'mine-2');
+    expect(applyTemplate({ ...plain, layout: plain.items }, elsewhere).layout!.small).toEqual([]);
+  });
+
+  it('applying one without a narrow layout names it, keeps the narrow one and keeps saved templates', () => {
     const current = { ...defaultSettings.layout, small: [{ i: 'clock' as const, x: 0, y: 0, w: 8, h: 4 }], saved: [] };
     const patch = applyTemplate(TEMPLATES[0], current);
-    expect(patch.layout).toMatchObject({ template: 'minimal', small: [], saved: [] });
+    expect(patch.layout).toMatchObject({ template: 'minimal', small: current.small, saved: [] });
     expect(patch.weather).toEqual({ show: false });
   });
 
@@ -168,7 +192,7 @@ describe('saved templates', () => {
     expect(itemBytes('templates', { saved })).toBeLessThan(7600);
   });
 
-  it('templatesFit refuses a list that would not fit one sync item, appearance included', () => {
+  it('a list past one sync item is spread over several, not refused', () => {
     const ap: NonNullable<GridItem['ap']> = { s: 't', c: '#aabbcc', sh: 3, e: ['b', 'n', 'g', 'i'], r: 4 };
     const items = WIDGET_IDS.map((i, n) => ({
       i,
@@ -180,7 +204,9 @@ describe('saved templates', () => {
     }));
     const one = { ...captureTemplate(settings, 'x'.repeat(40), 'mine-zzzzzzzzz'), items };
     expect(templatesFit([one])).toBe(true);
-    expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => one))).toBe(false);
+    expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => one))).toBe(true);
+    // One that could not be an item of its own is refused.
+    expect(templatesFit([{ ...one, items: Array.from({ length: 8 }, () => items).flat() }])).toBe(false);
   });
 
   it('counts the layer of a floating tile: ov and z cost bytes, and a template of them still fits', () => {
@@ -196,13 +222,9 @@ describe('saved templates', () => {
     const bytes = (items: GridItem[]) => itemBytes('templates', { saved: [of(items)] });
     expect(bytes(floating)).toBeGreaterThan(bytes(plain));
     expect(templatesFit([of(floating)])).toBe(true);
-    // Eight of them with every widget floating and styled is still caught by the budget.
-    const ap: NonNullable<GridItem['ap']> = { s: 't', c: '#aabbcc', sh: 3, e: ['b', 'n', 'g', 'i'], r: 4 };
-    const heavy = of(floating.map((g) => ({ ...g, ap })));
-    expect(templatesFit(Array.from({ length: MAX_SAVED_TEMPLATES }, () => heavy))).toBe(false);
   });
 
-  it('counts the content position and direction of every tile (#646): four such templates fit, six are refused', () => {
+  it('counts the content position and direction of every tile (#646): six pass one item, and are still stored', () => {
     // Worst case: every widget at its minimum, each carrying a, va and d (about 3 KB more over six templates).
     const placed = WIDGET_IDS.map((i, n) => ({
       i,
@@ -218,8 +240,7 @@ describe('saved templates', () => {
     const one = captureTemplate(full, 'x'.repeat(40), `mine-${'z'.repeat(9)}`);
     const list = (n: number) => Array.from({ length: n }, () => one);
     expect(itemBytes('templates', { saved: list(6) })).toBeGreaterThan(8192);
-    expect(templatesFit(list(4))).toBe(true);
-    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
+    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(true);
   });
 
   it('counts a lock and a group id on every tile (#648)', () => {
@@ -244,12 +265,8 @@ describe('saved templates', () => {
     );
     const list = (n: number) => Array.from({ length: n }, () => one);
     const per = itemBytes('templates', { saved: [one] });
-    // Measured, reported in the PR: the cost per template, and how many of them the 7600-byte budget lets in.
     expect(per - itemBytes('templates', { saved: [bare] })).toBeGreaterThan(0);
-    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(false);
-    // 1419 bytes a template (#658 raised the minimums; was 1411): five fit the 7600-byte budget, the sixth does not.
-    expect(per).toBe(1419);
-    expect(templatesFit(list(5))).toBe(true);
+    expect(templatesFit(list(MAX_SAVED_TEMPLATES))).toBe(true);
   });
 
   it('a saved template keeps what floats', () => {

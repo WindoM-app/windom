@@ -222,7 +222,13 @@ describe('storing', () => {
   });
   it('a narrow window stores and resets the small layout only', () => {
     const shape = gridShape(900, 800);
-    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual(['v', 'items', 'small', 'pinned']);
+    expect(Object.keys(layoutPatch(layoutFor(defaultLayout, shape), shape))).toEqual([
+      'items',
+      'small',
+      'pinned',
+      'v',
+      'chk',
+    ]);
     expect(layoutPatch(layoutFor(defaultLayout, shape), shape).items).toBe(defaultLayout.items);
     expect(resetPatch(shape)).toEqual({ small: [], pinned: [], off: [], template: '' });
   });

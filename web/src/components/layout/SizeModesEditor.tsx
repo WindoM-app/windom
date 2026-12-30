@@ -72,7 +72,7 @@ export function SizeModesEditor({ item, onChange, onPreview }: Props) {
           {(id) =>
             id === 'rest' ? (
               <p className="ec-hint">
-                {item.w} by {item.h} cells: the tile itself. Drag its corner to resize.
+                {item.w} by {item.h} cells: the tile itself. Drag a side or corner to resize.
               </p>
             ) : (
               <>

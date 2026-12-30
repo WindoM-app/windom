@@ -18,7 +18,8 @@ export interface CommunitySummary {
   v: number;
   minApp: string | null;
   likes: number;
-  author: { name: string };
+  /** `handle` only for a public profile; a server from before handles were listed sends none. */
+  author: { name: string; handle?: string | null };
   preview: { i: string; x: number; y: number; w: number; h: number }[];
   createdAt: string;
   updatedAt: string;
@@ -45,6 +46,12 @@ export const REPORT_REASONS: readonly { id: ReportReason; label: string }[] = [
 ];
 
 const enc = encodeURIComponent;
+
+export const COMMUNITY_URL = 'https://windom.app/community';
+
+/** The creator's page on windom.app; null without a public handle, and for anything not shaped like one. */
+export const creatorUrl = (handle: string | null | undefined): string | null =>
+  handle && /^[a-z0-9-]{3,24}$/.test(handle) ? `https://windom.app/u/${handle}` : null;
 
 export function listCommunity(opts: {
   q: string;
@@ -75,8 +82,12 @@ export interface PublishInput {
   template: SavedTemplate;
 }
 
-export const publishTemplate = (input: PublishInput) =>
-  apiPost<{ id: string }>('/templates', { ...input, minApp: appVersion() || undefined });
+export const publishTemplate = (input: PublishInput) => {
+  // The gallery holds wide layouts only: whoever applies one keeps their own narrow arrangement.
+  const template = { ...input.template };
+  delete template.small;
+  return apiPost<{ id: string }>('/templates', { ...input, template, minApp: appVersion() || undefined });
+};
 
 /** The id in a pasted `https://windom.app/templates/<id>` link or a bare id; null when it is neither. */
 export function parseTemplateRef(input: string): string | null {
@@ -126,7 +137,9 @@ export function describeError(err: unknown, doing: 'publish' | 'like' | 'report'
     case 'TEMPLATE_VERSION_NEWER':
       return 'This layout was made by a newer WindoM. Update WindoM first.';
     case 'PUBLISH_LIMIT':
-      return 'You have published 5 templates in the last 24 hours. Try again tomorrow.';
+      return `${err.message}. Try again tomorrow.`;
+    case 'LIKE_LIMIT':
+      return err.message;
     case 'TEMPLATE_LIMIT':
       return 'You have 20 templates published, the most allowed. Delete one first.';
     case 'INVALID_TEMPLATE':

@@ -4,7 +4,7 @@
 
 <br />
 
-**A Chrome new tab that is actually worth opening.**
+**A new tab worth opening: arrange it yourself, with your music on it.**
 
 Your clock, the weather, today's tasks, your calendar, what's playing, the pull
 requests waiting on you and live market prices — on a background that changes
@@ -47,7 +47,7 @@ Everything below works with no account and no API keys.
 | Layout templates | Preset arrangements — Minimal, Deep Focus, Dashboard and more |
 | Finance | Live stocks and crypto from Yahoo Finance and CoinGecko |
 
-These need a free WindoM account:
+These connect to another service. Calendar, GitHub and sync need a free WindoM account; Spotify playlists do not:
 
 | Feature | What it does |
 |---|---|

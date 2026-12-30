@@ -94,6 +94,7 @@ describe('the widget table', () => {
       small: [],
       template: '',
       pinned: [],
+      off: [],
     });
   });
 
@@ -492,7 +493,7 @@ describe('layoutPatch and resetPatch', () => {
   it('stores a narrow layout in small', () => {
     const drawn = layoutFor(stored(), SMALL);
     const patch = layoutPatch(drawn, SMALL);
-    expect(patch).toEqual({ v: 2, items: stored().items, small: drawn, pinned: [] });
+    expect(patch).toMatchObject({ v: 2, items: stored().items, small: drawn, pinned: [] });
   });
 
   it('resets only the shape in use', () => {

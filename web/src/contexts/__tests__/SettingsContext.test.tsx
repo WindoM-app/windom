@@ -131,12 +131,13 @@ describe('legacy migration', () => {
     expect(result.current.settings.integrations.calendar.days).toBe(14);
   });
 
-  it('clears sync storage and rewrites in sectioned shape during migration', async () => {
+  it('rewrites in sectioned shape during migration and removes only the old keys', async () => {
     mockSyncGet({ timeFormat: '24h', clockSize: 120 });
 
     await mountAndWait();
 
-    expect(chrome.storage.sync.clear).toHaveBeenCalled();
+    expect(chrome.storage.sync.clear).not.toHaveBeenCalled();
+    expect(chrome.storage.sync.remove).toHaveBeenCalledWith(expect.arrayContaining(['timeFormat', 'clockSize']));
     expect(syncStorage.setMultiple).toHaveBeenCalled();
   });
 
@@ -440,12 +441,13 @@ describe('write result', () => {
 
   it('update resolves false when the sync write fails', async () => {
     const { result } = await mountAndWait();
-    vi.mocked(syncStorage.setMultiple).mockResolvedValueOnce(false);
+    vi.mocked(syncStorage.setMultiple).mockResolvedValue(false);
     let saved: boolean | undefined;
     await act(async () => {
       saved = await result.current.update('general', { userName: 'Gil' });
     });
     expect(saved).toBe(false);
+    vi.mocked(syncStorage.setMultiple).mockResolvedValue(true);
   });
 
   it('update resolves false when the device-local focus write fails', async () => {
@@ -469,12 +471,13 @@ describe('write result', () => {
 
   it('updateMultiple resolves false when the sync write fails', async () => {
     const { result } = await mountAndWait();
-    vi.mocked(syncStorage.setMultiple).mockResolvedValueOnce(false);
+    vi.mocked(syncStorage.setMultiple).mockResolvedValue(false);
     let saved: boolean | undefined;
     await act(async () => {
       saved = await result.current.updateMultiple({ general: { ...defaultSettings.general, userName: 'Hen' } });
     });
     expect(saved).toBe(false);
+    vi.mocked(syncStorage.setMultiple).mockResolvedValue(true);
   });
 });
 

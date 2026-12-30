@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "WindoM",
-  "version": "1.13.0",
-  "description": "A beautiful new tab page with background images, clock, weather, todos, and calendar",
+  "version": "1.14.3",
+  "description": "A new tab you arrange yourself: glass widgets, Spotify, weather, tasks and calendar over your own wallpaper.",
   "homepage_url": "https://windom.app",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "tabs",
+    "favicon",
     "identity",
     "offscreen"
   ],
