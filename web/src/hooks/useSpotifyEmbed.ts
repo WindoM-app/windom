@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadEmbedItem, onEmbedItemChange, readEmbedPlaying, removeEmbedItem, toggleEmbed } from '../lib/spotify-embed';
+import {
+  loadEmbedItem,
+  loadEmbedTheme,
+  onEmbedItemChange,
+  onEmbedThemeChange,
+  readEmbedPlaying,
+  removeEmbedItem,
+  saveEmbedTheme,
+  toggleEmbed,
+  type EmbedTheme,
+} from '../lib/spotify-embed';
 import type { SpotifyItem } from '../lib/spotify-uri';
 
 const CHANNEL = 'windom-spotify-embed';
@@ -29,6 +39,33 @@ export function useSpotifyEmbedItem() {
   }, []);
 
   return { item, remove };
+}
+
+/** The player's colour choice, shared by every WindoM tab and applied live. */
+export function useSpotifyEmbedTheme() {
+  const [theme, setTheme] = useState<EmbedTheme>('cover');
+
+  useEffect(() => {
+    let current = true;
+    const unsubscribe = onEmbedThemeChange((next) => {
+      current = false;
+      setTheme(next);
+    });
+    void loadEmbedTheme().then((saved) => {
+      if (current) setTheme(saved);
+    });
+    return () => {
+      current = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const choose = useCallback((next: EmbedTheme) => {
+    setTheme(next);
+    void saveEmbedTheme(next);
+  }, []);
+
+  return { theme, choose };
 }
 
 /** One WindoM tab plays at a time: when another starts, this one pauses. */

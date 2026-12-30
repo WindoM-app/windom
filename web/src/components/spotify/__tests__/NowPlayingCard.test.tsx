@@ -58,6 +58,7 @@ vi.mock('../../../hooks/useSpotifyAccess', () => ({ useSpotifyAccess: () => acce
 vi.mock('../../../hooks/useSpotifyEmbed', () => ({
   useSpotifyEmbedItem: () => embed,
   useOnePlayingTab: () => ({ current: null }),
+  useSpotifyEmbedTheme: () => ({ theme: 'cover', choose: () => {} }),
 }));
 vi.mock('../../../hooks/useLiquidGlass', () => ({ useLiquidGlass: () => ({ current: null }) }));
 
