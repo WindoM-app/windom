@@ -67,8 +67,9 @@ function saveAndReload(stored: LayoutSettings, shape: GridShape, drawn: GridItem
 }
 
 describe.each(Object.entries(SHAPES))('save and reload in a %s window', (_, shape) => {
-  it('draws exactly what was saved', () => {
-    for (let seed = 1; seed <= 300; seed++) {
+  // In blocks: Stryker's instrumentation makes one run of all 300 too long for the test timeout.
+  it.each([1, 101, 201])('draws exactly what was saved (100 seeds from %i)', (first) => {
+    for (let seed = first; seed < first + 100; seed++) {
       const r = seeded(seed);
       const stored = randomStored(r);
       const drawn = edit(layoutFor(stored, shape), shape, r, r.int(1, 6));

@@ -122,6 +122,39 @@ describe('findSpot', () => {
     expect(findSpot(7, 1, [], 6, 2)).toBeNull();
     expect(findSpot(1, 3, [], 6, 2)).toBeNull();
   });
+
+  it("agrees with trying every cell in turn, with layered tiles in no one's way", () => {
+    let seed = 1;
+    const below = (n: number) => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return (seed >>> 8) % n;
+    };
+    const clear = (x: number, y: number, w: number, h: number, t: { x: number; y: number; w: number; h: number }) =>
+      x + w <= t.x || t.x + t.w <= x || y + h <= t.y || t.y + t.h <= y;
+    let full = 0;
+    for (let n = 0; n < 500; n++) {
+      const [cols, rows, w, h] = [1 + below(16), 1 + below(10), 1 + below(6), 1 + below(4)];
+      const taken = Array.from({ length: below(9) }, () => ({
+        x: below(16),
+        y: below(10),
+        w: 1 + below(7),
+        h: 1 + below(5),
+        ...(below(4) === 0 ? { ov: true as const } : {}),
+      }));
+      const solid = taken.filter((t) => !t.ov);
+      let want: { x: number; y: number; w: number; h: number } | null = null;
+      for (let y = 0; !want && y + h <= rows; y++) {
+        for (let x = 0; !want && x + w <= cols; x++) {
+          if (solid.every((t) => clear(x, y, w, h, t))) want = { x, y, w, h };
+        }
+      }
+      if (!want) full++;
+      expect(findSpot(w, h, taken, cols, rows), JSON.stringify({ cols, rows, w, h, taken })).toEqual(want);
+    }
+    // Both answers were exercised.
+    expect(full).toBeGreaterThan(50);
+    expect(full).toBeLessThan(450);
+  });
 });
 
 describe('sanitizeLayout', () => {
